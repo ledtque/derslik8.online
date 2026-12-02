@@ -34,10 +34,29 @@ if (/data-gom>/.test(src)) throw new Error('a data-gom stylesheet was not inline
 // Shortcut version: the install card (d8-kisayol-js) and the manifest's
 // start_url must carry the same ?kisayol= value. The code is the single
 // source; the published manifest is written from it.
-const surum = (src.match(/var KISAYOL_SURUM = '([^']+)'/) || [])[1];
-if (!surum) throw new Error('KISAYOL_SURUM not found in index.html');
+// Each theme has its own icon set (simgeler/<tema>/) and manifest, chosen in
+// the page by the active theme; start_url carries "<base>.<tema>" so a
+// shortcut added under another theme is recognised as outdated.
+const surum = (src.match(/var KISAYOL_TABAN = '([^']+)'/) || [])[1];
+if (!surum) throw new Error('KISAYOL_TABAN not found in index.html');
 const manifest = JSON.parse(await readFile('manifest.webmanifest', 'utf8'));
-manifest.start_url = `./?kisayol=${surum}`;
+const TEMALAR = {
+  deniz: { theme_color: '#0E7490', background_color: '#FFFBF0' },
+  guz: { theme_color: '#9A3412', background_color: '#FDF7EF' },
+  kis: { theme_color: '#1E3A8A', background_color: '#F4F7FC' },
+};
+for (const [t, renk] of Object.entries(TEMALAR)) {
+  const m = {
+    ...manifest,
+    ...renk,
+    start_url: `./?kisayol=${surum}.${t}`,
+    icons: manifest.icons.map((i) => ({ ...i, src: i.src.replace('simgeler/', `simgeler/${t}/`) })),
+  };
+  for (const i of m.icons) await stat(i.src);   // fail the build if an icon is missing
+  await writeFile(`${OUT}/manifest-${t}.webmanifest`, JSON.stringify(m, null, 2) + '\n');
+}
+// manifest.webmanifest stays as the default (autumn) for pages that load before the theme script
+manifest.start_url = `./?kisayol=${surum}.guz`;
 await writeFile(`${OUT}/manifest.webmanifest`, JSON.stringify(manifest, null, 2) + '\n');
 
 // Scripts are minified here (module scripts need terser's module mode);

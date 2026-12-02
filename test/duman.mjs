@@ -23,11 +23,14 @@ const html = await readFile(join(KOK, 'index.html'), 'utf8');
 denetle(!/data-gom>/.test(html), 'stil dosyaları sayfaya gömülmüş');
 denetle((html.match(/<style data-kaynak=/g) || []).length === 2, 'iki stil katmanı (temel, katmanlar) yerinde');
 // Sürüm kaynaktan okunur: dist/ küçültülürken yerel değişken adları değişir
-const surum = ((await readFile('index.html', 'utf8')).match(/var KISAYOL_SURUM = '([^']+)'/) || [])[1];
-const manifest = JSON.parse(await readFile(join(KOK, 'manifest.webmanifest'), 'utf8'));
-denetle(surum && manifest.start_url === `./?kisayol=${surum}`, `manifest start_url kısayol sürümüyle aynı (${surum})`);
-for (const ic of manifest.icons) {
-  try { await stat(join(KOK, ic.src)); tamam('manifest simgesi var: ' + ic.src); } catch { kotu('manifest simgesi eksik: ' + ic.src); }
+const surum = ((await readFile('index.html', 'utf8')).match(/var KISAYOL_TABAN = '([^']+)'/) || [])[1];
+// Her temanın kendi manifesti ve simge seti var; start_url "<taban>.<tema>"
+for (const tema of ['deniz', 'guz', 'kis']) {
+  const manifest = JSON.parse(await readFile(join(KOK, `manifest-${tema}.webmanifest`), 'utf8'));
+  denetle(surum && manifest.start_url === `./?kisayol=${surum}.${tema}`, `${tema}: manifest start_url kısayol sürümüyle aynı (${surum}.${tema})`);
+  for (const ic of manifest.icons) {
+    try { await stat(join(KOK, ic.src)); tamam('manifest simgesi var: ' + ic.src); } catch { kotu('manifest simgesi eksik: ' + ic.src); }
+  }
 }
 for (const m of html.matchAll(/(?:href|content)="(?:https:\/\/derslik8\.online\/)?((?:simgeler|formlar)\/[^"]+)"/g)) {
   try { await stat(join(KOK, m[1])); } catch { kotu('bağlantılı dosya eksik: ' + m[1]); }
