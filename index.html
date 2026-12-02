@@ -5806,9 +5806,11 @@ onAuthStateChanged(auth, async function(user){
                IV. Dönem Okul/Kurum Uygulama Dersleri kitapçığı). Haftanın
                eylem araştırması adımı ve yönerge maddeleri günlüğün yanında
                gösterilir.
-     kultur  — Akademide Kültür ve Sanat Uygulamaları III (408): 2–10.
-               haftalarda temalı etkinliğe katılım ve yansıtıcı değerlendirme.
-               Resmî form şablonu henüz yok; bölümler geçici (`kilavuz:false`).
+     kultur  — Akademide Kültür ve Sanat Uygulamaları III (408): her hafta
+               (1–10) Öğretmen Adayı Kültür ve Sanat Uygulamaları Yansıtıcı
+               Günlük Formu; beş soru, a/b ile altı kutu.
+   İki form da resmî sayfalarına (formlar/i*.svg, formlar/k*.svg) basılır;
+   koordinatlar her türün `resmi` alanında.
    Her haftanın tek kaydı vardır (kimlik: <tur>-h<hafta>). Hafta numarası
    olmayan eski kayıtlar "Diğer formlar" altında kalır, bir haftaya
    taşınabilir. Bölüm anahtarı değişirse eski metin "Önceki bölüm" olarak
@@ -5827,7 +5829,14 @@ onAuthStateChanged(auth, async function(user){
   /* ------------------------------------------------------ 1. Yapılandırma */
   var D4F = {
     gozlem: {
-      ders: '409', kilavuz: true, hedef: 10, ilkHafta: 1, resmiForm: true,
+      ders: '409', kilavuz: true, hedef: 10, ilkHafta: 1,
+      /* Resmî form: "IV. Dönem Okul/Kurum Uygulama Dersleri" s. 18–19 (pt, A4, sol-üst köşe) */
+      resmi: {
+        ekBaslik: 'YANSITICI GÜNLÜK FORMU', kapak: 'i1', kunyeSol: 230.5, kunyeGenis: 207,
+        kunye: { ad: 754.1, personel: 770.1, merkez: 786.1, tarih: 802.1 },
+        tarih: [[233.9, 294.2], [301.9, 352.5], [359.8, 437.1]],
+        sayfalar: [{ svg: 'i2', kutu: { gunluk: [96.9, 141.6, 552.3, 798.9] } }]
+      },
       ad: 'Yansıtıcı Günlük', formAd: 'Yansıtıcı Günlük Formu', ikon: 'kalem',
       aciklama: 'Her hafta uygulamadan sonra en az 300 kelimelik yansıtıcı günlük yazılması zorunludur. Değerlendirme %100 uygulama.',
       kunye: [
@@ -5866,23 +5875,39 @@ onAuthStateChanged(auth, async function(user){
       ]
     },
     kultur: {
-      ders: '408', kilavuz: false, rozet: 'Form şablonu bekleniyor', hedef: 9, ilkHafta: 2,
-      ad: 'Kültür ve Sanat', formAd: 'Akademide Kültür ve Sanat Uygulamaları Yansıtıcı Değerlendirme Formu', ikon: 'palet',
-      aciklama: '2. haftadan itibaren her hafta temalı bir kültür-sanat etkinliğine katılım ve yansıtıcı değerlendirme.',
+      ders: '408', kilavuz: true, hedef: 10, ilkHafta: 1,
+      ad: 'Kültür ve Sanat', formAd: 'Kültür ve Sanat Uygulamaları Yansıtıcı Günlük Formu', ikon: 'palet',
+      aciklama: 'Her hafta etkinlikten sonra yansıtıcı günlük formu doldurulur. Formda beş soru var; her sorunun puana katkısı eşit.',
       kunye: [
         { k: 'ad', ad: 'Öğretmen adayı adı-soyadı', ortak: true },
-        { k: 'etkinlik', ad: 'Etkinliğin adı', genis: true },
-        { k: 'tur', ad: 'Etkinlik türü', secenek: ['Tiyatro', 'Konser / dinleti', 'Sergi', 'Müze / ören yeri', 'Sinema / gösterim', 'Söyleşi / konferans', 'Atölye', 'Kültür gezisi', 'Diğer'] },
-        { k: 'tarih', ad: 'Tarih', tip: 'date' },
-        { k: 'yer', ad: 'Yer' }
+        { k: 'etkinlik', ad: 'Etkinliğin adı', genis: true, yer: 'Ör. haftanın konuğu ya da gösterimin adı' },
+        { k: 'personel', ad: 'Eğitim personelinin adı-soyadı', ortak: true },
+        { k: 'merkez', ad: 'Eğitim ve uygulama merkezi', ortak: true },
+        { k: 'tarih', ad: 'Tarih', tip: 'date' }
       ],
       bolumler: [
-        { k: 'tanitim', ad: 'Etkinliğin Tanıtımı', soru: 'Katıldığınız etkinliği kısaca tanıtınız: içeriği, sanatçısı ya da konuşmacısı, kapsamı.' },
-        { k: 'izlenim', ad: 'İzlenimler', soru: 'Etkinlikte sizi en çok ne etkiledi? Neden?' },
-        { k: 'katki', ad: 'Mesleğe Katkı', soru: 'Bu deneyimi öğretmenliğinize ve İngilizce derslerinize nasıl yansıtabilirsiniz?' }
+        { k: 'amac', ad: '1a. Etkinliğin Amacı', soru: 'Etkinlik deneyiminizi betimlemek amacıyla: a) Etkinliğin amacını açıklayınız.' },
+        { k: 'icerik', ad: '1b. Etkinliğin İçeriği', soru: 'b) Etkinliğin içeriğini açıklayınız.' },
+        { k: 'baglam', ad: '2. Eğitimdeki Yeri ve Önemi', soru: 'Etkinlikte ele alınan konuların eğitim bağlamındaki yeri ve önemini değerlendiriniz.' },
+        { k: 'ogrenme', ad: '3. En Önemli Öğrenmen', soru: 'Etkinlik sürecinde en önemli öğrenmeniz ne oldu?' },
+        { k: 'katki', ad: '4. Mesleğe Katkısı', soru: 'Etkinlikte edindiğiniz bilgi, beceri ve deneyimlerin öğretmenlik mesleğinize katkılarını açıklayınız.' },
+        { k: 'sinif', ad: '5. Sınıf İçi Uygulamalar', soru: 'Etkinlikte edindiğiniz deneyimleri sınıf içi uygulamalarınıza nasıl yansıtmayı düşünüyorsunuz?' }
       ],
+      /* Resmî form: "Kültür Sanat Uygulamaları Formları" (6 sayfa) */
+      resmi: {
+        ekBaslik: 'KÜLTÜR VE SANAT UYGULAMALARI YANSITICI GÜNLÜK FORMU', kapak: 'k1', kunyeSol: 209.0, kunyeGenis: 228,
+        kunye: { ad: 754.1, hafta: 768.1, etkinlik: 782.1, personel: 796.1, merkez: 810.1, tarih: 824.1 },
+        tarih: [[209.0, 267.6], [273.6, 325.8], [332.4, 433.9]],
+        sayfalar: [
+          { svg: 'k2', kutu: { amac: [120.1, 198.2, 552.3, 480.7], icerik: [120.4, 516.4, 552.3, 798.9] } },
+          { svg: 'k3', kutu: { baglam: [108.9, 191.5, 552.3, 798.9] } },
+          { svg: 'k4', kutu: { ogrenme: [108.9, 191.5, 552.3, 798.9] } },
+          { svg: 'k5', kutu: { katki: [108.9, 191.5, 552.3, 798.9] } },
+          { svg: 'k6', kutu: { sinif: [108.9, 191.5, 552.3, 798.9] } }
+        ]
+      },
       haftalar: [
-        { konu: 'Kuramsal Çerçeve: Kültür, Sanat ve Eğitim İlişkisi', formYok: true },
+        { konu: 'Kuramsal Çerçeve: Kültür, Sanat ve Eğitim İlişkisi' },
         { konu: 'Öğretmen Tecrübe Paylaşımı' },
         { konu: 'Eğitimde İyi Örnekler' },
         { konu: 'Türk Müziği' },
@@ -6006,8 +6031,10 @@ onAuthStateChanged(auth, async function(user){
     if (a.ortak) {
       var anahtar = r.tur + '.' + a.k;
       if (g.kunye[anahtar] != null) return g.kunye[anahtar];
-      if (a.k === 'ad' && g.kunye['gozlem.ad'] != null) return g.kunye['gozlem.ad'];
-      if (a.k === 'ad' && g.kunye['kultur.ad'] != null) return g.kunye['kultur.ad'];
+      /* Ad ve merkez iki formda aynıdır: biri yazıldıysa öbürüne de gelir (eğitim personeli derse göre değişebilir) */
+      if (a.k === 'ad' || a.k === 'merkez') {
+        for (var t in D4F) if (t !== r.tur && g.kunye[t + '.' + a.k] != null && String(g.kunye[t + '.' + a.k]).trim()) return g.kunye[t + '.' + a.k];
+      }
       return a.k === 'ad' ? hesapAdi() : '';
     }
     return al[a.k] || '';
@@ -6356,10 +6383,10 @@ onAuthStateChanged(auth, async function(user){
     });
     var b = bolumler(r).map(function (x) {
       var el = ov && ov.querySelector('.d4f-bol[data-k="' + x.k + '"] textarea');
-      return { ad: x.ad, soru: x.soru, eski: !!x.eski, metin: el ? el.value : ((r.metin || {})[x.k] || '') };
+      return { k: x.k, ad: x.ad, soru: x.soru, min: x.min || 0, eski: !!x.eski, metin: el ? el.value : ((r.metin || {})[x.k] || '') };
     });
     var hn = Number((r.alan || {}).hafta) || 0;
-    if (hn && f.haftalar[hn - 1] && !f.resmiForm) k.push({ ad: 'Hafta', v: hn + '. hafta · ' + f.haftalar[hn - 1].konu, k: 'hafta' });
+    if (hn && f.haftalar[hn - 1]) k.push({ ad: 'Etkinliğin haftası', v: hn + '. Hafta (' + f.haftalar[hn - 1].konu + ')', k: 'hafta', ek: !(f.resmi && f.resmi.kunye.hafta) });
     return { f: f, kunye: k, bolumler: b, hafta: hn };
   }
   window.d8D4fKopyala = function () {
@@ -6382,17 +6409,10 @@ onAuthStateChanged(auth, async function(user){
   }
 
   /* ---- Resmî forma yazdırma (III. Dönem günlük formlarıyla aynı yöntem) ----
-     Form sayfaları formlar/i1.svg (kapak) ve formlar/i2.svg (metin sayfası).
-     İki seçenek: (1) metin resmî formun kutusuna, sığacak kadar küçültülerek;
-     en küçük boyutta da taşarsa (2)'ye düşülür; (2) kapak resmî form, metin
-     okunaklı yazıyla düzenli sayfalarda. Koordinatlar PDF noktası (pt, A4,
-     sol-üst köşe), "IV. Dönem Okul/Kurum Uygulama Dersleri" kitapçığı s. 18–19. */
-  var OF4 = {
-    kapak: 'i1', sayfa: 'i2',
-    kunye: { ad: 754.1, personel: 770.1, merkez: 786.1, tarih: 802.1 },
-    tarih: [[233.9, 294.2], [301.9, 352.5], [359.8, 437.1]],
-    kutu: [96.9, 141.6, 552.3, 798.9]
-  };
+     Her türün `resmi` alanı kapak görselini, künye satırlarını ve sayfa
+     kutularını verir. İki seçenek: (1) metin resmî formun kutularına, sığacak
+     kadar küçültülerek; en küçük boyutta da taşan kutu varsa (2)'ye düşülür;
+     (2) kapak resmî form, bütün bölümler soru metinleriyle düzenli sayfalarda. */
   var OF_PX = 6, OF_PY = 5, OF_SATIR = 1.18, OF_EN_BUYUK = 11, OF_EN_KUCUK = 4.5, PX = 4 / 3;
   var OF_YAZI = 'Arial,"Helvetica Neue",Helvetica,"Liberation Sans",sans-serif';
   function formGorsel(ad) { try { return new URL('formlar/' + ad + '.svg', location.href).href; } catch (e) { return 'formlar/' + ad + '.svg'; } }
@@ -6422,10 +6442,8 @@ onAuthStateChanged(auth, async function(user){
     return fs;
   }
   function ofMetin(s) { return String(s || '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').replace(/[ \t]{2,}/g, ' ').trim(); }
-  /** Kutudaki metin ve sığdığı en büyük yazı boyu; en küçükte de taşarsa tasar:true */
-  function yerlesim(c) {
-    var r = OF4.kutu, w = r[2] - r[0] - 2 * OF_PX, hh = r[3] - r[1] - 2 * OF_PY;
-    var metin = ofMetin(c.bolumler.map(function (b) { return b.metin; }).filter(function (x) { return String(x || '').trim(); }).join('\n'));
+  function kutuYerlestir(metin, r) {
+    var w = r[2] - r[0] - 2 * OF_PX, hh = r[3] - r[1] - 2 * OF_PY;
     if (!metin) return { fs: OF_EN_BUYUK, metin: '' };
     if (sigar(metin, OF_EN_BUYUK, w, hh)) return { fs: OF_EN_BUYUK, metin: metin };
     if (!sigar(metin, OF_EN_KUCUK, w, hh)) return { fs: OF_EN_KUCUK, metin: metin, tasar: true };
@@ -6433,47 +6451,64 @@ onAuthStateChanged(auth, async function(user){
     while (hi - lo > 0.05) { var m = (lo + hi) / 2; if (sigar(metin, m, w, hh)) lo = m; else hi = m; }
     return { fs: Math.floor(lo * 10) / 10, metin: metin };
   }
+  /** Her kutuya düşen metin ve yazı boyu. Eski sürümden kalan bölüm metni, kutusu olan ilk bölümün sonuna eklenir. */
+  function yerlesim(c) {
+    var R = c.f.resmi, o = {}, metin = {}, kutulu = [];
+    R.sayfalar.forEach(function (sf) { Object.keys(sf.kutu).forEach(function (k) { kutulu.push(k); }); });
+    c.bolumler.forEach(function (b) { metin[b.k] = b.metin; });
+    var artik = c.bolumler.filter(function (b) { return kutulu.indexOf(b.k) < 0 && String(b.metin || '').trim(); }).map(function (b) { return b.metin; });
+    if (artik.length) metin[kutulu[0]] = [metin[kutulu[0]]].concat(artik).filter(function (x) { return String(x || '').trim(); }).join('\n');
+    R.sayfalar.forEach(function (sf) { Object.keys(sf.kutu).forEach(function (k) { o[k] = kutuYerlestir(ofMetin(metin[k]), sf.kutu[k]); }); });
+    return o;
+  }
+  function bolumAdi(c, k) { var b = c.bolumler.filter(function (x) { return x.k === k; })[0]; return b ? b.ad : k; }
+  function tasanlar(c, y) { return Object.keys(y).filter(function (k) { return y[k].tasar; }).map(function (k) { return bolumAdi(c, k); }); }
+
   function resmiHtml(c, ad, tur) {
-    var tam = tur === 'kapak', y = tam ? null : yerlesim(c), kv = {};
+    var R = c.f.resmi, tam = tur === 'kapak', y = tam ? null : yerlesim(c), kv = {};
     c.kunye.forEach(function (k) { kv[k.k] = String(k.v || '').trim(); });
     var F = OF_YAZI;
     var css = '@page{size:A4;margin:0}@page ek{margin:16mm 17mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}' +
       'body{-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-text-size-adjust:100%;text-size-adjust:100%}' +
       '.s{position:relative;width:595.28pt;height:841.89pt;overflow:hidden;break-before:page;page-break-before:always}.s:first-child{break-before:auto;page-break-before:auto}' +
       '.s>img{position:absolute;left:0;top:0;width:100%;height:100%;display:block;object-fit:fill}' +
-      '.k{position:absolute;min-width:207pt;padding:0 3pt;background:#fff;color:#111;font-family:' + F + ';font-weight:400;line-height:11pt;white-space:pre}.k.t{min-width:0;padding:0;text-align:center}' +
+      '.k{position:absolute;padding:0 3pt;background:#fff;color:#111;font-family:' + F + ';font-weight:400;line-height:11pt;white-space:pre}.k.t{padding:0;text-align:center}' +
       '.m{position:absolute;color:#111;font-family:' + F + ';font-weight:400;line-height:' + OF_SATIR + ';white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;hyphens:none;-webkit-hyphens:none;text-align:justify;letter-spacing:0;word-spacing:0;overflow:hidden}' +
       '.ek{page:ek;break-before:page;page-break-before:always;padding:16mm 17mm;font-family:' + F + ';color:#111;font-size:11pt;line-height:1.5}@supports (page:ek){.ek{padding:0}}' +
-      '.ek-bas{display:flex;justify-content:space-between;gap:12pt;border-bottom:1.5pt solid #1f4a8a;color:#1f4a8a;font-weight:700;font-size:9.5pt;padding-bottom:4pt;margin-bottom:6pt}.ek-bas span{font-weight:400;color:#333}' +
-      '.ek h2{display:table;break-after:avoid;page-break-after:avoid;margin:10pt 0 6pt;padding:3pt 12pt;background:#1f4a8a;color:#fff;font-size:12pt;letter-spacing:.3pt}' +
+      '.ek-bas{display:flex;justify-content:space-between;gap:12pt;border-bottom:1.5pt solid #1f4a8a;color:#1f4a8a;font-weight:700;font-size:9.5pt;padding-bottom:4pt;margin-bottom:6pt}.ek-bas span{font-weight:400;color:#333;text-align:right}' +
+      '.ek h2{display:table;break-after:avoid;page-break-after:avoid;margin:14pt 0 6pt;padding:3pt 12pt;background:#1f4a8a;color:#fff;font-size:12pt;letter-spacing:.3pt}.ek-bas+h2{margin-top:10pt}' +
       '.ek .soru{break-after:avoid;page-break-after:avoid;margin:0 0 6pt;font-size:9.5pt;font-weight:700;color:#333;line-height:1.4}.ek-m{white-space:pre-wrap;text-align:justify;orphans:3;widows:3}';
     var h = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>' + kac(ad) + '</title><style>' + css + '</style></head><body>';
-    h += '<div class="s"><img src="' + formGorsel(OF4.kapak) + '" alt="">';
-    Object.keys(OF4.kunye).forEach(function (a) {
+    h += '<div class="s"><img src="' + formGorsel(R.kapak) + '" alt="">';
+    Object.keys(R.kunye).forEach(function (a) {
       var v = kv[a]; if (!v || a === 'tarih') return;
-      h += '<span class="k" style="left:230.5pt;top:' + (OF4.kunye[a] - 2.7) + 'pt;font-size:' + tekSatirBoyu(v, 9.5, 304) + 'pt">' + kac(v) + '</span>';
+      h += '<span class="k" style="left:' + R.kunyeSol + 'pt;min-width:' + R.kunyeGenis + 'pt;top:' + (R.kunye[a] - 2.7) + 'pt;font-size:' + tekSatirBoyu(v, 9.5, R.kunyeGenis - 8) + 'pt">' + kac(v) + '</span>';
     });
     if (kv.tarih) {
       var p = kv.tarih.split('.');
-      OF4.tarih.forEach(function (ar, i) {
-        if (p[i]) h += '<span class="k t" style="left:' + ar[0] + 'pt;width:' + (ar[1] - ar[0]) + 'pt;top:' + (OF4.kunye.tarih - 2.7) + 'pt;font-size:9.5pt">' + kac(p[i]) + '</span>';
+      R.tarih.forEach(function (ar, i) {
+        if (p[i]) h += '<span class="k t" style="left:' + ar[0] + 'pt;width:' + (ar[1] - ar[0]) + 'pt;top:' + (R.kunye.tarih - 2.7) + 'pt;font-size:9.5pt">' + kac(p[i]) + '</span>';
       });
     }
     h += '</div>';
     if (tam) {
-      h += '<div class="ek"><div class="ek-bas">YANSITICI GÜNLÜK FORMU<span>' + (c.hafta ? c.hafta + '. Hafta' : '') + (kv.ad ? ' · ' + kac(kv.ad) : '') + (kv.tarih ? ' · ' + kac(kv.tarih) : '') + '</span></div>';
+      h += '<div class="ek"><div class="ek-bas">' + R.ekBaslik + '<span>' + (c.hafta ? c.hafta + '. Hafta' : '') + (kv.ad ? ' · ' + kac(kv.ad) : '') + (kv.tarih ? ' · ' + kac(kv.tarih) : '') + '</span></div>';
       c.bolumler.forEach(function (b) {
         if (!String(b.metin || '').trim() && b.eski) return;
-        h += '<h2>' + kac(b.ad.toLocaleUpperCase('tr-TR')) + '</h2>' +
-             (b.eski ? '' : '<p class="soru">Haftanın genel değerlendirmesi, planların gerçekleşme durumu, mesleki kazanımlar, karşılaşılan güçlükler ve bunlara ilişkin değerlendirmeler (en az 300 kelime).</p>') +
+        h += '<h2>' + kac(b.ad.toLocaleUpperCase('tr-TR')) + '</h2>' + (b.eski ? '' : '<p class="soru">' + kac(b.soru + (b.min ? ' (En az ' + b.min + ' kelime)' : '')) + '</p>') +
              '<div class="ek-m">' + kac(String(b.metin || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim()) + '</div>';
       });
       return h + '</div></body></html>';
     }
-    var r = OF4.kutu;
-    h += '<div class="s"><img src="' + formGorsel(OF4.sayfa) + '" alt="">';
-    if (y.metin) h += '<div class="m" style="left:' + (r[0] + OF_PX) + 'pt;top:' + (r[1] + OF_PY) + 'pt;width:' + (r[2] - r[0] - 2 * OF_PX) + 'pt;height:' + (r[3] - r[1] - 2 * OF_PY) + 'pt;font-size:' + y.fs + 'pt">' + kac(y.metin) + '</div>';
-    return h + '</div></body></html>';
+    R.sayfalar.forEach(function (sf) {
+      h += '<div class="s"><img src="' + formGorsel(sf.svg) + '" alt="">';
+      Object.keys(sf.kutu).forEach(function (k) {
+        var r = sf.kutu[k], yy = y[k]; if (!yy || !yy.metin) return;
+        h += '<div class="m" style="left:' + (r[0] + OF_PX) + 'pt;top:' + (r[1] + OF_PY) + 'pt;width:' + (r[2] - r[0] - 2 * OF_PX) + 'pt;height:' + (r[3] - r[1] - 2 * OF_PY) + 'pt;font-size:' + yy.fs + 'pt">' + kac(yy.metin) + '</div>';
+      });
+      h += '</div>';
+    });
+    return h + '</body></html>';
   }
   /** HTML'i gizli iframe'e yazar; form görselleri yüklenince yazdırma penceresini açar */
   function iframeYazdir(h, ad) {
@@ -6513,21 +6548,31 @@ onAuthStateChanged(auth, async function(user){
 
   window.d8D4fYazdir = function () {
     var c = icerik(); if (!c) return;
-    if (!c.f.resmiForm) { iframeYazdir(duzHtml(c, dosyaAdi(c)), dosyaAdi(c)); return; }
-    var y = yerlesim(c), n = c.bolumler.reduce(function (t, b) { return t + kelime(b.metin); }, 0);
+    if (!c.f.resmi) { iframeYazdir(duzHtml(c, dosyaAdi(c)), dosyaAdi(c)); return; }
+    var y = yerlesim(c), tasan = tasanlar(c, y);
+    var kucuk = !tasan.length && Object.keys(y).some(function (k) { return y[k].metin && y[k].fs < 6.5; });
+    var rozet = Object.keys(y).map(function (k) {
+      var r = y[k], a = kac(bolumAdi(c, k).replace(/^(\d+[ab]?)\..*$/, '$1'));
+      if (!r.metin) return '<span>' + a + ': <b>boş</b></span>';
+      if (r.tasar) return '<span class="az">' + a + ': <b>sığmıyor</b></span>';
+      return '<span class="' + (r.fs < 6.5 ? 'az' : '') + '">' + a + ': <b>' + String(r.fs).replace('.', ',') + ' pt</b></span>';
+    }).join('');
+    var kelimeler = c.bolumler.filter(function (b) { return !b.eski; }).map(function (b) {
+      var n = kelime(b.metin), a = kac(bolumAdi(c, b.k).replace(/^(\d+[ab]?)\..*$/, '$1'));
+      return '<span class="' + ((b.min ? n < b.min : !n) ? 'az' : '') + '">' + a + ': <b>' + n + (b.min ? ' / ' + b.min : '') + ' kelime</b></span>';
+    }).join('');
     var ov = document.createElement('div');
     ov.id = 'd4f-ysec'; ov.className = 'd4f-ov'; ov.style.zIndex = '10001';
     var h = '<div class="d4f-kutu d4f-ykutu" role="dialog" aria-modal="true" aria-labelledby="d4f-ys-b">';
     h += '<div class="d4f-bas"><span id="d4f-ys-b">' + ikon('yazdir') + 'Nasıl yazdırılsın?</span><button class="d4f-kapat" onclick="d8D4fYazdirKapat()" aria-label="Kapat">✕</button></div>';
     h += '<div class="d4f-govde d4f-ygovde">';
-    h += '<button type="button" class="d4f-ys' + (y.tasar ? ' yok' : '') + '" onclick="d8D4fYazdirSec(\'sigdir\')"><strong>Orijinal forma sığdır</strong>' +
-         '<span>Metin resmî formun kutusuna yazılır; sığması için yazı küçültülür (en az 4,5 pt).</span><em><span class="' + (y.fs < 6.5 ? 'az' : '') + '">Yazı boyu: <b>' +
-         (y.metin ? (y.tasar ? 'sığmıyor' : String(y.fs).replace('.', ',') + ' pt') : 'boş') + '</b></span></em>' +
-         (y.tasar ? '<span class="d4f-ys-uyari">' + ikon('uyari') + 'Metin en küçük yazıyla bile kutuya sığmıyor. Bunu seçersen form “Orijinal kapak + düzenli sayfalar” düzeniyle yazdırılır.</span>' : '') + '</button>';
+    h += '<button type="button" class="d4f-ys' + (tasan.length ? ' yok' : '') + '" onclick="d8D4fYazdirSec(\'sigdir\')"><strong>Orijinal forma sığdır</strong>' +
+         '<span>Metin resmî formun kutularına yazılır; sığması için yazı küçültülür (en az 4,5 pt).</span><em>' + rozet + '</em>' +
+         (tasan.length ? '<span class="d4f-ys-uyari">' + ikon('uyari') + kac(tasan.join(', ')) + ' en küçük yazıyla bile kutuya sığmıyor. Bunu seçersen form “Orijinal kapak + düzenli sayfalar” düzeniyle yazdırılır.</span>' : '') + '</button>';
     h += '<button type="button" class="d4f-ys" onclick="d8D4fYazdirSec(\'kapak\')"><strong>Orijinal kapak + düzenli sayfalar</strong>' +
-         '<span>Kapak resmî formun aynısı; günlük, okunaklı yazıyla sonraki sayfalara yazılır.</span><em><span class="' + (n < 300 ? 'az' : '') + '">Günlük: <b>' + n + ' / 300 kelime</b></span></em></button>';
-    if (y.metin && !y.tasar && y.fs < 6.5) h += '<p class="d4f-ys-not">6,5 pt altındaki yazı basılı kâğıtta zor okunur; önce bir sayfayı deneme olarak yazdırmanı öneririm.</p>';
-    h += '<p class="d4f-ys-not">Yazdırma ekranında ölçek “%100 / Gerçek boyut” ve kenar boşluğu “Yok” olmalı; aksi hâlde metin kutudan kayar.</p>';
+         '<span>Kapak resmî formun aynısı; bütün bölümler soru metinleriyle birlikte, okunaklı yazıyla sonraki sayfalara yazılır.</span><em>' + kelimeler + '</em></button>';
+    if (kucuk) h += '<p class="d4f-ys-not">6,5 pt altındaki yazı basılı kâğıtta zor okunur; önce bir sayfayı deneme olarak yazdırmanı öneririm.</p>';
+    h += '<p class="d4f-ys-not">Yazdırma ekranında ölçek “%100 / Gerçek boyut” ve kenar boşluğu “Yok” olmalı; aksi hâlde metin kutulardan kayar.</p>';
     h += '</div></div>';
     ov.innerHTML = h;
     ov.addEventListener('click', function (e) { if (e.target === ov) window.d8D4fYazdirKapat(); });
@@ -6538,7 +6583,10 @@ onAuthStateChanged(auth, async function(user){
   window.d8D4fYazdirSec = function (tur) {
     window.d8D4fYazdirKapat();
     var c = icerik(); if (!c) return;
-    if (tur === 'sigdir' && yerlesim(c).tasar) { tur = 'kapak'; bildir('⚠️ Günlük orijinal forma sığmadığı için “Orijinal kapak + düzenli sayfalar” düzeniyle yazdırılıyor.'); }
+    if (tur === 'sigdir') {
+      var t = tasanlar(c, yerlesim(c));
+      if (t.length) { tur = 'kapak'; bildir('⚠️ ' + t.join(', ') + ' orijinal forma sığmadığı için “Orijinal kapak + düzenli sayfalar” düzeniyle yazdırılıyor.'); }
+    }
     var ad = dosyaAdi(c);
     iframeYazdir(resmiHtml(c, ad, tur), ad);
   };
