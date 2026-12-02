@@ -5850,7 +5850,6 @@ onAuthStateChanged(auth, async function(user){
           soru: 'Haftayı yansıtıcı bir bakış açısıyla değerlendir. Şunlara değinmelisin:',
           ipucu: ['Haftanın genel değerlendirmesi', 'Planların gerçekleşme durumu', 'Mesleki kazanımlar', 'Karşılaşılan güçlükler ve bunlara ilişkin değerlendirmeler'] }
       ],
-      gizlilik: 'Yönerge gereği uygulamada toplanan veri ve kayıtlar (öğrenci adları, notları, fotoğrafları) üçüncü kişilerle ve bulut sistemleriyle paylaşılmaz (KVKK). Günlüğe öğrenci adı ya da kimliğini belli eden bilgi yazma; "Ö1, Ö2" gibi kodlar kullan.',
       haftalar: [
         { konu: 'Konuyu Belirleme ve Sınırlandırma', ozet: 'Sınıf/okul gözlemlerinden geliştirilmesi gereken bir durumu belirle; öğrenci grubu, ders, uygulama alanı ve zaman aralığıyla sınırlandır.',
           maddeler: ['Sınıf/okul ortamındaki gözlem ve deneyimlerinden hareketle geliştirilmesi gereken bir durumu ya da sorunu belirle.', 'Konunun neden araştırılmaya değer olduğunu ve mevcut durumun temel özelliklerini açıkla.', 'Durumun hangi öğrenci grubunu, ders ya da etkinliği ve uygulama alanını ilgilendirdiğini açıkla.', 'Konuyu öğrenci grubu, uygulama alanı ve zaman aralığı bakımından sınırlandır.', 'Konuyu gerçekleştirilebilir, araştırılabilir bir araştırma başlığına dönüştür.'] },
@@ -6258,13 +6257,8 @@ onAuthStateChanged(auth, async function(user){
       h += '</div>';
     }
     h += '<div class="d4f-govde">';
-    h += '<div id="d4f-sonra"></div>';
-    h += '<div class="d4f-form">' + f.formAd + '<br><span>' + kac(dersAdi(f.ders)) + '</span></div>';
-    if (hf) {
-      h += '<div class="d4f-ehafta"><div class="d4f-bu-konu">' + hf.konu + '</div>' +
-           (hf.yer ? '<div class="d4f-yer">' + ikon('okul') + hf.yer + '</div>' : '') +
-           (hf.maddeler ? '<div class="d4f-det"><div class="d4f-det-b">Bu haftanın yönergesi</div>' + maddelerHtml(hf) + '</div>' : '') + '</div>';
-    } else {
+    /* Hafta konusu, yönerge, teslim ve MEBAKBİS görev kartında; form ekranı yalnızca yazmak için */
+    if (!hf) {
       var bos = [];
       f.haftalar.forEach(function (x, i) { if (!x.formYok && !haftaKaydi(r.tur, i + 1, g)) bos.push(i + 1); });
       if (bos.length) h += '<label class="d4f-tasi">' + ikon('takvim') + '<span>Bu formu bir haftaya taşı:</span><select onchange="d8D4fTasi(this.value)"><option value="">Hafta seç…</option>' +
@@ -6309,10 +6303,6 @@ onAuthStateChanged(auth, async function(user){
       h += '<textarea rows="' + (b.min >= 300 ? 12 : 5) + '" data-min-h="' + (b.min >= 300 ? 260 : 120) + '" aria-label="' + kac(b.ad) + '" oninput="d8D4fYaz(\'' + b.k + '\',this)">' + kac(metin[b.k] || '') + '</textarea>';
       h += '</section>';
     });
-    if (f.gizlilik) h += '<p class="d4f-gizlilik">' + ikon('kilit') + f.gizlilik + '</p>';
-    h += '<div class="d4f-teslim-k"><label class="d4f-teslim-b"><input type="checkbox" id="d4f-teslim"' + (r.teslim ? ' checked' : '') +
-         ' onchange="d8D4fTeslim(acikIdD4f(),this.checked)"> Bu formu teslim ettim</label>' + mebakbisLink('d4f-mebak') + '</div>';
-    h += '<button type="button" class="d4f-btn-sil" id="d4f-sil" onclick="d8D4fSil()">' + ikon('cop') + 'Bu formu sil</button>';
     h += '</div>';
     h += '<div class="d4f-alt"><span class="d4f-kayit" id="d4f-kayit">' + ikon('tamam') + 'Kaydedildi</span>' +
          '<button type="button" class="d4f-btn2" onclick="d8D4fKopyala()" title="Metni kopyala">' + ikon('kopya') + '<span>Kopyala</span></button>' +
@@ -6387,26 +6377,8 @@ onAuthStateChanged(auth, async function(user){
     r.teslim = !!deger; r.guncel = Date.now();
     kaydet(g);
     var cb = document.getElementById('d4f-teslim'); if (cb && acikId === id) cb.checked = !!deger;
-    var sn = document.getElementById('d4f-sonra'); if (sn && acikId === id && deger) sn.innerHTML = '';
     if (deger) bildir('✓ Teslim edildi olarak işaretlendi');
     tazele();
-  };
-  var silOnay = null;
-  window.d8D4fSil = function () {
-    var b = document.getElementById('d4f-sil'); if (!b) return;
-    if (!silOnay) {
-      b.classList.add('onay'); b.innerHTML = ikon('cop') + 'Emin misin? Sil';
-      silOnay = setTimeout(function () { silOnay = null; if (b.isConnected) { b.classList.remove('onay'); b.innerHTML = ikon('cop') + 'Sil'; } }, 3500);
-      return;
-    }
-    clearTimeout(silOnay); silOnay = null;
-    clearTimeout(yZaman);
-    var g = oku(), id = acikId;
-    if (g.kayit[id]) g.kayit[id] = { tur: g.kayit[id].tur, silindi: true, guncel: Date.now() };
-    kaydet(g);
-    kapatDom();
-    tazele();
-    bildir('🗑️ Form silindi');
   };
   function kapatDom() {
     var ov = document.getElementById('d4f-ov');
@@ -6648,7 +6620,7 @@ onAuthStateChanged(auth, async function(user){
 
   window.d8D4fYazdir = function () {
     var c = icerik(); if (!c) return;
-    if (!c.f.resmi) { iframeYazdir(duzHtml(c, dosyaAdi(c)), dosyaAdi(c)); sonraHatirlat(); return; }
+    if (!c.f.resmi) { iframeYazdir(duzHtml(c, dosyaAdi(c)), dosyaAdi(c)); return; }
     var y = yerlesim(c), tasan = tasanlar(c, y);
     var kucuk = !tasan.length && Object.keys(y).some(function (k) { return y[k].metin && y[k].fs < 6.5; });
     var rozet = Object.keys(y).map(function (k) {
@@ -6689,16 +6661,7 @@ onAuthStateChanged(auth, async function(user){
     }
     var ad = dosyaAdi(c);
     iframeYazdir(resmiHtml(c, ad, tur), ad);
-    sonraHatirlat();
   };
-  /** Çıktı alındıktan sonra: teslim etmeyi işaretlemeyi hatırlat */
-  function sonraHatirlat() {
-    var r = oku().kayit[acikId], sn = document.getElementById('d4f-sonra');
-    if (!r || r.teslim || !sn) return;
-    sn.innerHTML = '<div class="d4f-sonra">' + ikon('yazdir') + '<span>PDF hazır. MEBAKBİS\'te <b>Eğitim Görevleri</b> sayfasına yükle, sonra burada işaretle.</span>' +
-                   mebakbisLink('d4f-mebak') + '<button type="button" onclick="d8D4fTeslim(acikIdD4f(),true)">Teslim ettim</button></div>';
-    var gv = sn.closest('.d4f-govde'); if (gv) gv.scrollTop = 0;
-  }
 
   /* ------------------------------------------------------ 7. Stil */
   function stil() {
