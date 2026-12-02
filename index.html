@@ -5920,6 +5920,11 @@ onAuthStateChanged(auth, async function(user){
       ]
     }
   };
+  /* Formlar akademinin dijital platformunda teslim edilir (yönerge: "belgeler MEBAKBİS sisteminden istenmelidir") */
+  var MEBAKBIS = 'https://mebakbis.meb.gov.tr/ogretmen-adayi-paneli/egitim-gorevleri';
+  function mebakbisLink(sinif) {
+    return '<a class="' + sinif + '" href="' + MEBAKBIS + '" target="_blank" rel="noopener">' + ikon('yukle') + '<span class="u">MEBAKBİS\'te teslim et</span><span class="k">MEBAKBİS</span>' + ikon('baglanti') + '</a>';
+  }
   var SIRA = ['gozlem', 'kultur'];
   D8.D4F = D4F;
 
@@ -6111,7 +6116,7 @@ onAuthStateChanged(auth, async function(user){
       bos: tur === 'gozlem' ? 'En az 300 kelime · uygulamadan sonra yaz' : 'Beş soru · etkinlikten sonra doldur',
       taslak: 'Taslak · ' + il.yazi,
       hazir: 'Teslime hazır · yazdırıp teslim et',
-      teslim: ilerleme(r, f).yazi.replace(' yazıldı', '')
+      teslim: r && durum(r).yazildi ? il.yazi.replace(' yazıldı', '') : 'Teslim edildi'
     }[dk];
     var btn = { bos: 'Yazmaya başla', taslak: 'Devam et', hazir: 'Aç', teslim: 'Aç' }[dk];
     var h = '<div class="d4g-gorev ' + dk + '">';
@@ -6121,10 +6126,11 @@ onAuthStateChanged(auth, async function(user){
     if (dk === 'taslak' || dk === 'hazir') h += '<span class="d4g-g-bar"><i style="width:' + Math.round(il.oran * 100) + '%"></i></span>';
     h += '<span class="d4g-g-d">' + alt + '</span></span>';
     h += '<span class="d4g-g-btn">' + btn + ikon('ileri') + '</span></button>';
-    if (dk === 'hazir' || dk === 'teslim') {
-      h += '<label class="d4g-teslim"><input type="checkbox"' + (r.teslim ? ' checked' : '') + ' onchange="d8D4fTeslim(\'' + haftaId(tur, n) + '\',this.checked)">' +
-           '<span>' + (r.teslim ? 'Teslim edildi' : 'Teslim ettim olarak işaretle') + '</span></label>';
-    }
+    /* Teslim işareti her zaman sayfada: form burada yazılmamış olsa da (elle doldurulup teslim edildiyse) işaretlenebilir */
+    var tes = !!(r && r.teslim);
+    h += '<div class="d4g-teslim-s' + (tes ? ' ok' : '') + '"><label class="d4g-teslim"><input type="checkbox"' + (tes ? ' checked' : '') +
+         ' onchange="d8D4fTeslimHafta(\'' + tur + '\',' + n + ',this.checked)">' +
+         '<span>' + (tes ? 'Teslim edildi' : 'Teslim ettim') + '</span></label>' + (tes ? '' : mebakbisLink('d4g-mebak')) + '</div>';
     return h + '</div>';
   }
   var ISARET = { bos: '', taslak: '', hazir: '', teslim: '✓' };
@@ -6304,8 +6310,8 @@ onAuthStateChanged(auth, async function(user){
       h += '</section>';
     });
     if (f.gizlilik) h += '<p class="d4f-gizlilik">' + ikon('kilit') + f.gizlilik + '</p>';
-    h += '<label class="d4f-teslim-b"><input type="checkbox" id="d4f-teslim"' + (r.teslim ? ' checked' : '') +
-         ' onchange="d8D4fTeslim(acikIdD4f(),this.checked)"> Bu formu teslim ettim</label>';
+    h += '<div class="d4f-teslim-k"><label class="d4f-teslim-b"><input type="checkbox" id="d4f-teslim"' + (r.teslim ? ' checked' : '') +
+         ' onchange="d8D4fTeslim(acikIdD4f(),this.checked)"> Bu formu teslim ettim</label>' + mebakbisLink('d4f-mebak') + '</div>';
     h += '<button type="button" class="d4f-btn-sil" id="d4f-sil" onclick="d8D4fSil()">' + ikon('cop') + 'Bu formu sil</button>';
     h += '</div>';
     h += '<div class="d4f-alt"><span class="d4f-kayit" id="d4f-kayit">' + ikon('tamam') + 'Kaydedildi</span>' +
@@ -6369,6 +6375,12 @@ onAuthStateChanged(auth, async function(user){
       if (x.tip === 'date' && w) { var p = w.split('-'); w = p[2] + '.' + p[1] + '.' + p[0]; }
       return w;
     }).filter(Boolean).join(' · ');
+  };
+  /** Sayfadan teslim işareti: haftanın kaydı yoksa önce oluşturulur */
+  window.d8D4fTeslimHafta = function (tur, n, deger) {
+    var g = oku();
+    if (haftaOlustur(g, tur, n)) kaydet(g);
+    window.d8D4fTeslim(haftaId(tur, n), deger);
   };
   window.d8D4fTeslim = function (id, deger) {
     var g = oku(), r = g.kayit[id]; if (!r) return;
@@ -6683,8 +6695,8 @@ onAuthStateChanged(auth, async function(user){
   function sonraHatirlat() {
     var r = oku().kayit[acikId], sn = document.getElementById('d4f-sonra');
     if (!r || r.teslim || !sn) return;
-    sn.innerHTML = '<div class="d4f-sonra">' + ikon('yazdir') + '<span>Çıktın hazırlandı. Formu teslim ettiğinde işaretle; dönem tablosunda görünür.</span>' +
-                   '<button type="button" onclick="d8D4fTeslim(acikIdD4f(),true)">Teslim ettim</button></div>';
+    sn.innerHTML = '<div class="d4f-sonra">' + ikon('yazdir') + '<span>PDF hazır. MEBAKBİS\'te <b>Eğitim Görevleri</b> sayfasına yükle, sonra burada işaretle.</span>' +
+                   mebakbisLink('d4f-mebak') + '<button type="button" onclick="d8D4fTeslim(acikIdD4f(),true)">Teslim ettim</button></div>';
     var gv = sn.closest('.d4f-govde'); if (gv) gv.scrollTop = 0;
   }
 
@@ -6827,9 +6839,19 @@ onAuthStateChanged(auth, async function(user){
       '.d4g-g-btn{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--navy),var(--navy2));border-radius:12px;padding:10px 12px 10px 14px;white-space:nowrap}',
       '.d4g-g-btn svg{width:15px;height:15px}',
       '.d4g-gorev.hazir .d4g-g-btn,.d4g-gorev.teslim .d4g-g-btn{background:var(--bg);color:var(--navy)}',
-      '.d4g-teslim{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-top:1px solid var(--border);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;background:var(--bg)}',
-      '.d4g-teslim input{width:18px;height:18px;margin:0;accent-color:var(--green,#059669);cursor:pointer}',
-      '.d4g-gorev.teslim .d4g-teslim{color:var(--green,#059669)}',
+      '.d4g-teslim-s{display:flex;align-items:stretch;border-top:1px solid var(--border);background:var(--bg)}',
+      '.d4g-teslim-s.ok{background:rgba(5,150,105,.08)}',
+      '.d4g-teslim{flex:1;white-space:nowrap;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;font-size:13px;font-weight:700;color:var(--text);cursor:pointer;user-select:none}',
+      '.d4g-mebak,.d4f-mebak{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--navy);text-decoration:none;white-space:nowrap}',
+      '.d4g-mebak .k,.d4f-mebak .k{display:none}',
+      '@media(max-width:600px){.d4g-mebak .u{display:none}.d4g-mebak .k{display:inline}.d4g-mebak{padding:0 12px}}',
+      '.d4g-mebak{padding:0 14px;border-left:1px solid var(--border)}.d4g-mebak:hover,.d4f-mebak:hover{text-decoration:underline}',
+      '.d4g-mebak svg,.d4f-mebak svg{width:14px;height:14px;flex-shrink:0}.d4g-mebak svg:last-child,.d4f-mebak svg:last-child{width:12px;height:12px;opacity:.7}',
+      '.d4f-teslim-k{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:10px 12px;background:var(--bg);border-radius:12px}.d4f-teslim-k .d4f-teslim-b{padding:0;background:none}',
+      '.d4f-sonra .d4f-mebak{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:8px 12px}',
+      '.d4g-teslim input{width:20px;height:20px;margin:0;accent-color:var(--green,#059669);cursor:pointer;flex-shrink:0}',
+      '.d4g-teslim:hover{background:rgba(5,150,105,.07)}',
+      '.d4g-teslim-s.ok .d4g-teslim{color:var(--green,#059669)}',
       '.d4g-yon{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--bg);font-size:13px}',
       '.d4g-yon-b{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}.d4g-yon-b svg{width:15px;height:15px;flex-shrink:0;color:var(--navy)}.d4g-yon-b b{color:var(--text)}',
       '.d4g-yon .d4f-hozet{margin:6px 0 0;font-size:13px;color:var(--text)}',
