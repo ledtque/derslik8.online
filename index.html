@@ -5798,26 +5798,27 @@ onAuthStateChanged(auth, async function(user){
 </script>
 <script id="d8-d4form">
 /* ==========================================================================
-   D8 — IV. DÖNEM FORMLARI (Görev Planı sekmesi)
+   D8 — IV. DÖNEM HAFTALIK GÖREVLER (Görev Planı sekmesi)
    --------------------------------------------------------------------------
-   İki kayıt türü:
-     gozlem  — Eğitimde Yansıtıcı Öğrenme / Eylem Araştırması (409) için
-               yansıtıcı gözlem formu
-     kultur  — Akademide Kültür ve Sanat Uygulamaları III (408) için
-               etkinlik formu
-   İkisinin de resmî kılavuzu henüz yayımlanmadı. Bölümler ve künye alanları
-   aşağıdaki D4F yapılandırmasından gelir; kılavuz gelince yalnızca burası
-   güncellenir:
-     - `kilavuz: true` yapılınca "Kılavuz bekleniyor" rozeti kalkar,
-     - bölümlere `min` (en az kelime) eklenince sayaç hedefe göre çalışır,
-     - `hedef` (beklenen form sayısı) yazılınca ilerleme "3 / 10" olur.
-   Bölüm anahtarı değişirse eski metin kaybolmaz: düzenleyicide "Önceki
-   bölüm" olarak görünmeye devam eder.
+   İki ders, hafta hafta:
+     gozlem  — Eğitimde Yansıtıcı Öğrenme ve Eylem Araştırması (409):
+               her hafta en az 300 kelimelik Yansıtıcı Günlük (resmî form,
+               IV. Dönem Okul/Kurum Uygulama Dersleri kitapçığı). Haftanın
+               eylem araştırması adımı ve yönerge maddeleri günlüğün yanında
+               gösterilir.
+     kultur  — Akademide Kültür ve Sanat Uygulamaları III (408): 2–10.
+               haftalarda temalı etkinliğe katılım ve yansıtıcı değerlendirme.
+               Resmî form şablonu henüz yok; bölümler geçici (`kilavuz:false`).
+   Her haftanın tek kaydı vardır (kimlik: <tur>-h<hafta>). Hafta numarası
+   olmayan eski kayıtlar "Diğer formlar" altında kalır, bir haftaya
+   taşınabilir. Bölüm anahtarı değişirse eski metin "Önceki bölüm" olarak
+   görünmeye devam eder; yazılan hiçbir şey kaybolmaz.
 
    Saklama: localStorage `d8D4Form`; Google ile giriş yapılmışsa ayrıca
    users/{uid}.d4Form alanına eşitlenir. Çakışmada kayıt bazında `guncel`
-   (zaman damgası) büyük olan kazanır; silinen kayıt bir süre `silindi`
-   işaretiyle tutulur ki öbür cihaz onu geri getirmesin.
+   (zaman damgası) büyük olan kazanır; yeni açılan boş hafta kaydı guncel:0
+   ile başlar ki başka cihazda yazılmış metni ezmesin. Silinen kayıt bir süre
+   `silindi` işaretiyle tutulur ki öbür cihaz onu geri getirmesin.
    ========================================================================== */
 (function () {
   'use strict';
@@ -5826,29 +5827,48 @@ onAuthStateChanged(auth, async function(user){
   /* ------------------------------------------------------ 1. Yapılandırma */
   var D4F = {
     gozlem: {
-      ders: '409', kilavuz: false, hedef: null,
-      ad: 'Yansıtıcı Gözlem', formAd: 'Yansıtıcı Gözlem Formu', yeni: 'Yeni gözlem', ikon: 'goz',
-      aciklama: 'Uygulamalı ders için yaptığın her gözlemi ayrı bir form olarak kaydet.',
-      baslikAlani: 'odak',
+      ders: '409', kilavuz: true, hedef: 10, ilkHafta: 1,
+      ad: 'Yansıtıcı Günlük', formAd: 'Yansıtıcı Günlük Formu', ikon: 'kalem',
+      aciklama: 'Her hafta uygulamadan sonra en az 300 kelimelik yansıtıcı günlük yazılması zorunludur. Değerlendirme %100 uygulama.',
       kunye: [
-        { k: 'ad', ad: 'Öğretmen adayı adı-soyadı', ortak: true },
-        { k: 'tarih', ad: 'Gözlem tarihi', tip: 'date' },
-        { k: 'yer', ad: 'Gözlem yeri / okul', ortak: true },
-        { k: 'sinif', ad: 'Sınıf / ders' },
-        { k: 'odak', ad: 'Gözlem odağı', yer: 'Ör. sınıf yönetimi, geri bildirim, soru sorma', genis: true }
+        { k: 'ad', ad: 'Öğretmen adayının adı-soyadı', ortak: true },
+        { k: 'personel', ad: 'Eğitim personelinin adı-soyadı', ortak: true },
+        { k: 'merkez', ad: 'Eğitim ve uygulama merkezi', ortak: true },
+        { k: 'tarih', ad: 'Tarih', tip: 'date' }
       ],
       bolumler: [
-        { k: 'betimleme', ad: 'Betimleme', soru: 'Ne gözlediniz? Gördüklerinizi yorum katmadan, olduğu gibi anlatınız.' },
-        { k: 'yorum', ad: 'Yorumlama', soru: 'Gözlediklerinizi nasıl yorumluyorsunuz? Bunlar neden böyle gerçekleşmiş olabilir?' },
-        { k: 'yansitma', ad: 'Yansıtma', soru: 'Bu gözlem kendi öğretmenlik uygulamalarınız hakkında size ne düşündürdü? Siz olsaydınız neyi farklı yapardınız?' },
-        { k: 'eylem', ad: 'Eylem Planı', soru: 'Bu gözlemden yola çıkarak bir sonraki uygulamanızda neyi deneyeceksiniz?' }
+        { k: 'gunluk', ad: 'Yansıtıcı Günlük', min: 300,
+          soru: 'Haftayı yansıtıcı bir bakış açısıyla değerlendir. Şunlara değinmelisin:',
+          ipucu: ['Haftanın genel değerlendirmesi', 'Planların gerçekleşme durumu', 'Mesleki kazanımlar', 'Karşılaşılan güçlükler ve bunlara ilişkin değerlendirmeler'] }
+      ],
+      gizlilik: 'Yönerge gereği uygulamada toplanan veri ve kayıtlar (öğrenci adları, notları, fotoğrafları) üçüncü kişilerle ve bulut sistemleriyle paylaşılmaz (KVKK). Günlüğe öğrenci adı ya da kimliğini belli eden bilgi yazma; "Ö1, Ö2" gibi kodlar kullan.',
+      haftalar: [
+        { konu: 'Konuyu Belirleme ve Sınırlandırma', ozet: 'Sınıf/okul gözlemlerinden geliştirilmesi gereken bir durumu belirle; öğrenci grubu, ders, uygulama alanı ve zaman aralığıyla sınırlandır.',
+          maddeler: ['Sınıf/okul ortamındaki gözlem ve deneyimlerinden hareketle geliştirilmesi gereken bir durumu ya da sorunu belirle.', 'Konunun neden araştırılmaya değer olduğunu ve mevcut durumun temel özelliklerini açıkla.', 'Durumun hangi öğrenci grubunu, ders ya da etkinliği ve uygulama alanını ilgilendirdiğini açıkla.', 'Konuyu öğrenci grubu, uygulama alanı ve zaman aralığı bakımından sınırlandır.', 'Konuyu gerçekleştirilebilir, araştırılabilir bir araştırma başlığına dönüştür.'] },
+        { konu: 'Bilgi Toplama ve Alan Yazın Taraması', ozet: 'Konuya ilişkin akademik kaynakları ve okuldaki kayıtları topla; kuramı saha gözlemlerinle ilişkilendir.',
+          maddeler: ['Konuya ilişkin makale, tez, kitap ve diğer akademik kaynakları tara.', 'Konuyla ilgili mevcut bilgi, belge, gözlem ve kayıtları topla.', 'Bunları inceleyerek mevcut durumun temel özelliklerini ve geliştirilmesi gereken yönlerini belirle.', 'Alan yazındaki kuramsal bilgiyi saha gözlemlerinle ilişkilendir.', 'Bulduklarına göre araştırmanın yöntemini ve izlenecek süreci şekillendir.'] },
+        { konu: 'Araştırma Planı Geliştirme', ozet: 'Amacı ve araştırma sorusunu yaz; kiminle, nerede, ne zaman, hangi araçlarla çalışacağını planla.',
+          maddeler: ['Araştırmanın amacını ve araştırma sorusunu belirle.', 'Katılımcıları ve uygulama ortamını belirle.', 'Zaman aralığını ve uygulama süresini planla.', 'Soruya uygun yöntemi ve veri toplama araçlarını seç.', 'Uygulama aşamalarını ve etkinlikleri belirle.', 'Veri toplama, analiz ve değerlendirme sürecini planla.', 'Etik ilkeleri ve gerekli izin süreçlerini gözet.'] },
+        { konu: 'Veri Toplama', ozet: 'Gözlem, görüşme, öğrenci çalışmaları, ölçme araçları ve günlüklerden plana uygun veri topla; düzenli kaydet.',
+          maddeler: ['Araştırma sorusuna uygun veri toplama araçlarını hazırla.', 'Gözlem, görüşme, öğrenci çalışmaları, ölçme araçları, yansıtıcı günlükler ve mevcut kayıtları kullan.', 'Uygulama sürecini izleyerek verileri topla.', 'Verileri tarih, uygulama ve veri kaynağına göre düzenle.', 'Verileri nesnel, düzenli ve sistematik biçimde kaydet.', 'Etik ilkelere, gizliliğe ve katılımcı haklarına dikkat et.'] },
+        { konu: 'Verileri Analiz Etme', ozet: 'Verileri düzenle, sınıflandır, karşılaştır; ortak özellikleri ve değişimleri araştırma sorusuna göre yorumla.',
+          maddeler: ['Toplanan verileri düzenleyip analize hazırla.', 'Verileri türlerine ve özelliklerine göre sınıflandır.', 'Ortak özellikleri, farklılıkları ve değişimleri belirle.', 'Bulguları karşılaştırarak anlamlı ilişkileri ortaya koy.', 'Bulguları araştırma sorusu doğrultusunda yorumla.', 'Sonuçları başlangıçtaki mevcut durumla karşılaştır.'] },
+        { konu: 'Eylem Planı Hazırlama ve Uygulama', ozet: 'Bulgulara dayanan bir eylem planı hazırla (etkinlik, yöntem, materyal, takvim, gösterge) ve sınıfta uygula.',
+          maddeler: ['Bulgulardan hareketle geliştirilmesi gereken durumu belirle.', 'Uygulanabilir çözüm ve iyileştirme önerileri geliştir.', 'Etkinlikleri, yöntem, teknik ve materyalleri belirle.', 'Uygulama süresini ve takvimini oluştur.', 'Etkililiği izlemek için gelişim göstergelerini belirle.', 'Eylem planını sınıf ya da okul ortamında uygula.', 'Süreci gözlemle ve gelişmeleri düzenli olarak kaydet.'] },
+        { konu: 'Sonuçları Paylaşma', ozet: 'Bulguları ve gözlenen değişimleri bilimsel bir rapora dönüştür; uygulama öğretmeni ve eğitim personeliyle paylaş.',
+          maddeler: ['Yapılan çalışma ve uygulamaları özetle.', 'Bulguları ve sonuçları düzenle.', 'Uygulama öncesi ve sonrası gözlenen değişimleri ortaya koy.', 'Sonuçları bilimsel bir rapor hâline getir.', 'Süreci ve sonuçları uygulama öğretmeni ve eğitim personeliyle paylaş.', 'Bulguları uygun sunum yöntemleriyle aktar.'] },
+        { konu: 'Sonuçların Tartışılması (eğitim personeliyle)', ozet: 'Okullarda yarıyıl tatili 1. hafta: çalışma eğitim ve uygulama merkezinde, eğitim personelinin planlamasıyla yapılır.', yer: 'Eğitim ve uygulama merkezi',
+          maddeler: ['Verileri ve araştırma sonuçlarını eğitim personeliyle paylaş.', 'Bulguları eğitim personeliyle değerlendir, görüş alışverişinde bulun.', 'Karşılaşılan güçlükleri ve uygulamaya yönelik önerileri tartış.'] },
+        { konu: 'Sonuçların Tartışılması (grup arkadaşlarıyla)', ozet: 'Okullarda yarıyıl tatili 2. hafta: çalışma eğitim ve uygulama merkezinde yapılır.', yer: 'Eğitim ve uygulama merkezi',
+          maddeler: ['Sonuçlarını gruptaki öğretmen adaylarıyla paylaş.', 'Arkadaşlarının sunumlarını dinle, karşılıklı geri bildirim ver.', 'Aldığın geri bildirimlere göre araştırma raporunda gerekli düzenlemeleri yap.'] },
+        { konu: 'Süreci Değerlendirme', ozet: 'Planlama, uygulama ve sonuçlandırmayı bütüncül değerlendir; raporu eğitim personeline sun.',
+          maddeler: ['Planın amaç ve araştırma sorusuyla uyumunu değerlendir.', 'Uygulamanın planlandığı gibi yürüyüp yürümediğini incele.', 'Etkili yönleri ve kazanımları belirle.', 'Güçlükleri ve sınırlılıkları ortaya koy.', 'Geliştirilmesi gereken yönleri belirle.', 'Sonraki uygulamalar için öneriler geliştir.', 'Çalışmanı bilimsel rapor hâlinde eğitim personeline sun.'] }
       ]
     },
     kultur: {
-      ders: '408', kilavuz: false, hedef: null,
-      ad: 'Kültür ve Sanat', formAd: 'Akademide Kültür ve Sanat Uygulamaları Formu', yeni: 'Yeni etkinlik formu', ikon: 'palet',
-      aciklama: 'Katıldığın her kültür-sanat etkinliği için bir form doldur.',
-      baslikAlani: 'etkinlik',
+      ders: '408', kilavuz: false, rozet: 'Form şablonu bekleniyor', hedef: 9, ilkHafta: 2,
+      ad: 'Kültür ve Sanat', formAd: 'Akademide Kültür ve Sanat Uygulamaları Yansıtıcı Değerlendirme Formu', ikon: 'palet',
+      aciklama: '2. haftadan itibaren her hafta temalı bir kültür-sanat etkinliğine katılım ve yansıtıcı değerlendirme.',
       kunye: [
         { k: 'ad', ad: 'Öğretmen adayı adı-soyadı', ortak: true },
         { k: 'etkinlik', ad: 'Etkinliğin adı', genis: true },
@@ -5860,6 +5880,18 @@ onAuthStateChanged(auth, async function(user){
         { k: 'tanitim', ad: 'Etkinliğin Tanıtımı', soru: 'Katıldığınız etkinliği kısaca tanıtınız: içeriği, sanatçısı ya da konuşmacısı, kapsamı.' },
         { k: 'izlenim', ad: 'İzlenimler', soru: 'Etkinlikte sizi en çok ne etkiledi? Neden?' },
         { k: 'katki', ad: 'Mesleğe Katkı', soru: 'Bu deneyimi öğretmenliğinize ve İngilizce derslerinize nasıl yansıtabilirsiniz?' }
+      ],
+      haftalar: [
+        { konu: 'Kuramsal Çerçeve: Kültür, Sanat ve Eğitim İlişkisi', formYok: true },
+        { konu: 'Öğretmen Tecrübe Paylaşımı' },
+        { konu: 'Eğitimde İyi Örnekler' },
+        { konu: 'Türk Müziği' },
+        { konu: 'Yönetici Buluşmaları' },
+        { konu: 'Şehir Kültürü' },
+        { konu: 'Biyografik Anlatı' },
+        { konu: 'Sinema ve Film Gösterimi' },
+        { konu: 'Öğretmen Akademileri' },
+        { konu: 'Akademi Konuşmaları' }
       ]
     }
   };
@@ -5949,6 +5981,25 @@ onAuthStateChanged(auth, async function(user){
   function bildir(m) { try { if (typeof window.d8ShowToast === 'function') window.d8ShowToast(m); } catch (e) {} }
   function tazele() { try { if (typeof D8.d34Tazele === 'function') D8.d34Tazele(); } catch (e) {} }
 
+  /* ---- Haftalar: IV. Dönem 7 Aralık Pazartesi başlar, 10 hafta ---- */
+  function donemBas() { var d = (D8.DONEMLER && D8.DONEMLER.d4 && D8.DONEMLER.d4.bas) || '2026-12-07', p = d.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function haftaPzt(n) { var d = donemBas(); d.setDate(d.getDate() + (n - 1) * 7); return d; }
+  function haftaAralik(n) {
+    var AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    var a = haftaPzt(n), b = new Date(a); b.setDate(b.getDate() + 4);
+    return a.getMonth() === b.getMonth() ? a.getDate() + '–' + b.getDate() + ' ' + AY[b.getMonth()]
+                                         : a.getDate() + ' ' + AY[a.getMonth()] + ' – ' + b.getDate() + ' ' + AY[b.getMonth()];
+  }
+  /** Bugünün dönem haftası: başlamadıysa 0, bittiyse 11 */
+  function buHafta() {
+    var b = new Date(); b.setHours(0, 0, 0, 0);
+    var f = Math.floor((b - donemBas()) / 86400000);
+    if (f < 0) return 0;
+    return Math.min(11, Math.floor(f / 7) + 1);
+  }
+  function haftaId(tur, n) { return tur + '-h' + n; }
+  function haftaKaydi(tur, n, g) { var r = g.kayit[haftaId(tur, n)]; return r && !r.silindi ? r : null; }
+
   /** Bir kaydın künye değeri: ortak alanlar (ad, yer) bütün formlarda aynı */
   function kunyeDegeri(r, a, g) {
     var al = r.alan || {};
@@ -5973,13 +6024,16 @@ onAuthStateChanged(auth, async function(user){
   function durum(r) {
     var f = D4F[r.tur], toplam = 0, tamam = true, yazildi = false;
     f.bolumler.forEach(function (b) {
-      var n = kelime((r.metin || {})[b.k]); toplam += n; if (n) yazildi = true;
+      var n = kelime((r.metin || {})[b.k]);
       if (b.min ? n < b.min : !n) tamam = false;
     });
+    /* Toplam, eski sürümden kalan bölümleri de sayar: o metin de öğrencinin yazdığı */
+    Object.keys(r.metin || {}).forEach(function (k) { var n = kelime(r.metin[k]); toplam += n; if (n) yazildi = true; });
     return { toplam: toplam, tamam: tamam, yazildi: yazildi };
   }
+  /** Bir haftaya bağlı olmayan kayıtlar (ilk sürümde açılmış serbest formlar) */
   function kayitlar(tur, g) {
-    return Object.keys(g.kayit).map(function (id) { var r = g.kayit[id]; return r && !r.silindi && r.tur === tur ? Object.assign({ id: id }, r) : null; })
+    return Object.keys(g.kayit).map(function (id) { var r = g.kayit[id]; return r && !r.silindi && r.tur === tur && !/-h\d+$/.test(id) ? Object.assign({ id: id }, r) : null; })
       .filter(Boolean)
       .sort(function (a, b) {
         var ta = (a.alan || {}).tarih || '', tb = (b.alan || {}).tarih || '';
@@ -5989,37 +6043,85 @@ onAuthStateChanged(auth, async function(user){
   }
 
   /* ------------------------------------------------------ 4. Görev Planı paneli */
+  function satirDurum(r, f) {
+    if (!r) return { cls: '', yazi: 'Yazılmadı' };
+    var d = durum(r);
+    if (r.teslim) return { cls: 'ok', yazi: 'Teslim edildi · ' + d.toplam + ' kelime' };
+    if (d.tamam) return { cls: 'hazir', yazi: d.toplam + ' kelime · teslime hazır' };
+    if (d.yazildi) return { cls: 'taslak', yazi: 'Taslak · ' + d.toplam + (f.bolumler.length === 1 && f.bolumler[0].min ? ' / ' + f.bolumler[0].min : '') + ' kelime' };
+    return { cls: '', yazi: 'Yazılmadı' };
+  }
+  function maddelerHtml(h) {
+    return (h.ozet ? '<p class="d4f-hozet">' + h.ozet + '</p>' : '') +
+           (h.maddeler && h.maddeler.length ? '<ul class="d4f-madde">' + h.maddeler.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul>' : '');
+  }
+
   window.d8D4GorevHtml = function () {
     stil();
-    var g = oku(), h = '<div class="d4f">';
+    var g = oku(), bh = buHafta(), h = '<div class="d4f">';
     SIRA.forEach(function (tur) {
-      var f = D4F[tur], liste = kayitlar(tur, g), teslim = liste.filter(function (r) { return r.teslim; }).length;
+      var f = D4F[tur], teslim = 0, hazir = 0;
+      for (var n = f.ilkHafta; n <= f.haftalar.length; n++) {
+        var r0 = haftaKaydi(tur, n, g);
+        if (r0 && r0.teslim) teslim++; else if (r0 && durum(r0).tamam) hazir++;
+      }
       h += '<section class="d4f-kart">';
       h += '<div class="d4f-ust"><div class="d4f-ikon">' + ikon(f.ikon) + '</div><div class="d4f-ust-m">';
-      h += '<div class="d4f-ad">' + f.ad + (f.kilavuz ? '' : ' <span class="d4f-rozet" title="Bölümler geçici; kılavuz yayımlanınca güncellenecek">Kılavuz bekleniyor</span>') + '</div>';
+      h += '<div class="d4f-ad">' + f.ad + (f.kilavuz ? '' : ' <span class="d4f-rozet" title="Bölümler geçici; resmî form gelince güncellenecek">' + (f.rozet || 'Kılavuz bekleniyor') + '</span>') + '</div>';
       h += '<button type="button" class="d4f-ders" onclick="openModal(\'' + f.ders + '\')">' + kac(dersAdi(f.ders)) + '</button>';
-      h += '</div><div class="d4f-sayi"><b>' + (f.hedef ? teslim + ' / ' + f.hedef : liste.length) + '</b><span>' +
-           (f.hedef ? 'teslim' : 'form') + '</span></div></div>';
-      h += '<p class="d4f-acik">' + f.aciklama + (liste.length && !f.hedef ? ' · ' + teslim + ' teslim edildi' : '') + '</p>';
-      if (f.hedef) h += '<div class="d4f-bar"><i style="width:' + Math.min(100, Math.round(teslim / f.hedef * 100)) + '%"></i></div>';
-      if (liste.length) {
-        h += '<ul class="d4f-liste">';
-        liste.forEach(function (r, i) {
-          var d = durum(r), al = r.alan || {}, bas = String(al[f.baslikAlani] || '').trim();
-          h += '<li class="d4f-satir' + (r.teslim ? ' ok' : '') + '">';
-          h += '<button type="button" class="d4f-ac" onclick="d8D4fAc(\'' + r.id + '\')">';
-          h += '<span class="d4f-no">' + (i + 1) + '</span><span class="d4f-sm"><strong>' + (bas ? kac(bas) : '<em>Adsız ' + f.ad.toLocaleLowerCase('tr-TR') + '</em>') + '</strong>';
-          h += '<span>' + (al.tarih ? tarihYaz(al.tarih) + ' · ' : '') + d.toplam + ' kelime' +
-               (r.teslim ? '' : (d.tamam ? ' · bütün bölümler yazıldı' : (d.yazildi ? ' · taslak' : ' · boş'))) + '</span></span></button>';
-          h += '<label class="d4f-teslim" title="Formu teslim ettiysen işaretle"><input type="checkbox"' + (r.teslim ? ' checked' : '') +
-               ' onchange="d8D4fTeslim(\'' + r.id + '\',this.checked)"><span>Teslim</span></label>';
-          h += '</li>';
+      h += '</div><div class="d4f-sayi"><b>' + teslim + ' / ' + f.hedef + '</b><span>teslim</span></div></div>';
+      h += '<p class="d4f-acik">' + f.aciklama + (hazir ? ' · <b>' + hazir + '</b> form teslime hazır' : '') + '</p>';
+      h += '<div class="d4f-bar"><i style="width:' + Math.min(100, Math.round(teslim / f.hedef * 100)) + '%"></i></div>';
+
+      /* Bu hafta kutusu */
+      if (bh >= 1 && bh <= f.haftalar.length) {
+        var hb = f.haftalar[bh - 1], rb = haftaKaydi(tur, bh, g), sd = satirDurum(rb, f);
+        h += '<div class="d4f-bu"><div class="d4f-bu-ust"><span>Bu hafta · ' + bh + '. hafta · ' + haftaAralik(bh) + '</span>' +
+             (hb.yer ? '<span class="d4f-yer">' + ikon('okul') + hb.yer + '</span>' : '') + '</div>';
+        h += '<div class="d4f-bu-konu">' + hb.konu + '</div>';
+        if (hb.maddeler) h += '<details class="d4f-det"><summary>Bu haftanın yönergesi</summary>' + maddelerHtml(hb) + '</details>';
+        if (!hb.formYok) h += '<button type="button" class="d4f-yeni" onclick="d8D4fHafta(\'' + tur + '\',' + bh + ')">' + ikon(rb && durum(rb).yazildi ? 'kalem' : 'arti') +
+             (rb && durum(rb).yazildi ? 'Devam et' : (tur === 'gozlem' ? 'Bu haftanın günlüğünü yaz' : 'Bu haftanın formunu doldur')) + '</button>' +
+             (rb ? ' <span class="d4f-bu-d ' + sd.cls + '">' + sd.yazi + '</span>' : '');
+        else h += '<p class="d4f-hozet">Bu hafta kuramsal ders; form yok.</p>';
+        h += '</div>';
+      } else if (bh === 0) {
+        h += '<p class="d4f-acik">' + ikon('takvim') + ' Dönem 7 Aralık\'ta başlıyor; haftalar o gün açılır, ama istersen şimdiden yazabilirsin.</p>';
+      }
+
+      /* Haftalar listesi */
+      h += '<ol class="d4f-liste">';
+      f.haftalar.forEach(function (hf, i) {
+        var n = i + 1, r = haftaKaydi(tur, n, g), sd = satirDurum(r, f);
+        var cls = 'd4f-satir ' + sd.cls + (n === bh ? ' simdi' : '') + (n > bh && bh > 0 ? ' gelecek' : '') + (hf.formYok ? ' yok' : '');
+        h += '<li class="' + cls + '">';
+        if (hf.formYok) {
+          h += '<div class="d4f-ac"><span class="d4f-no">' + n + '</span><span class="d4f-sm"><strong>' + hf.konu + '</strong><span>' + haftaAralik(n) + ' · form yok</span></span></div>';
+        } else {
+          h += '<button type="button" class="d4f-ac" onclick="d8D4fHafta(\'' + tur + '\',' + n + ')">';
+          h += '<span class="d4f-no">' + n + '</span><span class="d4f-sm"><strong>' + hf.konu + '</strong>';
+          var et = r && tur === 'kultur' ? String((r.alan || {}).etkinlik || '').trim() : '';
+          h += '<span>' + haftaAralik(n) + (et ? ' · ' + kac(et) : '') + ' · ' + sd.yazi + '</span></span></button>';
+          if (r) h += '<label class="d4f-teslim" title="Formu teslim ettiysen işaretle"><input type="checkbox"' + (r.teslim ? ' checked' : '') +
+                      ' onchange="d8D4fTeslim(\'' + haftaId(tur, n) + '\',this.checked)"><span>Teslim</span></label>';
+        }
+        h += '</li>';
+      });
+      h += '</ol>';
+
+      /* Haftaya bağlı olmayan eski kayıtlar */
+      var eski = kayitlar(tur, g);
+      if (eski.length) {
+        h += '<div class="d4f-eski-b">Diğer formlar <span>· bir haftaya taşımak için aç</span></div><ul class="d4f-liste">';
+        eski.forEach(function (r) {
+          var al = r.alan || {}, bas = String(al.odak || al.etkinlik || '').trim(),
+              tk = Object.keys(r.metin || {}).reduce(function (t, k) { return t + kelime(r.metin[k]); }, 0);
+          h += '<li class="d4f-satir' + (r.teslim ? ' ok' : '') + '"><button type="button" class="d4f-ac" onclick="d8D4fAc(\'' + r.id + '\')">' +
+               '<span class="d4f-no">•</span><span class="d4f-sm"><strong>' + (bas ? kac(bas) : '<em>Adsız form</em>') + '</strong><span>' +
+               (al.tarih ? tarihYaz(al.tarih) + ' · ' : '') + tk + ' kelime</span></span></button></li>';
         });
         h += '</ul>';
-      } else {
-        h += '<div class="d4f-bos">Henüz form yok.</div>';
       }
-      h += '<button type="button" class="d4f-yeni" onclick="d8D4fYeni(\'' + tur + '\')">' + ikon('arti') + f.yeni + '</button>';
       h += '</section>';
     });
     h += '<p class="d4f-not">' + (girisVar()
@@ -6031,12 +6133,17 @@ onAuthStateChanged(auth, async function(user){
   /* ------------------------------------------------------ 5. Düzenleyici */
   var acikId = null, yZaman = null;
 
-  window.d8D4fYeni = function (tur) {
-    if (!D4F[tur]) return;
-    var g = oku(), id = tur.charAt(0) + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t = Date.now();
-    g.kayit[id] = { tur: tur, alan: { tarih: bugunIso() }, metin: {}, teslim: false, olusturma: t, guncel: t };
-    kaydet(g);
-    tazele();
+  /** Bir haftanın kaydını aç; yoksa oluştur (guncel:0 → başka cihazdaki metni ezmez) */
+  window.d8D4fHafta = function (tur, n) {
+    var f = D4F[tur]; if (!f || !f.haftalar[n - 1] || f.haftalar[n - 1].formYok) return;
+    var g = oku(), id = haftaId(tur, n), r = g.kayit[id];
+    if (!r || r.silindi) {
+      var bugun = bugunIso(), pzt = haftaPzt(n), iso = pzt.getFullYear() + '-' + String(pzt.getMonth() + 1).padStart(2, '0') + '-' + String(pzt.getDate()).padStart(2, '0');
+      g.kayit[id] = { tur: tur, alan: { hafta: n, tarih: buHafta() === n ? bugun : iso }, metin: {}, teslim: false,
+                      olusturma: Date.now(), guncel: r && r.silindi ? Date.now() : 0 };
+      kaydet(g);
+      tazele();
+    }
     window.d8D4fAc(id);
   };
 
@@ -6046,15 +6153,36 @@ onAuthStateChanged(auth, async function(user){
     if (!r || r.silindi || !D4F[r.tur]) return;
     if (document.getElementById('d4f-ov')) window.d8D4fKapat();
     acikId = id;
-    var f = D4F[r.tur], metin = r.metin || {};
     var ov = document.createElement('div');
     ov.id = 'd4f-ov'; ov.className = 'd4f-ov';
+    ov.innerHTML = editorHtml(r, g);
+    ov.addEventListener('click', function (e) { if (e.target === ov) window.d8D4fKapat(); });
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+    if (typeof d8PushScreen === 'function') d8PushScreen('d4form');
+    var ilk = ov.querySelector('textarea');
+    if (ilk && !durum(r).yazildi && window.innerWidth > 660) setTimeout(function () { ilk.focus(); }, 60);
+  };
+
+  function editorHtml(r, g) {
+    var f = D4F[r.tur], metin = r.metin || {};
     var h = '<div class="d4f-kutu" role="dialog" aria-modal="true" aria-labelledby="d4f-baslik">';
     h += '<div class="d4f-bas"><span id="d4f-baslik">' + ikon(f.ikon) + f.ad + '</span>' +
          '<button class="d4f-kapat" onclick="d8D4fKapat()" aria-label="Kapat">✕</button></div>';
     h += '<div class="d4f-govde">';
     h += '<div class="d4f-form">' + f.formAd + '<br><span>' + kac(dersAdi(f.ders)) + '</span></div>';
-    if (!f.kilavuz) h += '<p class="d4f-uyari">' + ikon('bilgi') + 'Bu formun resmî kılavuzu henüz yayımlanmadı. Bölümler geçici; kılavuz gelince başlıklar güncellenecek, yazdıkların korunacak.</p>';
+    var hn = Number((r.alan || {}).hafta) || 0, hf = hn ? f.haftalar[hn - 1] : null;
+    if (hf) {
+      h += '<div class="d4f-ehafta"><div class="d4f-bu-ust"><span>' + hn + '. hafta · ' + haftaAralik(hn) + '</span>' +
+           (hf.yer ? '<span class="d4f-yer">' + ikon('okul') + hf.yer + '</span>' : '') + '</div><div class="d4f-bu-konu">' + hf.konu + '</div>' +
+           (hf.maddeler ? '<details class="d4f-det"><summary>Bu haftanın yönergesi</summary>' + maddelerHtml(hf) + '</details>' : '') + '</div>';
+    } else {
+      var bos = [];
+      f.haftalar.forEach(function (x, i) { if (!x.formYok && !haftaKaydi(r.tur, i + 1, g)) bos.push(i + 1); });
+      if (bos.length) h += '<label class="d4f-tasi">' + ikon('takvim') + '<span>Bu formu bir haftaya taşı:</span><select onchange="d8D4fTasi(this.value)"><option value="">Hafta seç…</option>' +
+           bos.map(function (n) { return '<option value="' + n + '">' + n + '. hafta · ' + kac(f.haftalar[n - 1].konu) + '</option>'; }).join('') + '</select></label>';
+    }
+    if (!f.kilavuz) h += '<p class="d4f-uyari">' + ikon('bilgi') + 'Bu formun resmî şablonu henüz paylaşılmadı. Bölümler geçici; şablon gelince başlıklar güncellenecek, yazdıkların korunacak.</p>';
     h += '<div class="d4f-kunye">';
     f.kunye.forEach(function (a) {
       var fid = 'd4f-k-' + a.k, v = kunyeDegeri(r, a, g);
@@ -6066,19 +6194,23 @@ onAuthStateChanged(auth, async function(user){
         h += '<input id="' + fid + '" type="' + (a.tip || 'text') + '" value="' + kac(v) + '"' + (a.yer ? ' placeholder="' + kac(a.yer) + '"' : '') +
              ' oninput="d8D4fKunye(\'' + a.k + '\',this.value)">';
       }
-      if (a.ortak) h += '<small>Bir kez yazman yeter; bütün ' + f.ad.toLocaleLowerCase('tr-TR') + ' formlarında görünür.</small>';
       h += '</label>';
     });
+    var ortak = f.kunye.filter(function (a) { return a.ortak; }).map(function (a) { return a.ad.toLocaleLowerCase('tr-TR'); });
+    if (ortak.length) h += '<small class="d4f-ortak">' + (ortak.length > 1 ? ortak.slice(0, -1).join(', ') + ' ve ' + ortak[ortak.length - 1] : ortak[0]) +
+                           ' bir kez yazılır; bütün ' + f.ad.toLocaleLowerCase('tr-TR') + ' formlarında görünür.</small>';
     h += '</div>';
     bolumler(r).forEach(function (b) {
       var n = kelime(metin[b.k]);
       h += '<section class="d4f-bol' + (b.eski ? ' eski' : '') + '" data-k="' + b.k + '" data-min="' + (b.min || 0) + '">';
       h += '<div class="d4f-bb"><h4>' + b.ad + '</h4><span class="d4f-say' + (b.min && n >= b.min ? ' ok' : '') + '">' + sayYazi(n, b.min) + '</span></div>';
       h += '<p class="d4f-soru">' + b.soru + (b.min ? ' <em>(En az ' + b.min + ' kelime)</em>' : '') + '</p>';
+      if (b.ipucu) h += '<ul class="d4f-ipucu">' + b.ipucu.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>';
       if (b.min) h += '<div class="d4f-bbar"><i style="width:' + Math.min(100, Math.round(n / b.min * 100)) + '%"></i></div>';
-      h += '<textarea rows="7" aria-label="' + kac(b.ad) + '" oninput="d8D4fYaz(\'' + b.k + '\',this)">' + kac(metin[b.k] || '') + '</textarea>';
+      h += '<textarea rows="' + (b.min >= 300 ? 14 : 7) + '" aria-label="' + kac(b.ad) + '" oninput="d8D4fYaz(\'' + b.k + '\',this)">' + kac(metin[b.k] || '') + '</textarea>';
       h += '</section>';
     });
+    if (f.gizlilik) h += '<p class="d4f-gizlilik">' + ikon('kilit') + f.gizlilik + '</p>';
     h += '<label class="d4f-teslim-b"><input type="checkbox" id="d4f-teslim"' + (r.teslim ? ' checked' : '') +
          ' onchange="d8D4fTeslim(acikIdD4f(),this.checked)"> Bu formu teslim ettim</label>';
     h += '</div>';
@@ -6087,16 +6219,26 @@ onAuthStateChanged(auth, async function(user){
          '<button type="button" class="d4f-btn2" onclick="d8D4fKopyala()">' + ikon('kopya') + 'Kopyala</button>' +
          '<button type="button" class="d4f-btn2" onclick="d8D4fYazdir()">' + ikon('yazdir') + 'Yazdır / PDF</button>' +
          '<button type="button" class="d4f-btn" onclick="d8D4fKapat()">Bitti</button></div>';
-    h += '</div>';
-    ov.innerHTML = h;
-    ov.addEventListener('click', function (e) { if (e.target === ov) window.d8D4fKapat(); });
-    document.body.appendChild(ov);
-    document.body.style.overflow = 'hidden';
-    if (typeof d8PushScreen === 'function') d8PushScreen('d4form');
-    var ilk = ov.querySelector('textarea');
-    if (ilk && !durum(r).yazildi && window.innerWidth > 660) setTimeout(function () { ilk.focus(); }, 60);
-  };
+    return h + '</div>';
+  }
   window.acikIdD4f = function () { return acikId; };
+  /** Haftaya bağlı olmayan eski kaydı seçilen haftanın kaydı yap */
+  window.d8D4fTasi = function (n) {
+    n = Number(n); if (!n || !acikId) return;
+    clearTimeout(yZaman);
+    var g = oku(), r = g.kayit[acikId]; if (!r) return;
+    var ov = document.getElementById('d4f-ov');
+    if (ov) { r.metin = r.metin || {}; ov.querySelectorAll('.d4f-bol').forEach(function (s) { r.metin[s.getAttribute('data-k')] = s.querySelector('textarea').value; }); }
+    var yeni = haftaId(r.tur, n), t = Date.now();
+    if (haftaKaydi(r.tur, n, g)) { bildir('O haftanın zaten bir formu var'); return; }
+    g.kayit[yeni] = Object.assign({}, r, { alan: Object.assign({}, r.alan, { hafta: n }), guncel: t });
+    g.kayit[acikId] = { tur: r.tur, silindi: true, guncel: t };
+    kaydet(g);
+    acikId = yeni;
+    if (ov) ov.innerHTML = editorHtml(g.kayit[yeni], g);   /* ekran yığınına dokunmadan yerinde yenile */
+    tazele();
+    bildir('Form ' + n + '. haftaya taşındı');
+  };
   function sayYazi(n, min) { return min ? n + ' / ' + min + ' kelime' : n + ' kelime'; }
 
   function kayitBildir(ok) {
@@ -6215,6 +6357,8 @@ onAuthStateChanged(auth, async function(user){
       var el = ov && ov.querySelector('.d4f-bol[data-k="' + x.k + '"] textarea');
       return { ad: x.ad, soru: x.soru, metin: el ? el.value : ((r.metin || {})[x.k] || '') };
     });
+    var hn = Number((r.alan || {}).hafta) || 0;
+    if (hn && f.haftalar[hn - 1]) k.push({ ad: 'Hafta', v: hn + '. hafta · ' + f.haftalar[hn - 1].konu, k: 'hafta' });
     return { f: f, kunye: k, bolumler: b };
   }
   window.d8D4fKopyala = function () {
@@ -6231,8 +6375,8 @@ onAuthStateChanged(auth, async function(user){
   };
   window.d8D4fYazdir = function () {
     var c = icerik(); if (!c) return;
-    var adK = c.kunye.filter(function (k) { return k.k === 'ad'; })[0], basK = c.kunye.filter(function (k) { return k.k === c.f.baslikAlani; })[0];
-    var dosya = [c.f.formAd, basK && basK.v, adK && adK.v].filter(function (x) { return x && String(x).trim(); }).join(' - ')
+    var adK = c.kunye.filter(function (k) { return k.k === 'ad'; })[0], hK = c.kunye.filter(function (k) { return k.k === 'hafta'; })[0];
+    var dosya = [c.f.formAd, hK && hK.v.split(' · ')[0], adK && adK.v].filter(function (x) { return x && String(x).trim(); }).join(' - ')
       .replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
     var h = '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>' + kac(dosya) + '</title><style>' +
       '@page{size:A4;margin:18mm 16mm}body{font-family:Arial,"Helvetica Neue",Helvetica,sans-serif;font-size:11pt;line-height:1.5;color:#111;margin:0}' +
@@ -6299,6 +6443,29 @@ onAuthStateChanged(auth, async function(user){
       '.d4f-bos{margin-top:12px;font-size:12px;color:var(--muted);border:1px dashed var(--border);border-radius:12px;padding:14px;text-align:center}',
       '.d4f-yeni{margin-top:12px;align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--navy),var(--navy2));border:0;border-radius:12px;padding:9px 16px;cursor:pointer}',
       '.d4f-yeni svg{width:16px;height:16px}',
+      '.d4f-bu,.d4f-ehafta{margin-top:12px;background:var(--bg);border-radius:12px;padding:11px 13px}',
+      '.d4f-ehafta{margin:0 0 12px}',
+      '.d4f-bu-ust{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--accent);text-transform:uppercase}',
+      '.d4f-yer{display:inline-flex;align-items:center;gap:4px;text-transform:none;letter-spacing:0;color:var(--muted)}.d4f-yer svg{width:13px;height:13px}',
+      '.d4f-bu-konu{font-size:14px;font-weight:700;color:var(--text);margin-top:2px}',
+      '.d4f-bu .d4f-yeni{margin-top:10px}',
+      '.d4f-bu-d{font-size:12px;color:var(--muted);margin-left:6px}.d4f-bu-d.ok,.d4f-bu-d.hazir{color:var(--green,#059669);font-weight:700}',
+      '.d4f-det{margin-top:6px;font-size:12px;color:var(--text)}',
+      '.d4f-det summary{cursor:pointer;font-weight:700;color:var(--navy);width:max-content;max-width:100%}',
+      '.d4f-hozet{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.5}',
+      '.d4f-madde,.d4f-ipucu{margin:6px 0 0;padding-left:18px;font-size:12px;line-height:1.55;color:var(--text)}',
+      '.d4f-madde li+li,.d4f-ipucu li+li{margin-top:2px}',
+      '.d4f-ipucu{margin:0 0 8px;color:var(--muted)}',
+      '.d4f-satir.simdi{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}',
+      '.d4f-satir.gelecek .d4f-sm strong{color:var(--muted);font-weight:600}',
+      '.d4f-satir.yok{border-style:dashed}.d4f-satir.yok .d4f-ac{cursor:default}.d4f-satir.yok strong{color:var(--muted);font-weight:600}',
+      '.d4f-satir.hazir .d4f-no{background:rgba(5,150,105,.14);color:var(--green,#059669)}',
+      '.d4f-satir.taslak .d4f-no{background:rgba(217,119,6,.14);color:var(--amber,#B45309)}',
+      'ol.d4f-liste{max-height:none}',
+      '.d4f-eski-b{margin-top:14px;font-size:12px;font-weight:700;color:var(--muted)}.d4f-eski-b span{font-weight:500}',
+      '.d4f-tasi{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:12px}.d4f-tasi svg{width:15px;height:15px}',
+      '.d4f-tasi select{font-family:inherit;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:6px 8px;background:var(--white);color:var(--text);max-width:100%}',
+      '.d4f-gizlilik{display:flex;gap:7px;align-items:flex-start;font-size:12px;color:var(--muted);background:var(--bg);border-radius:8px;padding:8px 10px;margin:0 0 12px;line-height:1.5}.d4f-gizlilik svg{width:15px;height:15px;flex-shrink:0;margin-top:1px}',
       '.d4f-not{grid-column:1/-1;font-size:12px;color:var(--muted);background:var(--bg);border-radius:8px;padding:8px 10px;margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
       '.d4f-not button{font:inherit;font-weight:700;color:var(--navy);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}',
       '.d4f-not svg,.d4f-uyari svg{width:15px;height:15px;flex-shrink:0}',
@@ -6316,6 +6483,7 @@ onAuthStateChanged(auth, async function(user){
       '.d4f-kunye label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--muted)}',
       '.d4f-kunye label.genis{grid-column:1/-1}',
       '.d4f-kunye small{font-size:11px;font-weight:500;color:var(--muted)}',
+      '.d4f-ortak{grid-column:1/-1}',
       '.d4f-kunye input,.d4f-kunye select,.d4f-bol textarea{font-family:inherit;font-size:13px;color:var(--text);background:var(--white);border:1px solid var(--border);border-radius:8px;padding:7px 9px;box-sizing:border-box;width:100%}',
       '.d4f-kunye input:focus-visible,.d4f-kunye select:focus-visible,.d4f-bol textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}',
       '.d4f-bol{margin-bottom:16px}',
@@ -6379,8 +6547,8 @@ onAuthStateChanged(auth, async function(user){
     {"kod": "405", "grup": "ortak", "ad": "Kapsayıcı Eğitim", "saat": 20, "teori": 2, "uyg": 0, "amac": "Bireysel farklılıkları dikkate alan, eşit, adil ve anlamlı öğrenme deneyimleri sunmayı hedefleyen kapsayıcı eğitim yaklaşımlarına ilişkin kuramsal bilgi, pedagojik beceri ve eleştirel bir bakış açısı kazandırarak öğretim süreçlerini planlama, yürütme ve değerlendirme becerilerini geliştirmek; kapsayıcı eğitim ilkeleri doğrultusunda her öğrencinin öğrenme sürecine katılımını sağlamak.", "icerik": "Kapsayıcı eğitimin ilke ve uygulamaları, özel eğitim ihtiyacı, kültürel çeşitlilik, sosyoekonomik faktörler gibi farklılıkların eğitime entegrasyonu, farklılaştırılmış öğretim stratejileri, evrensel tasarım yaklaşımı ve değerlendirmede kapsayıcılık, özel gereksinimli veya öğrenme güçlüğü yaşayan öğrenciler için destekleyici öğretim ortamları tasarlama, Türkiye Yüzyılı Maarif Modeli farklılaştırılmış öğretim yaklaşımı.", "ciktilar": ["Kapsayıcı eğitimin önemi ve dayandığı psikolojik temelleri kavrar.", "Çeşitli tanıma araçları (gözlem, öğrenme stili envanterleri, öğrenci profilleri) vasıtasıyla uygulama yeterliği kazanır.", "Özel gereksinimli bireylerin (öğrenme güçlüğü, üstün yetenek, engel durumu vb.) eğitimine ilişkin kapsayıcı yaklaşımlar geliştirir.", "Portfolyo, öz değerlendirme, akran değerlendirmesi gibi alternatif değerlendirme yöntemlerini kullanır.", "Türkiye Yüzyılı Maarif Modeli'nin farklılaştırılmış öğretim yaklaşımını program dışı etkinlikler ve okul temelli planlama bağlamında uygular."], "haftalar": ["Kapsayıcı Eğitim Kavramı ve Temel İlkeleri", "Kapsayıcı Öğretim Stratejileri", "Kapsayıcı Sınıf Yönetimi ve Olumlu Öğrenme İklimi Oluşturma", "Bireysel Farklılıkları Anlamak: Öğrenci Profili ve İhtiyaç Analizi", "Evrensel Tasarım Yoluyla Kapsayıcı Öğretim", "Sosyal Uyum Bağlamında Kapsayıcı Eğitim", "Sosyal-Duygusal Öğrenmenin ve Duyarlılığın Entegrasyonu", "Özel Gereksinimli Öğrenciler ve Destekleyici Öğrenme Ortamları", "Kapsayıcı Değerlendirme Yaklaşımları", "Türkiye Yüzyılı Maarif Modeli Farklılaştırılmış Öğretim Yaklaşımı"], "yontemler": ["Anlatım", "Etkileşimli Sunum", "Rol Yapma", "Ters Yüz Öğrenme", "Problem Tabanlı Öğrenme", "İş Birlikli Öğrenme", "Tartışma vb."], "kaynaklar": ["Farklılaştırılmış Öğretim ve Müdahale Stratejileri Öğretmen El Kitabı – MEB", "Kapsayıcı Eğitim: Öğretmen ve Okul Yöneticileri için El Kitabı – MEB", "Kapsayıcı Eğitim: Pedagoji, Teori ve Uygulama Perspektifleri – Dr. Muhammet Baş", "Ortaöğretim Kademesinde Kaynaştırma/Bütünleştirme Yoluyla Eğitim Uygulamaları", "Film: Patch Adams", "Film: Bir Fazlası Değil", "Film: Canım Öğretmenim", "Film: Sessiz (Do-ga-ni)"], "degerlendirme": [{"ad": "1. Sınav", "oran": "%50"}, {"ad": "2. Sınav", "oran": "%50"}]},
     {"kod": "406", "grup": "ortak", "ad": "Sözlü, Yazılı ve Görsel İletişim", "saat": 20, "teori": 2, "uyg": 0, "amac": "Sözlü, yazılı ve görsel ifade becerilerini bütüncül bir yaklaşımla geliştirmek; konuşma tekniklerinin, yazılı anlatım biçimlerinin, görsel unsurların dil ile ilişkisini analiz etmek.", "icerik": "Etkili konuşma/hitabet, farklı metin türlerinde yazma, görsel okuryazarlık ve iletişim, sınıf içi ve dışı ortamlarda doğru, güzel ve etkili iletişim kurma, iletişimde görsel manipülasyon, söylem analizi ve medya çözümlemesi.", "ciktilar": ["Sözlü, yazılı ve görsel ifade becerilerini bütüncül bir anlayışla geliştirir.", "Etkili iletişimin temel ilkelerini kavrar.", "Konuşma tekniklerinin, yazılı anlatım biçimlerinin, görsel unsurların dil ile ilişkisini analiz eder.", "İletişimi çoklu okuryazarlık süreçlerinde etkili kullanır.", "Türkiye Yüzyılı Maarif Modeli'nde yer alan atölyeleri iletişim becerilerini geliştirmek için etkili bir şekilde kullanır.", "Eğitimde etkili iletişimin rolünü değerlendirir."], "haftalar": ["Öğretmenin Dili", "Konuşma Sanatı ve Hitabet", "Dinleme ve Anlama Becerileri", "Yazılı Anlatımın Gücü", "Farklı Türlerde Yazma", "Yaratıcı Yazma ve Hikâye Anlatıcılığı", "Görsel İletişim ve Tasarım İlkeleri", "Sözlü, Yazılı ve Görsel İletişimde Eleştirel Bakış", "Görsel Manipülasyon, Söylem Analizi ve Eleştirel Medya Çözümlemesi", "Sözlü, Yazılı ve Görsel İletişimde İfade Bütünlüğü"], "yontemler": ["Vaka Analizi", "Problem Temelli Öğrenme", "Rol Yapma vb."], "kaynaklar": ["Eğitim Fakülteleri İçin Yazılı ve Sözlü Anlatım – Şükrü Ünalan, Salim Pilav", "Hikâye Anlatıcısının Sırrı – Carmine Gallo", "Kuramdan Uygulamaya Yazma Öğretimi – Hayati Akyol, Mustafa Yıldız", "Sözlü Anlatım – Şerif Aktaş, Osman Gündüz", "Sözlü ve Yazılı Kültür – Walter J. Ong", "Yeni Medya ve Görsel İletişim Tasarımı – Suzan Duygu Bedir Erişti"], "degerlendirme": [{"ad": "1. Sınav", "oran": "%50"}, {"ad": "2. Sınav", "oran": "%50"}]},
     {"kod": "407", "grup": "ortak", "ad": "Türk İslam Medeniyetinde Eğitim Kurumları", "saat": 20, "teori": 2, "uyg": 0, "amac": "Türk İslam medeniyetinde eğitim kurumlarının tarihsel gelişimini, işlevlerini ve toplumsal etkilerini incelemek ve bu kurumların eğitim anlayışının medeniyet birikimi içindeki yerini değerlendirmek.", "icerik": "Türk İslam medeniyetinde eğitimin teşkilat yapısı, kurumlar arası ilişkiler, müfredat özellikleri ve dönemin eğitim felsefesi; medreselerin kuruluşu ve işleyişi, vakıf sistemi, enderun mektebi ve diğer kurumların eğitsel işlevleri, ulema sınıfının rolü ve modernleşme sürecinde bu kurumların dönüşümü.", "ciktilar": ["Türk İslam medeniyetinde eğitimin tarihî gelişimini kavrar.", "Vakıf sisteminin eğitime katkılarını değerlendirir.", "Türk İslam eğitim anlayışının felsefi ve ahlaki yönlerini tartışır.", "Eğitim kurumlarının toplumsal ve kültürel yapıyla ilişkisini analiz eder.", "Kurumsal birikimin günümüz eğitim sistemine yansımalarını fark eder."], "haftalar": ["Türk İslam Medeniyetinin Temel Özellikleri ve Eğitim Anlayışı", "Erken Dönem Türk İslam Eğitim Kurumları", "Selçuklularda Medrese Sistemi: Nizamiye Örneği", "Anadolu Selçukluları ve Beylikler Döneminde Eğitim Kurumları", "Osmanlı'da Medrese Teşkilatı ve Hiyerarşisi", "Vakıf Sistemi ve Eğitimin Finansmanı", "Eğitim Kurumlarında Öğretim Kadrosunun Özellikleri", "Eğitim Kurumlarına Öğrenci Kabulü ve Mezuniyeti", "Tanzimat ve Modernleşme Sürecinde Medrese Reformları", "Türk İslam Eğitim Anlayışının Günümüze Yansımaları"], "yontemler": ["Anlatım ve Tartışma", "Metin İncelemesi", "Kaynak Okuma ve Yorumlama vb."], "kaynaklar": ["Bilim Tarihi Sohbetleri – Fuat Sezgin", "İslam'da Eğitim Metodu – Muhammed Kutub", "İslam'da Eğitim Öğretim Tarihi – Ahmet Çelebi", "Osmanlı Devleti'nin İlmiye Teşkilatı – İsmail Hakkı Uzunçarşılı", "Osmanlı'dan Günümüze Eğitimde Dönüşümler: Kurum, Kavram ve Zihniyet – Mustafa Gündüz", "Türk Eğitim Tarihi – Yahya Akyüz", "Türk Maarif Tarihi – Osman Nuri Ergin"], "degerlendirme": [{"ad": "1. Sınav", "oran": "%50"}, {"ad": "2. Sınav", "oran": "%50"}]},
-    {"kod": "408", "grup": "uygulama", "ad": "Akademide Kültür ve Sanat Uygulamaları III", "saat": 0, "teori": 0, "uyg": 0, "amac": "", "icerik": "", "ciktilar": [], "haftalar": [], "yontemler": [], "kaynaklar": [], "degerlendirme": []},
-    {"kod": "409", "grup": "uygulama", "ad": "Eğitimde Yansıtıcı Öğrenme / Eylem Araştırması", "saat": 0, "teori": 0, "uyg": 0, "amac": "", "icerik": "", "ciktilar": [], "haftalar": [], "yontemler": [], "kaynaklar": [], "degerlendirme": []},
+    {"kod": "408", "grup": "uygulama", "ad": "Akademide Kültür ve Sanat Uygulamaları III", "saat": 20, "teori": 2, "uyg": 0, "amac": "Kültür, sanat ve eğitim ilişkisini kuramsal çerçevede ele alarak kültür/sanat etkinliklerine katılım ve yansıtıcı değerlendirme becerisi kazandırmak.", "icerik": "Kültür, sanat ve eğitim ilişkisi; temalı kültür/sanat etkinliklerine katılım ve yansıtıcı değerlendirme.", "ciktilar": ["Kültür, sanat ve eğitim arasındaki ilişkiyi açıklar.", "Kültür/sanat etkinliklerine katılım sağlar.", "Yansıtıcı değerlendirme yapar."], "haftalar": ["Kuramsal Çerçeve (Kültür, Sanat ve Eğitim İlişkisi)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Öğretmen Tecrübe Paylaşımı)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Eğitimde İyi Örnekler)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Türk Müziği)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Yönetici Buluşmaları)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Şehir Kültürü)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Biyografik Anlatı)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Sinema ve Film Gösterimi)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Öğretmen Akademileri)", "Kültür/sanat etkinliğine katılım ve yansıtıcı değerlendirme (Akademi Konuşmaları)"], "yontemler": ["Katılımlı Gözlem", "Yansıtıcı Değerlendirme", "Tecrübe Paylaşımı"], "kaynaklar": [], "degerlendirme": []},
+    {"kod": "409", "grup": "uygulama", "ad": "Eğitimde Yansıtıcı Öğrenme ve Eylem Araştırması", "saat": 60, "teori": 0, "uyg": 6, "amac": "Öğretmen adaylarının sınıf ve okul deneyimlerinden hareketle eğitim-öğretim sürecini incelemelerini, tespit ettikleri sorunları geliştirmeye yönelik bilimsel ve etik ilkelere dayalı bir eylem araştırması yürütmelerini sağlamak.", "icerik": "Eylem araştırmasının temel yaklaşımı; araştırma probleminin belirlenmesi ve planlanması, eylem planının uygulanması, veri toplama ve analizi, bulgulara dayalı iyileştirme ve geliştirme, sonuçların değerlendirilmesi ve raporlaştırılması.", "ciktilar": ["Sınıf ve okul ortamında karşılaşılan sorunları belirleyerek araştırma soruları oluşturur.", "Mesleki deneyimlerinden hareketle bilimsel ve etik ilkelere uygun bir eylem araştırması yürütür.", "Araştırma sürecinde uygun veri toplama yöntem ve araçlarını kullanır.", "Araştırma verilerini analiz ederek eğitim ortamlarına ilişkin kanıta dayalı kararlar alır ve uygulama önerileri geliştirir.", "Araştırma bulgularından hareketle mesleki uygulamaların geliştirilmesine yönelik çözüm önerileri sunar.", "Yansıtıcı öğrenme ve eylem araştırması sürecini bilimsel ilkelere uygun biçimde raporlaştırır.", "Araştırmacı öğretmen kimliğinin ve mesleki gelişim anlayışının güçlenmesine katkı sağlar."], "haftalar": ["Konuyu Belirleme ve Sınırlandırma", "Bilgi Toplama ve Alan Yazın Taraması", "Araştırma Planı Geliştirme", "Veri Toplama", "Verileri Analiz Etme", "Eylem Planı Hazırlama", "Sonuçları Paylaşma", "Eylem Araştırması Sonuçlarının Tartışılması (Okullarda Yarıyıl Tatili-1. Hafta)", "Eylem Araştırması Sonuçlarının Tartışılması (Okullarda Yarıyıl Tatili-2. Hafta)", "Süreci Değerlendirme"], "yontemler": ["Yansıtıcı Öğrenme", "Doküman ve Kayıt İnceleme", "Eylem Araştırması", "Saha Çalışması", "Gözlem"], "kaynaklar": ["Action Research in Education – Ernie Stringer", "Guiding School Improvement with Action Research – Richard Sagor", "Eylem Araştırması El Kitabı – Yıldız Uzuner, Meltem Özten Anay (Çev. Ed.)", "Eğitimde Eylem Araştırması ve Örnek Araştırmalar – Gürbüz Ocak (Ed.)", "Eğitimde Eylem Araştırmaları – Asuman Seda Saracaloğlu, Anıl Kadir Eranıl (Ed.)", "Eylem Araştırması El Kitabı – T.C. MEB Talim ve Terbiye Kurulu Başkanlığı (https://meb.ai/rEWl4X)"], "degerlendirme": [{"ad": "Uygulama", "oran": "%100"}]},
     {"kod": "410", "grup": "alan", "ad": "İngilizce Eğitiminde Etkinlik Geliştirme", "saat": 30, "teori": 2, "uyg": 1, "amac": "Öğretim süreçlerini oyunlaştırma ilkeleri doğrultusunda etkinlik planlama, uygulayabilme ve değerlendirebilme becerisi kazandırmak.", "icerik": "Oyun ve oyunlaştırmanın kuramsal temelleri, dil öğretimine yönelik oyunlaştırılmış öğretim tasarımları geliştirme, dijital araçları ve karma öğrenme yaklaşımlarını pedagojik amaçlarla etkili biçimde kullanma.", "ciktilar": ["Oyun, oyunlaştırma, oyun mekanikleri ve motivasyon kuramlarını kuramsal çerçeveleriyle açıklar.", "Ders hedeflerine, öğrenci profiline ve öğrenme bağlamına uygun oyunlaştırma planı ve senaryosu geliştirir.", "İngilizce öğretiminde dil becerilerine yönelik oyunlaştırılmış etkinlikler tasarlar.", "Dijital araçları pedagojik amaçlarla kullanarak hibrit öğrenme deneyimleri oluşturur.", "Oyunlaştırılmış değerlendirme araçları ve rubrikler hazırlayarak etik, erişilebilirlik ve bağımlılık risklerini gözeten uygulamalar yapar ve bunları değerlendirir."], "haftalar": ["Oyunlaştırmanın Eğitimdeki Yeri ve Önemi, Oyun Mekanikleri", "Oyun Dinamikleri ve Öğrenme Psikolojisi", "Motivasyon Kuramları ve Flow Deneyimi", "Dil Öğretiminde Oyunlaştırma", "Öğrenci Profili ve Farklılaştırma", "Dijital Oyunlaştırma Araçları", "Karma Öğrenmede Oyunlaştırma", "Ölçme Değerlendirme ve Geri Bildirim", "Etik, Erişilebilirlik ve Risk Yönetimi", "Mikro Öğretim ve Portfolyo Sunumları"], "yontemler": ["Anlatım", "Kavram Haritası", "Sunum vb."], "kaynaklar": ["For the Win: How Game Thinking Can Revolutionize Your Business – K. Werbach, D. Hunter", "The Gamification of Learning and Instruction – K. M. Kapp", "Flow: The Psychology of Optimal Experience – M. Csikszentmihalyi", "Oyunlaştırma ve Yabancı Dil Eğitimi – Yusuf Emre Yeşilyurt, Sezan Sezgin"], "degerlendirme": [{"ad": "1. Sınav", "oran": "%50"}, {"ad": "2. Sınav", "oran": "%50"}]},
     {"kod": "411", "grup": "alan", "ad": "İngilizce Eğitiminde Geliştirici (Biçimlendirici) Değerlendirme", "saat": 30, "teori": 2, "uyg": 1, "amac": "Geliştirici (biçimlendirici) değerlendirme araçlarını alanın öğrenme çıktılarına uygun şekilde tasarlamak; öğrenme yaşantılarına ilişkin değerlendirme sürecini İngilizce dersi alan becerilerine uygun şekilde planlamak; okuma ve yazma becerilerine yönelik geliştirici değerlendirme araçlarını seçmek, geliştirmek ve uygulamak; dinleme/izleme ve konuşma becerilerine yönelik değerlendirme sürecini uygulamalı olarak sürdürmek ve düzenli geri bildirimde bulunmak.", "icerik": "İngilizce eğitiminde geliştirici (biçimlendirici) değerlendirme süreci, alan becerilerine yönelik değerlendirme araçları, düzenli geri bildirimde bulunma, okuma ve yazma becerilerine uygun etkinlik tasarımları, dinleme/izleme ve konuşma becerilerine yönelik uygulamalı değerlendirme süreci.", "ciktilar": ["İngilizce eğitiminde geliştirici (biçimlendirici) değerlendirme ve öğrenme süreci ilişkisini açıklar.", "İngilizce eğitiminde kullanılan geliştirici (biçimlendirici) değerlendirme araçlarını, tekniklerini ve uygulama sürecini bilir.", "Türkiye Yüzyılı Maarif Modeli İngilizce Dersi Öğretim Programı'ndaki öğrenme yaşantılarına ve öğrenme çıktılarına uygun olarak dinleme/izleme ve konuşma becerisine yönelik değerlendirme sürecini planlar.", "Konuşma becerisine ilişkin biçimlendirici değerlendirme araçlarını tasarlar.", "İngilizce derslerinde geliştirici (biçimlendirici) değerlendirme araçlarını kullanarak düzenli geri bildirimde bulunur.", "Okuma ve yazma becerilerine yönelik etkinlik ve görevler içeren öğrenme-öğretme yaşantıları tasarlar ve değerlendirir."], "haftalar": ["İngilizce Eğitiminde Ölçme ve Değerlendirme", "İngilizce Eğitiminde Okul ve Sınıf Tabanlı Geliştirici (Biçimlendirici) Değerlendirme", "Geliştirici Değerlendirme Araçları ve Teknikleri (Öz Değerlendirme Formları, Dereceli Puanlama Anahtarı, Kontrol Listesi, Gözlem Formu vb.)", "Okuma ve Yazma Becerilerine Yönelik Değerlendirme Süreci: Ortak Yazılı Sınavlar ve Senaryo Geliştirme", "Dinleme/İzleme Becerisi Uygulamalı Değerlendirme Süreci", "Hazırlıklı/Hazırlıksız Konuşmaya Dayalı Değerlendirme Süreci", "Geliştirici Değerlendirmeyi Planlama ve Öğrenme Çıktılarının Analizi", "Uygulamalı Değerlendirme Sınavlarında Geri Bildirim ve Süreç İzleme", "Öğrenme Çıktılarına Yönelik Geliştirici Değerlendirme Araçları ve Etkinlik Tasarlama", "Tasarlanan Geliştirici (Biçimlendirici) Araç ve Etkinliklerin Değerlendirilmesi"], "yontemler": ["Anlatım", "Ters Yüz Sınıf", "Örnek Olay", "Değerlendirme Aracı Tasarlama vb."], "kaynaklar": ["Assessment for Learning: Putting it into Practice – P. Black, C. Harrison, C. Lee, B. Marshall, D. Wiliam", "Türkiye Yüzyılı Maarif Modeli Öğretim Programları Okuryazarlığı Öğretmen Kılavuz Kitabı – MEB", "Okul ve Sınıf Tabanlı Değerlendirmeye Dayalı Öğretmen Kapasitesinin Güçlendirilmesi: Yabancı Dil Dersi Öğretmen Rehber Kitapçığı – MEB", "Öğrenci Başarısının Belirlenmesi: Performansa ve Portfolyoya Dayalı Durum Belirleme – Ömer Kutlu, C. Deha Doğan, İsmail Karakaya", "Eğitimde Ölçme ve Değerlendirme – Adnan Taşgın", "Yabancı Dilde Ölçme ve Değerlendirme – Yusuf Şahin", "İkinci/Yabancı Dil Öğretiminde Ölçme ve Değerlendirme – Merve Selçuk, Tarık Uçar", "CEFR Companion Volume with New Descriptors – Council of Europe"], "degerlendirme": [{"ad": "1. Sınav", "oran": "%50"}, {"ad": "2. Sınav", "oran": "%50"}]}
   ];
