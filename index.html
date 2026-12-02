@@ -741,14 +741,13 @@ var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',funct
 <button class="mtab" onclick="showMain('takvim',this)"><span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="tab-full">Akademik Takvim</span><span class="tab-short">Takvim</span></button>
 <button class="mtab" onclick="showMain('sinav',this)"><span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l4 4v13H6z"/><path d="M15 3.5v4h4M9 12h6M9 16h4"/></svg></span><span class="tab-full">Sınav Programı</span><span class="tab-short">Sınavlar</span></button>
 <button class="mtab" id="mtab-gorev" onclick="showMain('gorev',this)"><span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5H6.5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-14a1 1 0 0 0-1-1H15"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="m8.5 12 1.5 1.5 2.5-2.5M8.5 17l1.5 1.5 2.5-2.5M14.5 12.5h1.5M14.5 17.5h1.5"/></svg></span><span class="tab-full">Görev Planı</span><span class="tab-short">Görevler</span></button>
-<button class="mtab" id="mtab-uwufufu" onclick="showMain('uwufufu',this)" title="Akademi Uwufufu: 16 kartlık canlı oylama"><span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5.5a2.5 2.5 0 0 0 2.6 3.4M16 6.5h2.5a2.5 2.5 0 0 1-2.6 3.4M12 13.5v3M9 20.5h6M10 16.5h4v4h-4z"/></svg></span><span class="tab-full">Uwufufu</span><span class="tab-short">Uwufufu</span></button>
+<button class="mtab" id="mtab-uwufufu" style="display:none" onclick="showMain('uwufufu',this)" title="Akademi Uwufufu: 16 kartlık canlı oylama"><span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5.5a2.5 2.5 0 0 0 2.6 3.4M16 6.5h2.5a2.5 2.5 0 0 1-2.6 3.4M12 13.5v3M9 20.5h6M10 16.5h4v4h-4z"/></svg></span><span class="tab-full">Uwufufu</span><span class="tab-short">Uwufufu</span></button>
 <button class="mtab" id="mtab-admin" style="display:none" onclick="showMain('admin',this)" title="Sadece admin hesabına özel"><span class="tab-icon"><svg class="d8-si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.4-3.4a6 6 0 0 1-7.9 7.9l-6.5 6.5a2.1 2.1 0 0 1-3-3l6.5-6.5a6 6 0 0 1 7.9-7.9z"/></svg></span><span class="tab-full">Admin</span><span class="tab-short">Admin</span></button>
 </nav>
 <div class="ust-sag">
 <div class="ust-araclar" role="group" aria-label="Sınıf araçları">
 <button type="button" class="ust-arac" onclick="openScreensaver()" title="Tam ekran ders ve sınav geri sayımı"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M9.5 3h5"/></svg><span>Zamanlayıcı</span></button>
-<button type="button" class="ust-arac" onclick="d8ActOpenOverlay()" title="Herkesin telefondan yazdığı cümleyi tahtada canlı göster"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5v-3.5h-1a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/></svg><span>Etkinlik</span></button>
-<button type="button" class="ust-arac" onclick="d8CarkOpenOverlay()" title="Rastgele öğrenci seç"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 3.5v7M12 13.5v7M3.5 12h7M13.5 12h7"/></svg><span>İsim Çarkı</span></button>
+<button type="button" class="ust-arac ust-baglanti" id="etkinlikBtn" aria-haspopup="true" aria-expanded="false" aria-controls="etkinlik-menu" title="Etkinlik, İsim Çarkı, Uwufufu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg><span>Etkinlikler</span><svg class="ust-ok" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 </div>
 <button type="button" class="ust-arac ust-baglanti" id="baglantiBtn" aria-haspopup="true" aria-expanded="false" aria-controls="baglanti-menu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg><span>Bağlantılar</span><svg class="ust-ok" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 </div>
@@ -1100,6 +1099,14 @@ var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',funct
 <div class="profil-card-sublabel">Site açıldığında TÜM kullanıcılara ilk hangi sekme gösterilsin?</div>
 <div class="admin-landing-grid" id="admin-landing-grid"></div>
 <div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;">Bu seçim tüm ziyaretçilerin site açılışını etkiler; sadece sen değiştirebilirsin.</div>
+</div>
+</div>
+<div class="profil-section">
+<div class="profil-section-title"><svg class="d8-si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Varsayılan Dönem (Site Geneli)</div>
+<div class="profil-card">
+<div class="profil-card-sublabel">Site açıldığında TÜM kullanıcılara hangi dönem gösterilsin?</div>
+<div class="admin-landing-grid" id="admin-donem-grid"></div>
+<div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;">“Otomatik” seçiliyken site takvime göre o günkü döneme açılır. Kullanıcılar dönem düğmelerinden yine istedikleri döneme geçebilir; bu seçim yalnızca açılışı belirler.</div>
 </div>
 </div>
 <div class="profil-section" id="d8-tema-admin-sec" style="display:none">
@@ -3072,6 +3079,8 @@ function setDonemMode(mode){
    yanıt vermeden) hızlı bir tahmin sağlar. */
 window._d8GlobalDefaultTab=(function(){try{var v=localStorage.getItem('d8GlobalDefaultTab');return (v==='program'||v==='takvim'||v==='sinav')?v:'program';}catch(e){return 'program';}})();
 window._d8LandingApplied=false;
+/* Site geneli varsayılan dönem (admin): 'auto' → takvime göre güncel dönem. siteConfig/donem belgesinin bu cihazdaki önbelleği. */
+window._d8GlobalDonem=(function(){try{var v=localStorage.getItem('d8GlobalDonem');return ['auto','d1','d2','d3','d4'].indexOf(v)>-1?v:'auto';}catch(e){return 'auto';}})();
 /* Ders Sunuları sekmesi — doğrudan ortak Drive klasörünü açar */
 function d8OpenSunular(){try{window.open(SUNU_ANA_LINK,'_blank','noopener');}catch(e){location.href=SUNU_ANA_LINK;}return false;}
 window.d8OpenSunular=d8OpenSunular;
@@ -4618,6 +4627,29 @@ window.d8RenderAdminBar = function(){
     }
   }
 
+  // Site geneli varsayılan dönem seçici
+  var dgrid = document.getElementById('admin-donem-grid');
+  if(dgrid){
+    if(!isAdmin){ dgrid.innerHTML = ''; }
+    else {
+      var dcur = window._d8GlobalDonem || 'auto';
+      var dopts = [
+        {v:'auto', name:'Otomatik (takvime göre)', grad:'#475569,#94A3B8'},
+        {v:'d1', name:'I. Dönem', grad:'#0E7490,#22D3EE'},
+        {v:'d2', name:'II. Dönem', grad:'#7C3AED,#A78BFA'},
+        {v:'d3', name:'III. Dönem', grad:'#B45309,#FBBF24'},
+        {v:'d4', name:'IV. Dönem', grad:'#BE123C,#FB7185'}
+      ];
+      dgrid.innerHTML = dopts.map(function(o){
+        var act = (dcur === o.v);
+        return '<div class="profil-theme-item'+(act?' active':'')+'" onclick="window.d8SetGlobalDonem(\''+o.v+'\')">'
+          +'<div class="profil-theme-swatch" style="background:linear-gradient(135deg,'+o.grad+')"></div>'
+          +'<div class="profil-theme-name">'+o.name+'</div>'
+          +(act?'<div class="profil-theme-check">✓</div>':'')+'</div>';
+      }).join('');
+    }
+  }
+
   // Site geneli varsayılan sekme seçici (sadece admin görür/değiştirir)
   var grid = document.getElementById('admin-landing-grid');
   if(grid){
@@ -4826,6 +4858,45 @@ onSnapshot(landingConfigRef(), function(snap){
   d8ApplyInitialLandingTab(tab);
   if(typeof window.d8RenderAdminBar === 'function'){ try{ window.d8RenderAdminBar(); }catch(e){} }
 }, function(err){ console.warn('Varsayılan sekme senkron hatası:', err); });
+
+// ---- Site geneli varsayılan dönem: herkese açık okuma, sadece admin yazabilir ----
+// siteConfig/donem { donem: 'auto' | 'd1'..'d4' }. Yalnızca açılışı belirler:
+// ilk yanıt önbellekteki tahminden farklıysa dönem bir kez düzeltilir, sonra
+// kullanıcının o anki gezintisine dokunulmaz.
+const D8_DONEMLER_SECIM = ['auto','d1','d2','d3','d4'];
+function donemConfigRef(){ return doc(db, "siteConfig", "donem"); }
+function d8GuncelDonem(){ try{ return (window.D8 && window.D8.ilerleme && window.D8.ilerleme().mod) || 'd3'; }catch(e){ return 'd3'; } }
+let d8DonemIlkYanit = true;
+onSnapshot(donemConfigRef(), function(snap){
+  var v = 'auto';
+  if(snap.exists() && snap.data() && D8_DONEMLER_SECIM.indexOf(snap.data().donem) !== -1) v = snap.data().donem;
+  var onceki = window._d8GlobalDonem;
+  window._d8GlobalDonem = v;
+  try{ localStorage.setItem('d8GlobalDonem', v); }catch(e){}
+  if(d8DonemIlkYanit){
+    d8DonemIlkYanit = false;
+    var hedef = v === 'auto' ? d8GuncelDonem() : v;
+    if(onceki !== v && window._d8DonemMode !== hedef && typeof window.setDonemMode === 'function'){
+      window._d8Donem3Gecis = true;
+      window.setDonemMode(hedef);
+    }
+  }
+  if(typeof window.d8RenderAdminBar === 'function'){ try{ window.d8RenderAdminBar(); }catch(e){} }
+}, function(err){ console.warn('Varsayılan dönem senkron hatası:', err); });
+
+window.d8SetGlobalDonem = async function(v){
+  if(!(window.d8IsAdmin && window.d8IsAdmin())) return;
+  if(D8_DONEMLER_SECIM.indexOf(v) === -1) return;
+  try{
+    await setDoc(donemConfigRef(), { donem: v, updatedAt: Date.now(), updatedBy: (currentUser ? currentUser.email : null) });
+    var hedef = v === 'auto' ? d8GuncelDonem() : v;
+    if(typeof window.setDonemMode === 'function' && window._d8DonemMode !== hedef) window.setDonemMode(hedef);
+    if(typeof window.d8ShowToast === 'function') window.d8ShowToast('✅ Varsayılan dönem güncellendi — tüm kullanıcıların açılışına yansıdı');
+  }catch(e){
+    console.error('Varsayılan dönem kaydetme hatası:', e);
+    if(typeof window.d8ShowToast === 'function') window.d8ShowToast('❌ Kaydedilemedi (izin veya bağlantı sorunu)');
+  }
+};
 
 // ---- Site geneli mevsim teması: herkese açık okuma, sadece admin yazabilir ----
 // Varsayılan sekmeyle aynı desen: siteConfig/tema belgesi tek kaynaktır,
@@ -7101,6 +7172,8 @@ onAuthStateChanged(auth, async function(user){
       var gunAd = D8.GUNLER[dow];
       var cumaEk = dow === 5 ? '<span class="gl" style="color:#C0392B">+20 dk öğle</span>' : '';
       if (!g) {
+        /* Program henüz girilmediyse tablo yine tam görünür: boş ders yuvaları */
+        if (!programVar(mod)) { h += '<tr data-dow="' + dow + '"><td class="td-gun">' + gunAd + cumaEk + '</td>' + new Array(7).join('<td class="td-cell"></td>') + '</tr>'; return; }
         h += '<tr data-dow="' + dow + '"><td class="td-gun">' + gunAd + cumaEk + '</td>' +
              '<td class="td-cell" colspan="6" style="color:var(--muted);font-size:12px;text-align:center">—</td></tr>';
         return;
@@ -7121,17 +7194,30 @@ onAuthStateChanged(auth, async function(user){
     });
     h += '</tbody></table></div>';
     h += '<div class="mobile-schedule" id="mobile-schedule-' + mod + '"></div>';
+    if (!programVar(mod)) {
+      /* Telefonda tablo gizli: program girilene kadar günler boş yuvalarla görünür */
+      var SAAT = ['09:20', '10:20', '11:20', '13:10', '14:10', '15:10'];
+      h += '<div class="d4-mbos">';
+      [1, 2, 3, 4, 5].forEach(function (dow) {
+        h += '<div class="d4-mbos-gun"><div class="d4-mbos-ad">' + D8.GUNLER[dow] + '</div><div class="d4-mbos-yuva">' +
+             SAAT.map(function (t, i) { return '<span><b>' + (i + 1) + '</b>' + (dow === 5 && i > 2 ? ['13:30', '14:30', '15:30'][i - 3] : t) + '</span>'; }).join('') + '</div></div>';
+      });
+      h += '</div>';
+    }
 
     var dersler = D8.donemDersleri(mod);
+    var bosProgram = !dersler.length && mod === 'd4';
+    if (bosProgram) dersler = D4_DERSLER.map(function (x) { return x.kod; });
     if (dersler.length) {
       h += '<div class="legend">';
       dersler.sort().forEach(function (kod) {
         var d = kok[String(kod)] || {};
+        var saat = bosProgram ? ((Number(d.teori) || 0) + (Number(d.uyg) || 0)) : D8.haftalikSaat(kod, mod);
         h += '<div class="leg" onclick="openModal(\'' + kod + '\')" style="cursor:pointer" title="İzlenceyi aç">' +
              '<div class="leg-dot" style="background:var(--' + renkSinifi(kod, mod) + 't)"></div>' +
              '<div><div class="leg-name">' + (d.ad || kod) + '</div>' +
-             '<div class="leg-sub">' + (d.ogretmen || 'Öğretim elemanı belirtilmedi') + ' · ' +
-             D8.haftalikSaat(kod, mod) + ' saat</div></div></div>';
+             '<div class="leg-sub">' + (d.ogretmen ? d.ogretmen + ' · ' : (bosProgram ? '' : 'Öğretim elemanı belirtilmedi · ')) +
+             saat + ' saat' + (bosProgram ? '/hafta' : '') + '</div></div></div>';
       });
       h += '</div>';
     }
@@ -7331,45 +7417,8 @@ onAuthStateChanged(auth, async function(user){
   }
 
   function d4Panel() {
-    if (programVar('d4')) return serit('d4') + tabloHtml('d4');
-    var kok = izlenceKok() || {};
-    var hazirSayi = D4_DERSLER.filter(function (x) {
-      var k = kok[x.kod]; return !!(k && k.haftalar && k.haftalar.length);
-    }).length;
-    var eksik = D4_DERSLER.length - hazirSayi;
-    var h = hero('d4', {
-      kicker: '◐ Hazırlık aşamasında',
-      not: 'IV. Dönem’de <strong>' + D4_DERSLER.length + ' ders</strong> okutulacak; ' +
-           (eksik ? hazirSayi + ' dersin izlencesi işlendi, ' + eksik + ' ders bekleniyor. '
-                  : 'bütün izlenceler işlendi. ') +
-           'Ders programı (hangi ders hangi gün ve saatte) akademi tarafından henüz yayımlanmadı.'
-    });
-
-    ['ortak', 'uygulama', 'alan'].forEach(function (g) {
-      var liste = D4_DERSLER.filter(function (d) { return d.grup === g; });
-      if (!liste.length) return;
-      var meta = GRUP_BASLIK[g];
-      h += '<div class="d4-grup">';
-      h +=   '<div class="d4-grup-head" style="--gr:' + meta.renk + '"><span>' + d8E(meta.ikon) + meta.ad + '</span><span class="d4-grup-adet">' + liste.length + ' ders</span></div>';
-      h +=   '<div class="d4-grid">';
-      liste.forEach(function (d) {
-        var kayit = kok[d.kod] || {};
-        var hazir = !!(kayit.haftalar && kayit.haftalar.length);
-        h += '<div class="d4-ders' + (hazir ? ' d4-ders-hazir' : '') + '" onclick="openModal(\'' + d.kod + '\')" title="İzlenceyi aç">';
-        h +=   '<div class="d4-ders-ad">' + d.ad + '</div>';
-        h +=   '<div class="d4-ders-alt">' + (hazir ? d8Ikon('tamam') + 'İzlence hazır · ' + (kayit.ogretmen || (kayit.saat + ' saat')) : d8Ikon('kum') + 'İçerik bekleniyor') + '</div>';
-        h += '</div>';
-      });
-      h +=   '</div></div>';
-    });
-
-    var olaylar = donemOlaylari('d4');
-    if (olaylar.length) {
-      h += '<div class="d4-grup"><div class="d4-grup-head" style="--gr:#895210"><span>' + d8Ikon('takvim') + 'Önemli Tarihler</span></div>';
-      h += tarihListesi(olaylar) + '</div>';
-    }
-    h += '<div class="d4-foot">Bu sayfa bir <strong>hazırlık ekranıdır</strong>. Ders programı yayımlandığında haftalık tablo burada 1./2. dönemdeki gibi görünecek.</div>';
-    return h;
+    /* Program girilmemiş olsa da 1./2. dönemdeki gibi haftalık tablo: yuvalar boş kalır */
+    return serit('d4') + tabloHtml('d4');
   }
 
   function serit(mod) {
@@ -7401,12 +7450,13 @@ onAuthStateChanged(auth, async function(user){
       h = '<div class="d4-hero d4-hero-slim ' + (mod === 'd3' ? 'd3-hero' : '') + '">';
       h +=   '<div class="d4-hero-kicker">' + (don(mod) || {}).ad + '</div>';
       h +=   '<div class="d4-hero-title" style="font-size:20px">' +
-             (mod === 'd3' ? 'Bu dönemde yazılı sınav yok' : 'Sınav takvimi henüz açıklanmadı') + '</div>';
-      h +=   '<div class="d4-hero-note" style="margin-top:10px">' +
+             (mod === 'd3' ? 'Bu dönemde yazılı sınav yok' : 'Sınav Programı') + '</div>';
+      if (mod === 'd3') h +=   '<div class="d4-hero-note" style="margin-top:10px">' +
              (mod === 'd3'
                ? 'Not %100 uygulamadan gelir: eğitim personeli, okul müdürü ve uygulama öğretmeni seni kendi formlarıyla dönem boyunca üçer kez değerlendirir.'
-               : 'Hangi dersin hangi gün ve saatte sınava gireceği belli olduğunda buraya işlenecek. Akademik takvimden bilinen tarihler:') +
-             '</div></div>';
+               : 'Ara sınav ve dönem sonu sınav tarihleri:') +
+             '</div>';
+      h += '</div>';
     }
     if (mod !== 'd3') {
       var tablo = sinavTablosu(mod);
@@ -7563,6 +7613,13 @@ onAuthStateChanged(auth, async function(user){
       '.d4-tarih-l{flex:1;color:var(--text)}',
       '.d4-tarih-k{font-size:12px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:8px;padding:2px 8px;flex-shrink:0}',
       '.d4-gecmis{opacity:.45}',
+      '.d4-mbos{display:none}',
+      '@media(max-width:660px){.d4-mbos{display:flex;flex-direction:column;gap:8px;margin-top:4px}' +
+        '.d4-mbos-gun{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:10px 12px}' +
+        '.d4-mbos-ad{font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px}' +
+        '.d4-mbos-yuva{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}' +
+        '.d4-mbos-yuva span{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;border:1px dashed var(--border);border-radius:8px;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}' +
+        '.d4-mbos-yuva b{font-size:11px;color:var(--text)}}',
       '.d4-foot{margin-top:16px;font-size:12px;color:var(--muted);text-align:center;line-height:1.6;padding:0 8px}',
       '.d4-serit{background:linear-gradient(135deg,#7A4409,#B8791E);color:#fff;border-radius:12px;padding:10px 15px;font-size:13px;margin-bottom:13px;box-shadow:0 4px 14px rgba(122,68,9,.2)}',
       '.d3-serit{background:linear-gradient(135deg,#3B2F8F,#6D5BD0);box-shadow:0 4px 14px rgba(59,47,143,.22)}',
@@ -7780,7 +7837,7 @@ onAuthStateChanged(auth, async function(user){
 
   var ROZET = {
     d3: { badge: '● III. Dönem · Uygulama', saat: '30 saat/hafta' },
-    d4: { badge: '◐ IV. Dönem · Hazırlık',  saat: 'Program bekleniyor' }
+    d4: { badge: '● IV. Dönem · Ders',  saat: '30 saat/hafta' }
   };
 
   function panelleriUygula() {
@@ -7957,7 +8014,7 @@ onAuthStateChanged(auth, async function(user){
           var kok = izlenceKok() || {}, dd = kok[String(kod)] || {};
           var meta = document.getElementById('modal-meta');
           if (D8.taslakMi(kod)) {
-            if (meta) meta.innerHTML = '<span>' + d8Ikon('takvim') + 'IV. Dönem</span><span>◐ Hazırlık aşamasında</span>';
+            if (meta) meta.innerHTML = '<span>' + d8Ikon('takvim') + 'IV. Dönem</span>';
             var tab = document.getElementById('tab-izlence');
             if (tab) tab.innerHTML = d8Ikon('gorevler') + 'İzlence';
           } else if (meta && dd.donem === '4. Dönem' && !dd.ogretmen) {
@@ -8291,6 +8348,8 @@ onAuthStateChanged(auth, async function(user){
   (function varsayilan() {
     var mod = 'd3';
     try { mod = D8.ilerleme().mod || 'd3'; } catch (e) {}
+    /* Admin site geneli bir dönem seçtiyse açılış o döneme olur (Admin › Varsayılan Dönem) */
+    if (window._d8GlobalDonem && window._d8GlobalDonem !== 'auto') mod = window._d8GlobalDonem;
     window._d8DonemMode = mod;
     window._d8Donem3Gecis = true;
     try { localStorage.setItem('d8DonemMode', mod); } catch (e) {}
@@ -13466,20 +13525,62 @@ onAuthStateChanged(auth, async function(user){
    (MEB AKBİS + Kaynaklar). Mobilde bu çubuk gizli; bağlantılar Profil'de. */
 (function(){
   'use strict';
-  var btn = document.getElementById('baglantiBtn');
   document.querySelectorAll('.ust-arac').forEach(function(b){
     var sp = b.querySelector('span');
     if (sp && !b.getAttribute('aria-label')) b.setAttribute('aria-label', sp.textContent.trim());
   });
-  if (!btn) return;
-  var menu = null;
 
-  function kur(){
+  /* Açılır menü: düğme + menüyü kuran işlev. Klavye: ↓/↑/Home/End/Esc/Tab. */
+  function menuBagla(btn, kur){
+    if (!btn) return;
+    var menu = null;
+    function ogeler(){ return menu ? Array.prototype.slice.call(menu.querySelectorAll('.ip-item')) : []; }
+    function ac(odak){
+      if (menu) return;
+      menu = kur();
+      document.body.appendChild(menu);
+      var r = btn.getBoundingClientRect();
+      menu.style.top = (r.bottom + 8) + 'px';
+      menu.style.left = Math.max(12, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 12)) + 'px';
+      btn.setAttribute('aria-expanded', 'true');
+      menu.addEventListener('keydown', tus);
+      menu.addEventListener('click', function(e){ if (e.target.closest('.ip-item')) setTimeout(function(){ kapat(false); }, 60); });
+      if (odak){ var o = ogeler(); if (o[0]) o[0].focus(); }
+    }
+    function kapat(geriOdak){
+      if (!menu) return;
+      menu.remove(); menu = null;
+      btn.setAttribute('aria-expanded', 'false');
+      if (geriOdak) btn.focus();
+    }
+    function tus(e){
+      var o = ogeler(), i = o.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown'){ e.preventDefault(); (o[i + 1] || o[0]).focus(); }
+      else if (e.key === 'ArrowUp'){ e.preventDefault(); (o[i - 1] || o[o.length - 1]).focus(); }
+      else if (e.key === 'Home'){ e.preventDefault(); o[0].focus(); }
+      else if (e.key === 'End'){ e.preventDefault(); o[o.length - 1].focus(); }
+      else if (e.key === 'Escape'){ e.preventDefault(); kapat(true); }
+      else if (e.key === 'Tab'){ kapat(false); }
+    }
+    btn.addEventListener('click', function(e){ e.stopPropagation(); menu ? kapat(false) : ac(e.detail === 0); });
+    btn.addEventListener('keydown', function(e){
+      if (e.key === 'ArrowDown'){ e.preventDefault(); ac(true); }
+      else if (e.key === 'Escape') kapat(true);
+    });
+    document.addEventListener('click', function(e){ if (menu && !menu.contains(e.target) && !btn.contains(e.target)) kapat(false); });
+    window.addEventListener('resize', function(){ kapat(false); });
+    window.addEventListener('scroll', function(){ kapat(false); }, {passive:true});
+  }
+  function yeniMenu(id, ad){
     var m = document.createElement('div');
-    m.className = 'bag-menu';
-    m.id = 'baglanti-menu';
-    m.setAttribute('role', 'menu');
-    m.setAttribute('aria-label', 'Bağlantılar');
+    m.className = 'bag-menu'; m.id = id;
+    m.setAttribute('role', 'menu'); m.setAttribute('aria-label', ad);
+    return m;
+  }
+
+  /* Bağlantılar: MEB AKBİS + Kaynaklar */
+  menuBagla(document.getElementById('baglantiBtn'), function(){
+    var m = yeniMenu('baglanti-menu', 'Bağlantılar');
     var kaynaklar = [
       document.getElementById('akbis-picker-dropdown'),
       document.getElementById('kaynaklar-picker-dropdown')
@@ -13498,43 +13599,46 @@ onAuthStateChanged(auth, async function(user){
       });
     });
     return m;
-  }
-  function ogeler(){ return menu ? Array.prototype.slice.call(menu.querySelectorAll('.ip-item')) : []; }
-  function ac(odak){
-    if (menu) return;
-    menu = kur();
-    document.body.appendChild(menu);
-    var r = btn.getBoundingClientRect();
-    menu.style.top = (r.bottom + 8) + 'px';
-    menu.style.left = Math.max(12, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 12)) + 'px';
-    btn.setAttribute('aria-expanded', 'true');
-    menu.addEventListener('keydown', tus);
-    menu.addEventListener('click', function(e){ if (e.target.closest('.ip-item')) setTimeout(kapat, 60); });
-    if (odak){ var o = ogeler(); if (o[0]) o[0].focus(); }
-  }
-  function kapat(geriOdak){
-    if (!menu) return;
-    menu.remove(); menu = null;
-    btn.setAttribute('aria-expanded', 'false');
-    if (geriOdak) btn.focus();
-  }
-  function tus(e){
-    var o = ogeler(), i = o.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown'){ e.preventDefault(); (o[i + 1] || o[0]).focus(); }
-    else if (e.key === 'ArrowUp'){ e.preventDefault(); (o[i - 1] || o[o.length - 1]).focus(); }
-    else if (e.key === 'Home'){ e.preventDefault(); o[0].focus(); }
-    else if (e.key === 'End'){ e.preventDefault(); o[o.length - 1].focus(); }
-    else if (e.key === 'Escape'){ e.preventDefault(); kapat(true); }
-    else if (e.key === 'Tab'){ kapat(false); }
-  }
-  btn.addEventListener('click', function(e){ e.stopPropagation(); menu ? kapat(false) : ac(e.detail === 0); });
-  btn.addEventListener('keydown', function(e){
-    if (e.key === 'ArrowDown'){ e.preventDefault(); ac(true); }
-    else if (e.key === 'Escape') kapat(true);
   });
-  document.addEventListener('click', function(e){ if (menu && !menu.contains(e.target) && e.target !== btn) kapat(false); });
-  window.addEventListener('resize', function(){ kapat(false); });
-  window.addEventListener('scroll', function(){ kapat(false); }, {passive:true});
+
+  /* Etkinlikler: sınıfta birlikte kullanılan etkileşimli araçlar */
+  var etkBtn = document.getElementById('etkinlikBtn');
+  var ETKINLIKLER = [
+    { ad: 'Etkinlik', alt: 'Herkesin telefondan yazdığı cümleyi tahtada canlı göster', ikon: 'konusma', calis: function(){ window.d8ActOpenOverlay && window.d8ActOpenOverlay(); } },
+    { ad: 'İsim Çarkı', alt: 'Rastgele öğrenci seç', ikon: 'cark', calis: function(){ window.d8CarkOpenOverlay && window.d8CarkOpenOverlay(); } },
+    { ad: 'Uwufufu', alt: '16 kartlık canlı oylama', ikon: 'yildiz', calis: function(){
+        if (typeof window.showMain === 'function') window.showMain('uwufufu', document.getElementById('mtab-uwufufu'));
+        etkAktif();
+      } }
+  ];
+  menuBagla(etkBtn, function(){
+    var m = yeniMenu('etkinlik-menu', 'Etkinlikler');
+    ETKINLIKLER.forEach(function(o){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'ip-item';
+      b.setAttribute('role', 'menuitem'); b.setAttribute('tabindex', '-1');
+      b.innerHTML = '<span class="ip-icon">' + (window.d8Ikon ? window.d8Ikon(o.ikon) : '') + '</span>' +
+                    '<span class="ip-body"><span class="ip-title">' + o.ad + '</span><span class="ip-sub">' + o.alt + '</span></span>';
+      b.addEventListener('click', o.calis);
+      m.appendChild(b);
+    });
+    return m;
+  });
+  /* Uwufufu açıkken Etkinlikler düğmesi seçili görünür */
+  function etkAktif(){
+    if (!etkBtn) return;
+    var p = document.getElementById('panel-uwufufu');
+    etkBtn.classList.toggle('aktif', !!(p && p.style.display !== 'none' && p.offsetParent !== null));
+  }
+  function sarmala(){
+    var orij = window.showMain;
+    if (typeof orij !== 'function' || orij._etk) return;
+    var yeni = function(id){ var r = orij.apply(this, arguments); if (etkBtn) etkBtn.classList.toggle('aktif', id === 'uwufufu'); return r; };
+    yeni._etk = true;
+    window.showMain = yeni;
+  }
+  sarmala();
+  window.addEventListener('load', function(){ sarmala(); setTimeout(etkAktif, 300); });
 })();
 </script>
 
