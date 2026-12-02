@@ -13275,7 +13275,7 @@ onAuthStateChanged(auth, async function(user){
    eski kısayoldan açanlara da "yeniden ekle" önerilir. */
 (function(){
   'use strict';
-  var KISAYOL_TABAN = '2026-12-02';   /* ikonlar her temada ayrı ve cihazdan bağımsız çizildi: eski kısayollar yeniden eklensin.
+  var KISAYOL_TABAN = '2026-12-02b';   /* Android açılış ekranında ikon kare görünmesin (maskable ikonun köşeleri yuvarlatıldı): eski kısayollar yeniden eklensin.
      Derleme (build.mjs) bu değeri okuyup her temanın manifest-<tema>.webmanifest start_url'ine "?kisayol=<taban>.<tema>"
      olarak yazar; elle eşitlemeye gerek yok. Sürüm temayı da içerdiği için tema her değiştiğinde kart yeniden gelir. */
   function temaAdi(){ var t = document.documentElement.getAttribute('data-tema'); return (t === 'deniz' || t === 'guz' || t === 'kis') ? t : 'guz'; }
