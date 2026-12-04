@@ -1867,9 +1867,14 @@ dragging=false;if(Math.abs(dx)>=THRESH&&Math.abs(dx)>Math.abs(dy)){calGrid.style
 changeMonth(dx<0?1:-1);}else{grid.style.transition='transform 0.28s cubic-bezier(0.34,1.1,0.64,1)';grid.style.transform='translateX(0)';setTimeout(function(){if(grid){grid.style.transition='';grid.style.contain='';grid=null;}
 calGrid.style.overflow='';},300);}},{passive:true});calGrid.addEventListener('touchcancel',function(){sx=null;sy=null;dragging=false;calGrid.classList.remove('swiping-left','swiping-right');calGrid.style.overflow='';var navBtns=document.querySelectorAll('.nav-btn');navBtns.forEach(function(b){b.style.opacity='';b.style.transform='';});if(grid){grid.style.transition='';grid.style.transform='';grid.style.contain='';grid=null;}},{passive:true});}
 document.addEventListener('DOMContentLoaded',function(){setTimeout(bindCalSwipe,600);});window._bindCalSwipe=bindCalSwipe;})();const schedule=D8.flatSchedule('d2'); /* tek kaynak: D8.PROGRAM */const normalTimes=[[9,20,10,10],[10,20,11,10],[11,20,12,10],[13,10,14,0],[14,10,15,0],[15,10,16,0]];const cumaTimes=[[9,20,10,10],[10,20,11,10],[11,20,12,10],[13,30,14,20],[14,30,15,20],[15,30,16,20]];function toMins(h,m){return h*60+m;}
-/* Görüntülenen dönem henüz başlamadıysa (ör. IV. Dönem önden açıldı) canlı ders göstergeleri çalışmaz:
-   "Devam ediyor", "Şu An", bugünün satırı ve telefonda "Bugün" işareti dönem başlayınca gelir. */
-window.d8DonemBaslamadi=function(d){try{var m=window._d8DonemMode,dn=window.D8&&D8.DONEMLER&&D8.DONEMLER[m];if(!dn||!dn.bas)return false;var t=d?new Date(d):new Date();t.setHours(0,0,0,0);var p=dn.bas.split('-');return t<new Date(+p[0],+p[1]-1,+p[2]);}catch(e){return false;}};
+/* Görüntülenen dönem şu an sürmüyorsa (henüz başlamadıysa, ör. IV. Dönem önden açıldı; ya da bittiyse,
+   ör. I./II. Dönem'e geri bakılıyor) canlı ders göstergeleri çalışmaz: "Devam ediyor", "Şu An",
+   bugünün satırı ve telefonda "Bugün" işareti yalnızca süren dönemde görünür. */
+window.d8DonemBaslamadi=function(d){try{var m=window._d8DonemMode,dn=window.D8&&D8.DONEMLER&&D8.DONEMLER[m];if(!dn||!dn.bas)return false;var t=d?new Date(d):new Date();t.setHours(0,0,0,0);function p(x){var q=x.split('-');return new Date(+q[0],+q[1]-1,+q[2]);}
+if(t<p(dn.bas))return true;
+if(t>p(dn.bitGenel||dn.bit))return true;
+if(typeof D8.donemKapandi==='function'&&D8.donemKapandi(m))return true;
+return false;}catch(e){return false;}};
 function getCurrentLesson(){if(window.d8DonemBaslamadi())return null;const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm,eh,em]=times[p];const startM=toMins(sh,sm);const endM=toMins(eh,em);if(nowMins>=startM&&nowMins<endM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,endH:eh,endM:em,startM,endM:toMins(eh,em)};}}}
 return null;}
 function getNextLesson(){const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm]=times[p];const startM=toMins(sh,sm);if(nowMins<startM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,startH:sh,startMin:sm,startM};}}}
