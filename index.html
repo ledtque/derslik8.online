@@ -1866,7 +1866,10 @@ dragging=false;if(Math.abs(dx)>=THRESH&&Math.abs(dx)>Math.abs(dy)){calGrid.style
 changeMonth(dx<0?1:-1);}else{grid.style.transition='transform 0.28s cubic-bezier(0.34,1.1,0.64,1)';grid.style.transform='translateX(0)';setTimeout(function(){if(grid){grid.style.transition='';grid.style.contain='';grid=null;}
 calGrid.style.overflow='';},300);}},{passive:true});calGrid.addEventListener('touchcancel',function(){sx=null;sy=null;dragging=false;calGrid.classList.remove('swiping-left','swiping-right');calGrid.style.overflow='';var navBtns=document.querySelectorAll('.nav-btn');navBtns.forEach(function(b){b.style.opacity='';b.style.transform='';});if(grid){grid.style.transition='';grid.style.transform='';grid.style.contain='';grid=null;}},{passive:true});}
 document.addEventListener('DOMContentLoaded',function(){setTimeout(bindCalSwipe,600);});window._bindCalSwipe=bindCalSwipe;})();const schedule=D8.flatSchedule('d2'); /* tek kaynak: D8.PROGRAM */const normalTimes=[[9,20,10,10],[10,20,11,10],[11,20,12,10],[13,10,14,0],[14,10,15,0],[15,10,16,0]];const cumaTimes=[[9,20,10,10],[10,20,11,10],[11,20,12,10],[13,30,14,20],[14,30,15,20],[15,30,16,20]];function toMins(h,m){return h*60+m;}
-function getCurrentLesson(){const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm,eh,em]=times[p];const startM=toMins(sh,sm);const endM=toMins(eh,em);if(nowMins>=startM&&nowMins<endM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,endH:eh,endM:em,startM,endM:toMins(eh,em)};}}}
+/* Görüntülenen dönem henüz başlamadıysa (ör. IV. Dönem önden açıldı) canlı ders göstergeleri çalışmaz:
+   "Devam ediyor", "Şu An", bugünün satırı ve telefonda "Bugün" işareti dönem başlayınca gelir. */
+window.d8DonemBaslamadi=function(d){try{var m=window._d8DonemMode,dn=window.D8&&D8.DONEMLER&&D8.DONEMLER[m];if(!dn||!dn.bas)return false;var t=d?new Date(d):new Date();t.setHours(0,0,0,0);var p=dn.bas.split('-');return t<new Date(+p[0],+p[1]-1,+p[2]);}catch(e){return false;}};
+function getCurrentLesson(){if(window.d8DonemBaslamadi())return null;const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm,eh,em]=times[p];const startM=toMins(sh,sm);const endM=toMins(eh,em);if(nowMins>=startM&&nowMins<endM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,endH:eh,endM:em,startM,endM:toMins(eh,em)};}}}
 return null;}
 function getNextLesson(){const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm]=times[p];const startM=toMins(sh,sm);if(nowMins<startM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,startH:sh,startMin:sm,startM};}}}
 return null;}
@@ -1874,7 +1877,7 @@ function getActiveProgRoot(){var mode=window._d8DonemMode||'d2';var root=documen
 function highlightCurrentLesson(){document.querySelectorAll('.ci.current-lesson').forEach(el=>el.classList.remove('current-lesson'));if(typeof _diSinavDate==='function'&&_diSinavDate(new Date()))return;const cur=getCurrentLesson();if(!cur)return;const todayDow=new Date().getDay();const todayRow=getActiveProgRoot().querySelector(`table.prog tbody tr[data-dow="${todayDow}"]`);if(!todayRow)return;const tds=[...todayRow.querySelectorAll('td')];const targetTd=tds[cur.periyot];if(!targetTd)return;const ci=targetTd.querySelector('.ci');if(ci)ci.classList.add('current-lesson');}
 function updateLiveBanner(){const cur=getCurrentLesson();if(cur){highlightCurrentLesson();}
 else{document.querySelectorAll('.ci.current-lesson').forEach(el=>el.classList.remove('current-lesson'));}}
-function applyTodayRowHighlight(){const todayDow=new Date().getDay();if(todayDow<1||todayDow>5)return;document.querySelectorAll('tr.today-row').forEach(tr=>tr.classList.remove('today-row'));const todayRow=getActiveProgRoot().querySelector(`table.prog tbody tr[data-dow="${todayDow}"]`);if(todayRow)todayRow.classList.add('today-row');}
+function applyTodayRowHighlight(){const todayDow=new Date().getDay();document.querySelectorAll('tr.today-row').forEach(tr=>tr.classList.remove('today-row'));if(todayDow<1||todayDow>5||window.d8DonemBaslamadi())return;const todayRow=getActiveProgRoot().querySelector(`table.prog tbody tr[data-dow="${todayDow}"]`);if(todayRow)todayRow.classList.add('today-row');}
 function _diIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 /* Sinav gununu takvim verisinden okur; yeni donem eklendiginde otomatik calisir */
 function _diSinavGun(d){
@@ -1899,6 +1902,7 @@ var D8_DERSSIZ_ARALIKLAR=[
 ];
 /* Verilen gunde normal ders programi isliyor mu? */
 function _diDersHaftasi(d){
+  if(window.d8DonemBaslamadi&&window.d8DonemBaslamadi(d))return false;
   var iso=_diIso(d);
   for(var i=0;i<D8_DERSSIZ_ARALIKLAR.length;i++){
     var r=D8_DERSSIZ_ARALIKLAR[i];
@@ -3002,7 +3006,7 @@ function updateHeaderProgress(){
 
 
 
-const colorMap={'101':'var(--c101t)','102':'var(--c102t)','103':'var(--c103t)','104':'var(--c104t)','105':'var(--c105t)','106':'var(--c106t)','107':'var(--c107t)','108':'var(--c108t)','109':'var(--c109t)','110':'var(--c110t)','111':'var(--c111t)','205':'var(--c101t)','211':'var(--c102t)','208':'var(--c103t)','209':'var(--c104t)','204':'var(--c105t)','206':'var(--c106t)','203':'var(--c107t)','202':'var(--c108t)','207':'var(--c109t)','201':'var(--c110t)','210':'var(--c111t)'};const bgMap={'101':'var(--c101)','102':'var(--c102)','103':'var(--c103)','104':'var(--c104)','105':'var(--c105)','106':'var(--c106)','107':'var(--c107)','108':'var(--c108)','109':'var(--c109)','110':'var(--c110)','111':'var(--c111)','205':'var(--c101)','211':'var(--c102)','208':'var(--c103)','209':'var(--c104)','204':'var(--c105)','206':'var(--c106)','203':'var(--c107)','202':'var(--c108)','207':'var(--c109)','201':'var(--c110)','210':'var(--c111)'};function buildMobileSchedule(){const mode=window._d8DonemMode||'d2';const container=document.getElementById(mode==='d1'?'mobile-schedule':'mobile-schedule-d2');const otherContainer=document.getElementById(mode==='d1'?'mobile-schedule-d2':'mobile-schedule');if(otherContainer)otherContainer.innerHTML='';if(!container)return;container.innerHTML='';const days=D8.mobileDays(mode); /* tek kaynak: D8.PROGRAM */days.forEach(day=>{const header=document.createElement('div');header.className='mob-day-header';if(day.dowNo)header.id='mob-ders-gun-'+day.dowNo;const _today=new Date();const _todayDow=_today.getDay();const _isPastDay=day.dowNo&&day.dowNo<_todayDow&&_todayDow>=1&&_todayDow<=5;if(_isPastDay)header.classList.add('mob-past-header');if(day.dowNo){const now=new Date();if(now.getDay()===day.dowNo){header.classList.add('today-header');header.innerHTML=day.name+(day.cuma?' <span style="font-size:12px;opacity:0.7">+20dk öğle</span>':'')+'<span class="today-badge">▶ Bugün</span>';}else{header.innerHTML=day.name+(day.cuma?' <span style="font-size:12px;opacity:0.7;font-weight:400">· +20dk öğle</span>':'');}}else{header.textContent=day.name;}
+const colorMap={'101':'var(--c101t)','102':'var(--c102t)','103':'var(--c103t)','104':'var(--c104t)','105':'var(--c105t)','106':'var(--c106t)','107':'var(--c107t)','108':'var(--c108t)','109':'var(--c109t)','110':'var(--c110t)','111':'var(--c111t)','205':'var(--c101t)','211':'var(--c102t)','208':'var(--c103t)','209':'var(--c104t)','204':'var(--c105t)','206':'var(--c106t)','203':'var(--c107t)','202':'var(--c108t)','207':'var(--c109t)','201':'var(--c110t)','210':'var(--c111t)'};const bgMap={'101':'var(--c101)','102':'var(--c102)','103':'var(--c103)','104':'var(--c104)','105':'var(--c105)','106':'var(--c106)','107':'var(--c107)','108':'var(--c108)','109':'var(--c109)','110':'var(--c110)','111':'var(--c111)','205':'var(--c101)','211':'var(--c102)','208':'var(--c103)','209':'var(--c104)','204':'var(--c105)','206':'var(--c106)','203':'var(--c107)','202':'var(--c108)','207':'var(--c109)','201':'var(--c110)','210':'var(--c111)'};function buildMobileSchedule(){const mode=window._d8DonemMode||'d2';const container=document.getElementById(mode==='d1'?'mobile-schedule':'mobile-schedule-d2');const otherContainer=document.getElementById(mode==='d1'?'mobile-schedule-d2':'mobile-schedule');if(otherContainer)otherContainer.innerHTML='';if(!container)return;container.innerHTML='';const days=D8.mobileDays(mode); /* tek kaynak: D8.PROGRAM */days.forEach(day=>{const header=document.createElement('div');header.className='mob-day-header';if(day.dowNo)header.id='mob-ders-gun-'+day.dowNo;const _today=new Date();const _todayDow=_today.getDay();const _bslm=!window.d8DonemBaslamadi();const _isPastDay=_bslm&&day.dowNo&&day.dowNo<_todayDow&&_todayDow>=1&&_todayDow<=5;if(_isPastDay)header.classList.add('mob-past-header');if(day.dowNo){const now=new Date();if(_bslm&&now.getDay()===day.dowNo){header.classList.add('today-header');header.innerHTML=day.name+(day.cuma?' <span style="font-size:12px;opacity:0.7">+20dk öğle</span>':'')+'<span class="today-badge">▶ Bugün</span>';}else{header.innerHTML=day.name+(day.cuma?' <span style="font-size:12px;opacity:0.7;font-weight:400">· +20dk öğle</span>':'');}}else{header.textContent=day.name;}
 container.appendChild(header);var now2=new Date();now2.setHours(0,0,0,0);var todayDow2=now2.getDay();var dayDate=new Date(now2);var diff2=day.dowNo-todayDow2;if(diff2<0)diff2+=7;dayDate.setDate(now2.getDate()+diff2);var dayIso=dayDate.getFullYear()+'-'+String(dayDate.getMonth()+1).padStart(2,'0')+'-'+String(dayDate.getDate()).padStart(2,'0');var TR_MONTHS_MOB=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];var dayDateLabel=dayDate.getDate()+' '+TR_MONTHS_MOB[dayDate.getMonth()];var tatilBugün=null;if(typeof ranges!=='undefined'){ranges.forEach(function(r){if(r.type==='tatil'){var rs=new Date(r.start.replace(/-/g,','));rs.setHours(0,0,0,0);var re=new Date(r.end.replace(/-/g,','));re.setHours(0,0,0,0);if(dayDate>=rs&&dayDate<=re&&!tatilBugün){tatilBugün=r;}}});}
 if(tatilBugün){var tatilIcon2=getTatilIcon?getTatilIcon(tatilBugün.label):'';var tatilBadgeHtml='<span class="mob-tatil-badge">'+tatilIcon2+tatilBugün.label.split(' ').slice(0,3).join(' ')+' · '+dayDateLabel+'</span>';header.innerHTML+=tatilBadgeHtml;}
 if(day.don){const card=document.createElement('div');card.className='mob-don-card';var donKod=day.donKod||'111';var donLabel=day.donLabel||'Dönüşümsel Uygulama';card.innerHTML=d8Ikon(donKod==='210'?'okul':'yenile')+donLabel;card.style.cursor='pointer';card.addEventListener('click',()=>openModal(donKod));container.appendChild(card);return;}
@@ -5806,6 +5810,7 @@ onAuthStateChanged(auth, async function(user){
   /* getCurrentLesson yalnızca 2. dönemi biliyordu; artık aktif döneme göre çalışıyor */
   function dersHesabiBagla() {
     window.getCurrentLesson = function () {
+      if (window.d8DonemBaslamadi && window.d8DonemBaslamadi()) return null;
       var s = D8.simdi();
       if (s.durum !== 'ders' || !s.aktif) return null;
       var b = s.aktif.bit.split(':');
@@ -5815,6 +5820,7 @@ onAuthStateChanged(auth, async function(user){
       };
     };
     window.getNextLesson = function () {
+      if (window.d8DonemBaslamadi && window.d8DonemBaslamadi()) return null;
       var s = D8.simdi();
       if (!s.sonraki) return null;
       var a = s.sonraki.bas.split(':');
@@ -7103,11 +7109,21 @@ onAuthStateChanged(auth, async function(user){
   /* ------------------------------------------- 4. "Dönem İlerlemesi" kaynağı
      Profil ve masaüstü kenar çubuğundaki ilerleme kartı buradan beslenir.
      Bugün hangi dönemin içindeyse o; iki dönem arasındaysak sıradaki dönem. */
+  /** Dönem kapandı mı? Bitiş tarihi geçtiyse ya da son günündeyken sonraki dönem
+      en geç bir hafta içinde başlıyorsa (ör. III. Dönem 4 Ara Cuma biter, IV. Dönem
+      7 Ara Pazartesi başlar) dönem tamamlanmış sayılır ve site sonrakine geçer. */
+  var SIRA_D = ['d1', 'd2', 'd3', 'd4'];
+  D8.donemKapandi = function (m) {
+    var d = don(m), t = bugun(); if (!d) return false;
+    if (t > pIso(d.bitGenel || d.bit)) return true;
+    var sonraki = don(SIRA_D[SIRA_D.indexOf(m) + 1]);
+    return !!(sonraki && t >= pIso(d.bitGenel || d.bit) && (pIso(sonraki.bas) - t) <= 7 * 86400000);
+  };
   D8.ilerleme = function () {
-    var t = bugun(), sira = ['d1', 'd2', 'd3', 'd4'], sec = null, i, d;
+    var t = bugun(), sira = SIRA_D, sec = null, i, d;
     for (i = 0; i < sira.length && !sec; i++) {
       d = don(sira[i]); if (!d) continue;
-      if (t >= pIso(d.bas) && t <= pIso(d.bitGenel || d.bit)) sec = sira[i];
+      if (t >= pIso(d.bas) && t <= pIso(d.bitGenel || d.bit) && !D8.donemKapandi(sira[i])) sec = sira[i];
     }
     for (i = 0; i < sira.length && !sec; i++) {
       d = don(sira[i]); if (!d) continue;
@@ -7274,7 +7290,7 @@ onAuthStateChanged(auth, async function(user){
   function tamamlananDonemler() {
     var t = bugun();
     return ['d1', 'd2', 'd3', 'd4'].filter(function (m) {
-      var d = don(m); return d && t > pIso(d.bitGenel || d.bit);
+      var d = don(m); return d && (t > pIso(d.bitGenel || d.bit) || (D8.donemKapandi && D8.donemKapandi(m)));
     });
   }
 
@@ -8220,7 +8236,7 @@ onAuthStateChanged(auth, async function(user){
   function donemPct(m) {
     var d = don(m); if (!d || !d.bas) return 0;
     var b = pIso(d.bas), z = pIso(d.bitGenel || d.bit), t = bugun();
-    if (t <= b) return 0; if (t >= z) return 100;
+    if (t <= b) return 0; if (t >= z || (D8.donemKapandi && D8.donemKapandi(m))) return 100;
     return Math.round((t - b) / (z - b) * 100);
   }
   function ustStil() {
@@ -14066,10 +14082,10 @@ window.d8DersGunuKaydir=function(yumusak){
     for(var i=0;i<ham.length;i++){var r=ham[i].getBoundingClientRect();if(r.width>0&&r.height>0)bas.push(ham[i]);}
     if(!bas.length)return;
     var dow=new Date().getDay();
-    var hedefDow=(dow>=1&&dow<=5)?dow:1; /* hafta sonu → Pazartesi */
+    var hedefDow=(dow>=1&&dow<=5&&!(window.d8DonemBaslamadi&&window.d8DonemBaslamadi()))?dow:1; /* hafta sonu ya da dönem başlamadıysa → Pazartesi */
     var GUN=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
     var hedef=null;
-    if(dow>=1&&dow<=5){for(i=0;i<bas.length;i++)if(bas[i].classList.contains('today-header')){hedef=bas[i];break;}}
+    if(hedefDow===dow){for(i=0;i<bas.length;i++)if(bas[i].classList.contains('today-header')){hedef=bas[i];break;}}
     if(!hedef){for(i=0;i<bas.length;i++)if(bas[i].id==='mob-ders-gun-'+hedefDow){hedef=bas[i];break;}}
     if(!hedef){var ad=GUN[hedefDow];for(i=0;i<bas.length;i++){var t=(bas[i].textContent||'').trim();if(t.indexOf(ad)===0&&!(ad==='Pazar'&&t.indexOf('Pazartesi')===0)){hedef=bas[i];break;}}}
     if(!hedef)hedef=bas[0];
