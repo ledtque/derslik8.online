@@ -233,7 +233,7 @@ var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',funct
     /* III. Dönem: teorik ders yok — Tam Zamanlı Öğretmenlik Deneyimi (staj).
        Yönergeye göre günde 6, haftada 30 saat; 10 haftada toplam 300 saat.
        Haftalık görev planı ve yönerge ayrıntıları: d8-tzod modülü.            */
-    d3: { ad: 'III. Dönem', kisa: '3. Dönem', bas: '2026-09-28', bit: '2026-12-04', hafta: 10, tip: 'uygulama', hazir: false,
+    d3: { ad: 'III. Dönem', kisa: '3. Dönem', bas: '2026-09-28', bit: '2026-12-04', hafta: 10, tip: 'uygulama', hazir: false, haftalikSaat: 30,
           not: 'Tam Zamanlı Öğretmenlik Deneyimi · günde 6, haftada 30 saat · toplam 300 saat' },
     /* IV. Dönem: ders dönemi. `bit` ders bitişi, `bitGenel` ek sınav dâhil kapanış. */
     d4: { ad: 'IV. Dönem', kisa: '4. Dönem', bas: '2026-12-07', bit: '2027-02-12', bitGenel: '2027-02-22', hafta: 10, tip: 'ders', hazir: false }
@@ -247,7 +247,8 @@ var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',funct
     var bas = p(D.d1.bas), son = p(D.d4.bitGenel || D.d4.bit);
     var toplam = Math.round((son - bas) / 864e5);
     var gecen = Math.min(Math.max(Math.round((t - bas) / 864e5), 0), toplam);
-    var biten = sira.filter(function (m) { return t > p(D[m].bitGenel || D[m].bit); }).length;
+    /* Son günündeyken sonraki dönem bir hafta içinde başlıyorsa dönem bitmiş sayılır (D8.donemKapandi) */
+    var biten = sira.filter(function (m) { return t > p(D[m].bitGenel || D[m].bit) || (!gun && typeof D8.donemKapandi === 'function' && D8.donemKapandi(m)); }).length;
     return { yuzde: Math.round(gecen / toplam * 100), kalan: Math.max(Math.ceil((son - t) / 864e5), 0), biten: biten, bas: bas, son: son };
   };
 
@@ -7316,6 +7317,11 @@ onAuthStateChanged(auth, async function(user){
       var d = don(m) || {}, hf = d.hafta || 10, ds = [];
       try { ds = D8.donemDersleri(m); } catch (e) { ds = []; }
       v.hafta += hf; v.ders += ds.length;
+      /* III. Dönem gibi ders programı olmayan uygulama dönemi: haftalık saati notundan (günde 6, haftada 30 saat) */
+      if (!ds.length && d.tip === 'uygulama') {
+        var hs = d.haftalikSaat || 30;
+        v.saat += hs * hf; v.uygSaat += hs * hf;
+      }
       ds.forEach(function (k) {
         var kayit = kok[k] || {};
         var slot = D8.haftalikSaat(k, m);          /* haftalık ders saati */
@@ -13069,7 +13075,9 @@ onAuthStateChanged(auth, async function(user){
     });
     var v = null;
     try { if (window.D8 && typeof window.D8.tamamlananlarVeri === 'function') v = window.D8.tamamlananlarVeri(); } catch (e) {}
-    var biten = D.filter(function(d){ return BUGUN > d.e; }).length;
+    /* Dönem, bitiş günü geçince ya da son günündeyken sonraki dönem çok yakınsa kapanmış sayılır */
+    function kapandi(d){ return BUGUN > d.e || !!(window.D8 && typeof window.D8.donemKapandi === 'function' && window.D8.donemKapandi(d.m)); }
+    var biten = D.filter(kapandi).length;
     var secili = window._d8DonemMode || 'd3';
     var A = D[0].s, B = ekle(D[D.length-1].e, 1), top = B - A;
     function yuzde(x){ return Math.max(0, Math.min(100, (x - A) / top * 100)); }
@@ -13084,12 +13092,12 @@ onAuthStateChanged(auth, async function(user){
     h += '<div class="tk-cizgi" aria-hidden="true">';
     D.forEach(function(d){
       var l = yuzde(d.s), w = yuzde(ekle(d.e, 1)) - l;
-      var dolu = BUGUN > d.e ? 100 : (BUGUN < d.s ? 0 : (BUGUN - d.s) / (ekle(d.e, 1) - d.s) * 100);
+      var dolu = kapandi(d) ? 100 : (BUGUN < d.s ? 0 : (BUGUN - d.s) / (ekle(d.e, 1) - d.s) * 100);
       h += '<span class="tk-dseg tk-t-' + d.tur + '" style="left:' + l.toFixed(2) + '%;width:' + w.toFixed(2) + '%"><u style="width:' + dolu.toFixed(1) + '%"></u></span>';
     });
     if (BUGUN >= A && BUGUN < B){
       var p = yuzde(BUGUN);
-      var arada = !D.some(function(d){ return BUGUN >= d.s && BUGUN <= d.e; });
+      var arada = !D.some(function(d){ return BUGUN >= d.s && BUGUN <= d.e && !kapandi(d); });
       h += '<span class="tk-simdi' + (p > 88 ? ' sag' : (p < 12 ? ' sol' : '')) + '" style="left:' + p.toFixed(2) + '%"><span>' + (arada ? 'Bugün, ara dönem' : 'Bugün') + '</span></span>';
     }
     h += '</div>';
@@ -13097,7 +13105,7 @@ onAuthStateChanged(auth, async function(user){
     h += '<div class="tk-yol-ipucu">Ders programında görmek istediğin döneme dokun.</div><div class="tk-dlist" role="group" aria-label="Ders programında gösterilecek dönem">';
     D.forEach(function(d){
       var cls = 'tk-ditem tk-t-' + d.tur, m;
-      if (BUGUN > d.e){ cls += ' bitti'; m = 'Tamamlandı'; }
+      if (kapandi(d)){ cls += ' bitti'; m = 'Tamamlandı'; }
       else if (BUGUN >= d.s){ cls += ' aktif'; var k = fark(BUGUN, d.e); m = 'Sürüyor, ' + k + ' gün kaldı'; }
       else { var n = fark(BUGUN, d.s); m = n === 1 ? 'Yarın başlıyor' : n + ' gün sonra başlıyor'; }
       var sec = d.m === secili;
@@ -13113,7 +13121,7 @@ onAuthStateChanged(auth, async function(user){
     if (v && v.mods && v.mods.length){
       var roma = {d1:'I', d2:'II', d3:'III', d4:'IV'};
       var adlar = v.mods.map(function(m){ return roma[m]; });
-      var ad = adlar.length > 1 ? adlar.slice(0, -1).join(', ') + '. ve ' + adlar[adlar.length - 1] + '. Dönem' : adlar[0] + '. Dönem';
+      var ad = adlar.length > 1 ? adlar.slice(0, -1).map(function(r){ return r + '.'; }).join(', ') + ' ve ' + adlar[adlar.length - 1] + '. Dönem' : adlar[0] + '. Dönem';
       h += '<div class="tk-yol-stat-bas">' + ad + '’de tamamlananlar</div><div class="tk-yol-stats">';
       [[v.ders, 'ders'], [v.hafta, 'hafta'], [v.teoriSaat, 'teorik ders saati'], [v.uygSaat, 'uygulama saati']].forEach(function(k){
         h += '<div><b>' + k[0] + '</b><span>' + k[1] + '</span></div>';
