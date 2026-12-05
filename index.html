@@ -5970,9 +5970,13 @@ onAuthStateChanged(auth, async function(user){
       ders: '408', kilavuz: true, hedef: 10, ilkHafta: 1,
       ad: 'Kültür ve Sanat', formAd: 'Kültür ve Sanat Uygulamaları Yansıtıcı Günlük Formu', ikon: 'palet',
       aciklama: 'Her hafta etkinlikten sonra yansıtıcı günlük formu doldurulur. Formda beş soru var; her sorunun puana katkısı eşit.',
+      /* Resmî kapaktaki sırayla. Varsayılanlar: etkinlik adı izlencedeki haftanın konusu,
+         eğitim personeli dersin öğretim elemanı, tarih o haftanın Salı günü (dersin günü) */
+      personelDersten: true, tarihGunu: 2,
       kunye: [
         { k: 'ad', ad: 'Öğretmen adayı adı-soyadı', ortak: true },
-        { k: 'etkinlik', ad: 'Etkinliğin adı', genis: true, yer: 'Ör. haftanın konuğu ya da gösterimin adı' },
+        { k: 'hafta', ad: 'Etkinliğin haftası', salt: true },
+        { k: 'etkinlik', ad: 'Etkinliğin adı', genis: true },
         { k: 'personel', ad: 'Eğitim personelinin adı-soyadı', ortak: true },
         { k: 'merkez', ad: 'Eğitim ve uygulama merkezi', ortak: true },
         { k: 'tarih', ad: 'Tarih', tip: 'date' }
@@ -6123,18 +6127,44 @@ onAuthStateChanged(auth, async function(user){
   function haftaKaydi(tur, n, g) { var r = g.kayit[haftaId(tur, n)]; return r && !r.silindi ? r : null; }
 
   /** Bir kaydın künye değeri: ortak alanlar (ad, yer) bütün formlarda aynı */
+  var MERKEZ = 'Kayseri Eğitim ve Uygulama Merkezi';
+  function isoGun(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dersOgretmeni(kod) {
+    try { if (typeof izlenceler !== 'undefined' && izlenceler[kod] && izlenceler[kod].ogretmen) return izlenceler[kod].ogretmen; } catch (e) {}
+    var d = (D8.D4_DERSLER || (typeof D4_DERSLER !== 'undefined' ? D4_DERSLER : [])).filter(function (x) { return x.kod === kod; })[0];
+    return (d && d.ogretmen) || '';
+  }
+  /** Kendiliğinden gelen değer (kullanıcı değiştirene kadar) */
+  function varsayilan(r, a) {
+    var f = D4F[r.tur], hn = Number((r.alan || {}).hafta) || 0, hf = hn ? f.haftalar[hn - 1] : null;
+    if (a.k === 'ad') return hesapAdi();
+    if (a.k === 'merkez') return MERKEZ;
+    if (a.k === 'personel' && f.personelDersten) return dersOgretmeni(f.ders);
+    if (a.k === 'hafta') return hf ? hn + '. Hafta (' + hf.konu + ')' : '';
+    if (a.k === 'etkinlik' && hf) return hf.konu;
+    if (a.tip === 'date' && hn && f.tarihGunu) { var d = haftaPzt(hn); d.setDate(d.getDate() + f.tarihGunu - 1); return isoGun(d); }
+    return '';
+  }
+  /** İlk sürümde oluşturulurken yazılan tarih (haftanın Pazartesi'si ya da açıldığı gün) elle girilmiş sayılmaz */
+  function otomatikTarih(r) {
+    var al = r.alan || {}, hn = Number(al.hafta) || 0;
+    if (!al.tarih || al.tarihElle || !hn || !D4F[r.tur].tarihGunu) return false;
+    return al.tarih === isoGun(haftaPzt(hn)) || (r.olusturma && al.tarih === isoGun(new Date(r.olusturma)));
+  }
   function kunyeDegeri(r, a, g) {
     var al = r.alan || {};
+    if (a.salt) return varsayilan(r, a);
     if (a.ortak) {
       var anahtar = r.tur + '.' + a.k;
       if (g.kunye[anahtar] != null) return g.kunye[anahtar];
-      /* Ad ve merkez iki formda aynıdır: biri yazıldıysa öbürüne de gelir (eğitim personeli derse göre değişebilir) */
+      /* Ad ve merkez iki formda aynıdır: biri yazıldıysa öbürüne de gelir (eğitim personeli derse göre değişir) */
       if (a.k === 'ad' || a.k === 'merkez') {
         for (var t in D4F) if (t !== r.tur && g.kunye[t + '.' + a.k] != null && String(g.kunye[t + '.' + a.k]).trim()) return g.kunye[t + '.' + a.k];
       }
-      return a.k === 'ad' ? hesapAdi() : '';
+      return varsayilan(r, a);
     }
-    return al[a.k] || '';
+    if (al[a.k] != null && !(a.tip === 'date' && otomatikTarih(r))) return al[a.k];
+    return varsayilan(r, a);
   }
   /** Kaydın bölümleri: yapılandırmadakiler + (varsa) artık yapılandırmada olmayan eski bölümler */
   function bolumler(r) {
@@ -6288,7 +6318,9 @@ onAuthStateChanged(auth, async function(user){
     var id = haftaId(tur, n), r = g.kayit[id];
     if (r && !r.silindi) return false;
     var pzt = haftaPzt(n), iso = pzt.getFullYear() + '-' + String(pzt.getMonth() + 1).padStart(2, '0') + '-' + String(pzt.getDate()).padStart(2, '0');
-    g.kayit[id] = { tur: tur, alan: { hafta: n, tarih: buHafta() === n ? bugunIso() : iso }, metin: {}, teslim: false,
+    var alan = { hafta: n };
+    if (!D4F[tur].tarihGunu) alan.tarih = buHafta() === n ? bugunIso() : iso;   /* sabit günlü formun tarihi varsayılandan gelir */
+    g.kayit[id] = { tur: tur, alan: alan, metin: {}, teslim: false,
                     olusturma: Date.now(), guncel: r && r.silindi ? Date.now() : 0 };
     return true;
   }
@@ -6358,25 +6390,14 @@ onAuthStateChanged(auth, async function(user){
            bos.map(function (n) { return '<option value="' + n + '">' + n + '. hafta · ' + kac(f.haftalar[n - 1].konu) + '</option>'; }).join('') + '</select></label>';
     }
     if (!f.kilavuz) h += '<p class="d4f-uyari">' + ikon('bilgi') + 'Bu formun resmî şablonu henüz paylaşılmadı. Bölümler geçici; şablon gelince başlıklar güncellenecek, yazdıkların korunacak.</p>';
-    /* Künye: bir kez dolunca tek satıra katlanır; haftaya özgü alanlar (etkinlik adı) hep açık */
-    var ozel = f.kunye.filter(function (a) { return !a.ortak && a.tip !== 'date'; });
-    var kat = f.kunye.filter(function (a) { return a.ortak || a.tip === 'date'; });
-    var eksik = kat.some(function (a) { return !String(kunyeDegeri(r, a, g) || '').trim(); });
-    ozel.forEach(function (a) {
-      var fid = 'd4f-k-' + a.k;
-      h += '<label class="d4f-alan" for="' + fid + '"><span>' + a.ad + '</span><input id="' + fid + '" type="text" value="' + kac(kunyeDegeri(r, a, g)) + '"' +
-           (a.yer ? ' placeholder="' + kac(a.yer) + '"' : '') + ' oninput="d8D4fKunye(\'' + a.k + '\',this.value)"></label>';
-    });
-    var ozet = kat.map(function (a) { var v = String(kunyeDegeri(r, a, g) || '').trim(); if (a.tip === 'date' && v) { var p = v.split('-'); v = p[2] + '.' + p[1] + '.' + p[0]; } return v; }).filter(Boolean);
-    h += '<div class="d4f-kunye-k' + (eksik ? ' acik' : '') + '" id="d4f-kunye-k">';
-    h += '<button type="button" class="d4f-kunye-ozet" onclick="this.parentNode.classList.toggle(\'acik\')" aria-controls="d4f-kunye">' + ikon('kisi') +
-         '<span>' + kac(ozet.join(' · ')) + '</span><b>Düzenle</b></button>';
-    if (eksik) h += '<p class="d4f-kunye-not">Formun kapağı için bir kez doldur; sonraki haftalarda kendiliğinden gelir.</p>';
+    /* Künye hep açık, resmî kapaktaki alanlar ve sırayla */
     h += '<div class="d4f-kunye" id="d4f-kunye">';
-    kat.forEach(function (a) {
+    f.kunye.forEach(function (a) {
       var fid = 'd4f-k-' + a.k, v = kunyeDegeri(r, a, g);
-      h += '<label for="' + fid + '"' + (a.genis ? ' class="genis"' : '') + '><span>' + a.ad + '</span>';
-      if (a.secenek) {
+      h += '<label for="' + fid + '"' + (a.genis || a.salt ? ' class="genis"' : '') + '><span>' + a.ad + '</span>';
+      if (a.salt) {
+        h += '<input id="' + fid + '" type="text" value="' + kac(v) + '" readonly tabindex="-1" class="salt">';
+      } else if (a.secenek) {
         h += '<select id="' + fid + '" onchange="d8D4fKunye(\'' + a.k + '\',this.value)"><option value="">Seç…</option>' +
              a.secenek.map(function (s) { return '<option' + (s === v ? ' selected' : '') + '>' + kac(s) + '</option>'; }).join('') + '</select>';
       } else {
@@ -6385,7 +6406,7 @@ onAuthStateChanged(auth, async function(user){
       }
       h += '</label>';
     });
-    h += '</div></div>';
+    h += '</div>';
     bolumler(r).forEach(function (b) {
       var n = kelime(metin[b.k]);
       h += '<section class="d4f-bol' + (b.eski ? ' eski' : '') + '" data-k="' + b.k + '" data-min="' + (b.min || 0) + '">';
@@ -6448,16 +6469,11 @@ onAuthStateChanged(auth, async function(user){
   };
   window.d8D4fKunye = function (k, v) {
     var g = oku(), r = g.kayit[acikId]; if (!r) return;
-    var a = D4F[r.tur].kunye.filter(function (x) { return x.k === k; })[0]; if (!a) return;
+    var a = D4F[r.tur].kunye.filter(function (x) { return x.k === k; })[0]; if (!a || a.salt) return;
     if (a.ortak) { g.kunye[r.tur + '.' + k] = v; g.kunyeGuncel = Date.now(); }
-    else { r.alan = r.alan || {}; r.alan[k] = v; r.guncel = Date.now(); }
+    else { r.alan = r.alan || {}; r.alan[k] = v; if (a.tip === 'date') r.alan.tarihElle = true; r.guncel = Date.now(); }
     kayitBildir(kaydet(g));
-    var oz = document.querySelector('#d4f-kunye-k .d4f-kunye-ozet span');
-    if (oz) oz.textContent = D4F[r.tur].kunye.filter(function (x) { return x.ortak || x.tip === 'date'; }).map(function (x) {
-      var el = document.getElementById('d4f-k-' + x.k), w = el ? String(el.value || '').trim() : '';
-      if (x.tip === 'date' && w) { var p = w.split('-'); w = p[2] + '.' + p[1] + '.' + p[0]; }
-      return w;
-    }).filter(Boolean).join(' · ');
+
   };
   /** Sayfadan teslim işareti: haftanın kaydı yoksa önce oluşturulur */
   window.d8D4fTeslimHafta = function (tur, n, deger) {
@@ -6551,7 +6567,7 @@ onAuthStateChanged(auth, async function(user){
       return { k: x.k, ad: x.ad, soru: x.soru, min: x.min || 0, eski: !!x.eski, metin: el ? el.value : ((r.metin || {})[x.k] || '') };
     });
     var hn = Number((r.alan || {}).hafta) || 0;
-    if (hn && f.haftalar[hn - 1]) k.push({ ad: 'Etkinliğin haftası', v: hn + '. Hafta (' + f.haftalar[hn - 1].konu + ')', k: 'hafta', ek: !(f.resmi && f.resmi.kunye.hafta) });
+    if (hn && f.haftalar[hn - 1] && !f.kunye.some(function (x) { return x.k === 'hafta'; })) k.push({ ad: 'Hafta', v: hn + '. Hafta (' + f.haftalar[hn - 1].konu + ')', k: 'hafta' });
     return { f: f, kunye: k, bolumler: b, hafta: hn };
   }
   window.d8D4fKopyala = function () {
@@ -6939,12 +6955,9 @@ onAuthStateChanged(auth, async function(user){
       '.d4f-alan{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:12px}',
       '.d4f-alan input{font-family:inherit;font-size:14px;color:var(--text);background:var(--white);border:1px solid var(--border);border-radius:10px;padding:10px 11px;width:100%;box-sizing:border-box}',
       '.d4f-alan input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}',
-      '.d4f-kunye-k{margin-bottom:14px}',
-      '.d4f-kunye-ozet{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;text-align:left;font:inherit;font-size:12px;color:var(--muted);background:var(--bg);border:0;border-radius:10px;padding:8px 11px;cursor:pointer}',
-      '.d4f-kunye-ozet svg{width:15px;height:15px;flex-shrink:0}.d4f-kunye-ozet span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d4f-kunye-ozet b{color:var(--navy);flex-shrink:0}',
-      '.d4f-kunye-k .d4f-kunye{display:none;margin:8px 0 0}.d4f-kunye-k.acik .d4f-kunye{display:grid}.d4f-kunye-k.acik .d4f-kunye-ozet{display:none}',
-      '.d4f-kunye-not{font-size:12px;color:var(--muted);margin:0 0 6px}',
       '.d4f-kunye input{min-height:38px}',
+      '#d4f-kunye{grid-template-columns:1fr;gap:8px}',
+      '.d4f-kunye input.salt{background:var(--bg);color:var(--muted);cursor:default}',
       '.d4f-bol textarea{overflow:hidden;resize:none;font-size:14px}',
       '.d4f-sonra{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(5,150,105,.09);color:var(--text);font-size:13px}',
       '.d4f-sonra svg{width:16px;height:16px;color:var(--green,#059669);flex-shrink:0}.d4f-sonra span{flex:1;min-width:180px}',
