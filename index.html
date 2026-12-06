@@ -14430,7 +14430,8 @@ window.d8DersGunuKaydir=function(yumusak){
         { opacity: 1, offset: .35 },
         { transform: 'none', opacity: 1 }
       ], { duration: 340, easing: EASE });
-      an.onfinish = an.oncancel = function () { ov.classList.remove('d8-hucre'); };
+      /* d8-hucre kapanana dek kalır: erken kalkarsa CSS açılış animasyonu yeniden oynar */
+      an.oncancel = function () { ov.classList.remove('d8-hucre'); };
     }).observe(ov, { attributes: true, attributeFilter: ['class'] });
   }
 
