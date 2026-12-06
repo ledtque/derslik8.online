@@ -311,3 +311,8 @@ html{background-color:var(--bg);min-height:100%}
 @media (display-mode:fullscreen),(display-mode:standalone){html{overscroll-behavior-y:none}}
 /* body'nin gereksiz yere kaydırma kutusu olmasını önler (yatay taşma yine gizli) */
 @supports (overflow:clip){body{overflow-x:clip}}
+
+/* Tarayıcının ve telefonun sayfayı kendiliğinden koyulaştırmasını engeller (uygulama
+   değiştirici görüntüsü, "zorla karanlık" ayarları). Karanlık mod yalnız düğmeyle açılır. */
+html:not(.dark-pre){color-scheme:light only!important}
+html.dark-pre{color-scheme:dark}
