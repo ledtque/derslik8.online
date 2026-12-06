@@ -5294,7 +5294,9 @@ function applyCloudSettings(data){
   if(typeof original !== 'function') return;
   window[fnName] = function(){
     const result = original.apply(this, arguments);
-    saveSettingsToCloud();
+    /* Tema geçiş animasyonu değişikliği bir kare sonra uygular; kayıt ondan sonra
+       yapılmalı, yoksa buluta eski değer yazılır ve yenileyince tema geri döner. */
+    Promise.resolve(result).then(saveSettingsToCloud, saveSettingsToCloud);
     return result;
   };
 });
@@ -14459,6 +14461,7 @@ window.d8DersGunuKaydir=function(yumusak){
             { duration: 520, easing: EASE, pseudoElement: '::view-transition-new(root)' });
         }).catch(function () {});
         vt.finished.then(bitir, bitir);
+        return vt.updateCallbackDone;   /* sarmalayanlar (bulut kaydı) değişiklik bitince çalışsın */
       } catch (e) { bitir(); return eskiTema.apply(self, args); }
     };
   }
