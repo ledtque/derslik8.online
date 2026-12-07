@@ -1878,14 +1878,17 @@ if(t<p(dn.bas))return true;
 if(t>p(dn.bitGenel||dn.bit))return true;
 if(typeof D8.donemKapandi==='function'&&D8.donemKapandi(m))return true;
 return false;}catch(e){return false;}};
-function getCurrentLesson(){if(window.d8DonemBaslamadi())return null;const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm,eh,em]=times[p];const startM=toMins(sh,sm);const endM=toMins(eh,em);if(nowMins>=startM&&nowMins<endM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,endH:eh,endM:em,startM,endM:toMins(eh,em)};}}}
+function getCurrentLesson(){if(window.d8DonemBaslamadi()||(typeof _diDersHaftasi==='function'&&!_diDersHaftasi(new Date())))return null;const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm,eh,em]=times[p];const startM=toMins(sh,sm);const endM=toMins(eh,em);if(nowMins>=startM&&nowMins<endM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,endH:eh,endM:em,startM,endM:toMins(eh,em)};}}}
 return null;}
 function getNextLesson(){const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm]=times[p];const startM=toMins(sh,sm);if(nowMins<startM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,startH:sh,startMin:sm,startM};}}}
 return null;}
 function getActiveProgRoot(){var mode=window._d8DonemMode||'d2';var root=document.getElementById(mode==='d1'?'program-d1':'program-d2');return root||document;}
 function highlightCurrentLesson(){document.querySelectorAll('.ci.current-lesson').forEach(el=>el.classList.remove('current-lesson'));if(typeof _diSinavDate==='function'&&_diSinavDate(new Date()))return;const cur=getCurrentLesson();if(!cur)return;const todayDow=new Date().getDay();const todayRow=getActiveProgRoot().querySelector(`table.prog tbody tr[data-dow="${todayDow}"]`);if(!todayRow)return;const tds=[...todayRow.querySelectorAll('td')];const targetTd=tds[cur.periyot];if(!targetTd)return;const ci=targetTd.querySelector('.ci');if(ci)ci.classList.add('current-lesson');}
 function updateLiveBanner(){const cur=getCurrentLesson();if(cur){highlightCurrentLesson();}
-else{document.querySelectorAll('.ci.current-lesson').forEach(el=>el.classList.remove('current-lesson'));}}
+else{document.querySelectorAll('.ci.current-lesson').forEach(el=>el.classList.remove('current-lesson'));}
+/* Mobil kartlar yalnız çizilirken işaretleniyordu; uygulama açık kalınca eski ders vurgulu kalıyordu */
+document.querySelectorAll('.mob-lesson-card.mob-current').forEach(el=>el.classList.remove('mob-current'));
+if(cur&&cur.periyot!=null){document.querySelectorAll('#mobile-schedule-'+(window._d8DonemMode||'d4')+' [id="mob-ders-card-'+new Date().getDay()+'-'+cur.periyot+'"]').forEach(k=>k.classList.add('mob-current'));}}
 function applyTodayRowHighlight(){const todayDow=new Date().getDay();document.querySelectorAll('tr.today-row').forEach(tr=>tr.classList.remove('today-row'));if(todayDow<1||todayDow>5||window.d8DonemBaslamadi())return;const todayRow=getActiveProgRoot().querySelector(`table.prog tbody tr[data-dow="${todayDow}"]`);if(todayRow)todayRow.classList.add('today-row');}
 function _diIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 /* Sinav gununu takvim verisinden okur; yeni donem eklendiginde otomatik calisir */
@@ -5824,6 +5827,8 @@ onAuthStateChanged(auth, async function(user){
   function dersHesabiBagla() {
     window.getCurrentLesson = function () {
       if (window.d8DonemBaslamadi && window.d8DonemBaslamadi()) return null;
+      /* Sınav haftası gibi ders işlenmeyen aralıklar ve tatiller */
+      if (typeof window._diDersHaftasi === 'function' && !window._diDersHaftasi(new Date())) return null;
       var s = D8.simdi();
       if (s.durum !== 'ders' || !s.aktif) return null;
       var b = s.aktif.bit.split(':');
@@ -5834,6 +5839,8 @@ onAuthStateChanged(auth, async function(user){
     };
     window.getNextLesson = function () {
       if (window.d8DonemBaslamadi && window.d8DonemBaslamadi()) return null;
+      /* Sınav haftası gibi ders işlenmeyen aralıklar ve tatiller */
+      if (typeof window._diDersHaftasi === 'function' && !window._diDersHaftasi(new Date())) return null;
       var s = D8.simdi();
       if (!s.sonraki) return null;
       var a = s.sonraki.bas.split(':');
