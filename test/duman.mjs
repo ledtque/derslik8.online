@@ -28,7 +28,9 @@ const surum = ((await readFile('index.html', 'utf8')).match(/var KISAYOL_TABAN =
 for (const tema of ['deniz', 'guz', 'kis']) {
   const manifest = JSON.parse(await readFile(join(KOK, `manifest-${tema}.webmanifest`), 'utf8'));
   denetle(surum && manifest.start_url === `./?kisayol=${surum}.${tema}`, `${tema}: manifest start_url kısayol sürümüyle aynı (${surum}.${tema})`);
-  for (const ic of manifest.icons) {
+  const notlar = (manifest.shortcuts || []).find((k) => /[?&]ac=notlar\b/.test(k.url));
+  denetle(!!notlar && notlar.url.includes(`kisayol=${surum}.${tema}`), `${tema}: "Ders Notları" kısayolu var ve sürüm işaretini taşıyor`);
+  for (const ic of [...manifest.icons, ...(manifest.shortcuts || []).flatMap((k) => k.icons || [])]) {
     try { await stat(join(KOK, ic.src)); tamam('manifest simgesi var: ' + ic.src); } catch { kotu('manifest simgesi eksik: ' + ic.src); }
   }
 }

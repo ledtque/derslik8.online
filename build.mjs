@@ -45,11 +45,23 @@ const TEMALAR = {
   guz: { theme_color: '#9A3412', background_color: '#FDF7EF' },
   kis: { theme_color: '#1E3A8A', background_color: '#F4F7FC' },
 };
+// Simgeye uzun basınca çıkan Android kısayolları. Adres uygulamanın içinde kalmalı;
+// ?ac= değerini sayfa başındaki betik okuyup ilgili yere yönlendirir.
+const kisayollar = (t) => [
+  {
+    name: 'Ders Notları',
+    short_name: 'Ders Notları',
+    description: 'MEB AKBİS sınav puan listesi',
+    url: `./?kisayol=${surum}.${t}&ac=notlar`,
+    icons: [{ src: `simgeler/${t}/ikon-192.png`, sizes: '192x192', type: 'image/png' }],
+  },
+];
 for (const [t, renk] of Object.entries(TEMALAR)) {
   const m = {
     ...manifest,
     ...renk,
     start_url: `./?kisayol=${surum}.${t}`,
+    shortcuts: kisayollar(t),
     icons: manifest.icons.map((i) => ({ ...i, src: i.src.replace('simgeler/', `simgeler/${t}/`) })),
   };
   for (const i of m.icons) await stat(i.src);   // fail the build if an icon is missing
@@ -57,6 +69,7 @@ for (const [t, renk] of Object.entries(TEMALAR)) {
 }
 // manifest.webmanifest stays as the default (autumn) for pages that load before the theme script
 manifest.start_url = `./?kisayol=${surum}.guz`;
+manifest.shortcuts = kisayollar('guz');
 await writeFile(`${OUT}/manifest.webmanifest`, JSON.stringify(manifest, null, 2) + '\n');
 
 // Scripts are minified here (module scripts need terser's module mode);
