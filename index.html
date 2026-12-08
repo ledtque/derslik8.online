@@ -2726,6 +2726,7 @@ function d8CarkOverlayIcerikHTML(){
     +(ozelKod
         ?'<button class="d8-cark-mini-btn d8-cark-admin-btn" onclick="d8CarkOzelIsimleriDuzenle()">'+d8Ikon('kalem')+'İsimleri Düzenle</button>'
         :(isAdmin?'<button class="d8-cark-mini-btn d8-cark-admin-btn" onclick="d8IsimListesiDuzenle()">'+d8Ikon('kalem')+'Listeyi Düzenle</button>':''))
+    +((ozelKod&&isAdmin)?'<button class="d8-cark-mini-btn d8-cark-sil-btn" id="d8-cark-sil-btn" onclick="d8CarkSil()">'+d8Ikon('cop')+'Çarkı Sil</button>':'')
     +'<button class="d8-cark-mini-btn" onclick="d8CarkOfflineAppIndir()" title="Tüm çarkları tek bir dosyaya gömüp indirir. İnternetsiz çalışır, USB ile taşınabilir; indirdiğin dosya üzerinden çark ekleyip silebilir, isim listelerini düzenleyebilirsin.">'+d8Ikon('paket')+'Çevrimdışı Uygulama İndir</button>'
     +'</div>';
 
@@ -2958,6 +2959,30 @@ function d8CarkOzelYuklemeyeBaslaVeUrlGuncelle(kod){
     history.replaceState(null,'',url.pathname+url.search+url.hash);
   }catch(e){}
   d8CarkOzelYukle(kod);
+}
+/* Paylaşılan çarkı silme: yalnız admin. Tarayıcı onay pencereleri ana ekran
+   uygulamasında engellenebildiği için ikinci dokunuşla onaylanır. */
+var _d8CarkSilOnay=0;
+function d8CarkSil(){
+  var kod=window._d8CarkAktifKod, ad=window._d8CarkAktifAd||kod;
+  var btn=document.getElementById('d8-cark-sil-btn');
+  if(!kod||!(window.d8IsAdmin&&window.d8IsAdmin())||typeof window.d8CarkBulutSil!=='function')return;
+  if(Date.now()-_d8CarkSilOnay>4000){
+    _d8CarkSilOnay=Date.now();
+    if(btn){btn.classList.add('onay');btn.innerHTML=d8Ikon('uyari')+'Silinsin mi? Tekrar dokun';}
+    setTimeout(function(){var b=document.getElementById('d8-cark-sil-btn');if(b&&Date.now()-_d8CarkSilOnay>=4000){b.classList.remove('onay');b.innerHTML=d8Ikon('cop')+'Çarkı Sil';}},4100);
+    return;
+  }
+  _d8CarkSilOnay=0;
+  if(btn){btn.disabled=true;btn.innerHTML=d8Ikon('kum')+'Siliniyor…';}
+  d8CarkVarsayilanaDon(true);
+  window.d8CarkBulutSil(kod).then(function(){
+    if(window.d8ShowToast)window.d8ShowToast('“'+ad+'” çarkı silindi');
+  }).catch(function(e){
+    console.warn('[D8 Çark] Silme hatası:',e);
+    if(window.d8ShowToast)window.d8ShowToast('Çark silinemedi: yetki ya da bağlantı sorunu');
+    d8CarkSecGit(kod);
+  });
 }
 function d8CarkVarsayilanaDon(urlTemizle){
   if(typeof window.d8CarkBulutDinlemeyiDurdur==='function')window.d8CarkBulutDinlemeyiDurdur();
@@ -5105,6 +5130,10 @@ window.d8CarkBulutDinle = function(kod, onUpdate){
 };
 window.d8CarkBulutDinlemeyiDurdur = function(){
   if(d8CarkBulutUnsub){ d8CarkBulutUnsub(); d8CarkBulutUnsub = null; }
+};
+window.d8CarkBulutSil = function(kod){
+  if(!window.d8IsAdmin || !window.d8IsAdmin()) return Promise.reject(new Error('yetki'));
+  return deleteDoc(carkRef(kod));
 };
 window.d8CarkBulutGuncelle = function(kod, isimler){
   return setDoc(carkRef(kod), { isimler: isimler, updatedAt: Date.now() }, { merge: true });

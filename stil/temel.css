@@ -316,3 +316,8 @@ html{background-color:var(--bg);min-height:100%}
    değiştirici görüntüsü, "zorla karanlık" ayarları). Karanlık mod yalnız düğmeyle açılır. */
 html:not(.dark-pre){color-scheme:light only!important}
 html.dark-pre{color-scheme:dark}
+
+/* Paylaşılan çarkı silme (yalnız admin görür); ikinci dokunuşta onay */
+.d8-cark-sil-btn{color:#B91C1C;border-color:rgba(185,28,28,.3);background:rgba(185,28,28,.05);font-weight:700}
+.d8-cark-sil-btn.onay{background:#B91C1C;color:#fff;border-color:#B91C1C}
+.d8-cark-sil-btn .d8-si{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
