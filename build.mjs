@@ -114,5 +114,16 @@ const out = await minify(pre, {
 });
 
 await writeFile(`${OUT}/index.html`, out);
+
+// Güvenlik başlıkları (Cloudflare _headers dosyasını okuyup her yanıta ekler):
+// site başka sitelerin çerçevesine gömülemez, tarayıcı dosya türünü tahmin etmez,
+// başka sitelere giden bağlantılarda tam adres paylaşılmaz.
+await writeFile(`${OUT}/_headers`, `/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+`);
 const kb = (n) => (n / 1024).toFixed(0) + ' KB';
 console.log(`index.html ${kb(Buffer.byteLength(src))} -> ${kb(Buffer.byteLength(out))}`);

@@ -37,14 +37,29 @@ const KARTLAR = [
 ];
 const IDLER = KARTLAR.map((_, i) => i + 1);
 const metin = (id) => KARTLAR[id - 1] || '';
-const gorsel = (id) => 'gorseller/' + String(id).padStart(2, '0') + '.jpg';
+/* Kart kimlikleri buluttan gelir; sayıya zorlanır ki sayfaya HTML olarak sızamasın */
+const kimlik = (id) => { const n = Number(id); return Number.isInteger(n) && n > 0 && n < 100 ? n : 0; };
+const gorsel = (id) => 'gorseller/' + String(kimlik(id)).padStart(2, '0') + '.jpg';
 const turAdi = (n) => (n === 2 ? 'Final' : n === 4 ? 'Yarı Final' : n === 8 ? 'Çeyrek Final' : 'Son ' + n);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const foto = (id, alt) => {
   const u = gorsel(id);
   return '<div class="foto"><img class="ard" src="' + u + '" alt="" aria-hidden="true"><img src="' + u + '" alt="' + esc(alt || '') + '"></div>';
 };
-const no = (id) => '<span class="no">#' + id + '</span>';
+/* Buluttan gelen oyun durumundaki bütün kart kimliklerini sayıya çevirir */
+function temizle(S) {
+  if (!S) return S;
+  const liste = (a) => (Array.isArray(a) ? a.map(kimlik) : []);
+  S.kartlar = liste(S.kartlar);
+  if (S.sampiyon != null) S.sampiyon = kimlik(S.sampiyon);
+  const sayilar = (c) => { if (c && typeof c === 'object') ['a', 'b', 'k', 'kura'].forEach((x) => { c[x] = Array.isArray(c[x]) ? c[x].map((v) => Number(v) || 0) : []; }); };
+  sayilar(S.canli);
+  if (typeof S.mac !== 'number') S.mac = Number(S.mac) || 0;
+  if (typeof S.tur !== 'number') S.tur = Number(S.tur) || 0;
+  if (S.gecmis && typeof S.gecmis === 'object') Object.keys(S.gecmis).forEach((k) => { if (S.gecmis[k]) { S.gecmis[k].kartlar = liste(S.gecmis[k].kartlar); sayilar(S.gecmis[k]); } });
+  return S;
+}
+const no = (id) => '<span class="no">#' + kimlik(id) + '</span>';
 const app = document.getElementById('app');
 const P = new URLSearchParams(location.search);
 const MARKA = '<a class="marka" href="../"><i>8</i>Derslik 8</a>';
@@ -163,7 +178,7 @@ async function tahtaBaslat() {
   T.kod = kod;
   F.onSnapshot(oturumRef(kod), (s) => {
     if (!s.exists()) { sakla(GECICI, null); girisCiz('Bu oyun kapatıldı.'); T.S = null; return; }
-    T.S = s.data();
+    T.S = temizle(s.data());
     T.S.gecmis = T.S.gecmis || {};
     tahtaCiz();
   }, (e) => { console.warn('[uwufufu] oturum', e); hataEkrani('Oyun okunamadı (izin ya da bağlantı sorunu).'); });
@@ -488,7 +503,7 @@ async function oyuncuBaslat(kod) {
   else await F.setDoc(oyRef(kod, F.uid), { katildi: Date.now() });
   F.onSnapshot(oturumRef(kod), (d) => {
     if (!d.exists()) { O.S = null; telBekle('👋', 'Oyun kapandı', 'Katıldığın için teşekkürler!'); return; }
-    O.S = d.data();
+    O.S = temizle(d.data());
     O.S.gecmis = O.S.gecmis || {};
     telCiz();
   }, (e) => { console.warn('[uwufufu] oturum', e); hataEkrani('Oyuna bağlanılamadı.'); });

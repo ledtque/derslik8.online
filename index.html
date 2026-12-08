@@ -2667,8 +2667,8 @@ function d8CarkSeciciHTML(){
   var html='<div class="d8-cark-secici" id="d8-cark-secici">';
   html+='<button class="d8-cark-chip'+(!aktif?' active':'')+'" onclick="d8CarkSecGit(null)">D8</button>';
   liste.forEach(function(c){
-    var kodEsc=String(c.kod).replace(/'/g,"\\'");
-    html+='<button class="d8-cark-chip'+(aktif===c.kod?' active':'')+'" onclick="d8CarkSecGit(\''+kodEsc+'\')">'+d8CarkEsc(c.ad||c.kod)+'</button>';
+    /* Kod buluttan gelir; onclick içine metin olarak gömülmez, kaçışlı data özniteliğinden okunur */
+    html+='<button class="d8-cark-chip'+(aktif===c.kod?' active':'')+'" data-kod="'+d8HtmlKac(c.kod)+'" onclick="d8CarkSecGit(this.dataset.kod)">'+d8CarkEsc(c.ad||c.kod)+'</button>';
   });
   html+='<button class="d8-cark-chip d8-cark-chip-yeni" onclick="d8CarkFormAc()">+ Yeni Çark</button>';
   html+='</div>';

@@ -379,7 +379,7 @@ function iwDurumGuncelle(){
 function iwSeciciHTML(){
   var html='<div class="iw-secici">';
   Object.keys(iwVeri).forEach(function(id){
-    html+='<button class="iw-chip'+(iwAktifId===id?' active':'')+'" onclick="iwSecGit(\''+id+'\')">'+iwEsc(iwVeri[id].ad||id)+'</button>';
+    html+='<button class="iw-chip'+(iwAktifId===id?' active':'')+'" data-id="'+iwEsc(id)+'" onclick="iwSecGit(this.dataset.id)">'+iwEsc(iwVeri[id].ad||id)+'</button>';
   });
   html+='<button class="iw-chip iw-chip-yeni" onclick="iwYeniCarkAc()">+ Yeni çark</button>';
   html+='</div>';
