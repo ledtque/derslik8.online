@@ -4825,7 +4825,13 @@ onSnapshot(collection(db, "sinavDurum"), function(snap){
   snap.docChanges().forEach(function(ch){
     const kod = ch.doc.id;
     if(ch.type === "removed"){ delete window._d8SinavDurumCache[kod]; }
-    else { window._d8SinavDurumCache[kod] = (ch.doc.data() && ch.doc.data().tamamlanan) || []; }
+    else {
+      window._d8SinavDurumCache[kod] = (ch.doc.data() && ch.doc.data().tamamlanan) || [];
+      /* Sınav konuları: konular { sınav sırası: [hafta numaraları] }, ekler { sınav sırası: [izlence dışı konu] } */
+      window._d8SinavKonuCache = window._d8SinavKonuCache || {};
+      var sv = ch.doc.data() || {};
+      window._d8SinavKonuCache[kod] = { konular: sv.konular || {}, ekler: sv.ekler || {} };
+    }
   });
   if(window._d8CurrentModalKod && window._d8CurrentModalTab === "izlence" && typeof renderIzlenceContent === "function"){
     try{ renderIzlenceContent(window._d8CurrentModalKod); }catch(e){}
@@ -4848,6 +4854,25 @@ window.d8ToggleSinavTamamlandi = async function(kod, idx, checked){
     console.error("Sınav durum kaydetme hatası:", e);
     if(typeof window.d8ShowToast === "function") window.d8ShowToast("❌ Kaydedilemedi (izin veya bağlantı sorunu)");
     if(window._d8CurrentModalKod === kod && window._d8CurrentModalTab === "izlence" && typeof renderIzlenceContent === "function") renderIzlenceContent(kod);
+  }
+};
+
+/* Bir sınavın konu haftalarını ya da ek konularını kaydeder (alan: 'konular' | 'ekler') */
+window.d8SinavKonuKaydet = async function(kod, alan, idx, deger){
+  if(!window.d8IsAdmin()){ return; }
+  var C = window._d8SinavKonuCache = window._d8SinavKonuCache || {};
+  var onceki = JSON.parse(JSON.stringify(C[kod] || { konular: {}, ekler: {} }));
+  C[kod] = C[kod] || { konular: {}, ekler: {} };
+  C[kod][alan] = Object.assign({}, C[kod][alan] || {}); C[kod][alan][idx] = deger;
+  try{
+    var veri = { updatedAt: Date.now(), updatedBy: (currentUser ? currentUser.email : null) };
+    veri[alan] = {}; veri[alan][String(idx)] = deger;
+    await setDoc(sinavDurumRef(kod), veri, { merge: true });
+  }catch(e){
+    console.error("Sınav konusu kaydetme hatası:", e);
+    C[kod] = onceki;
+    if(typeof window.d8ShowToast === "function") window.d8ShowToast("❌ Kaydedilemedi (izin veya bağlantı sorunu)");
+    if(window._d8CurrentModalKod === kod && typeof renderIzlenceContent === "function") renderIzlenceContent(kod);
   }
 };
 
@@ -6159,6 +6184,11 @@ onAuthStateChanged(auth, async function(user){
     return a.getMonth() === b.getMonth() ? a.getDate() + '–' + b.getDate() + ' ' + AY[b.getMonth()]
                                          : a.getDate() + ' ' + AY[a.getMonth()] + ' – ' + b.getDate() + ' ' + AY[b.getMonth()];
   }
+  /** Plan tablosu için kısa tarih: haftanın pazartesisi ("7 Ara") */
+  function haftaBas(n) {
+    var AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'], a = haftaPzt(n);
+    return a.getDate() + ' ' + AY[a.getMonth()];
+  }
   /** Bugünün dönem haftası: başlamadıysa 0, bittiyse 11 */
   function buHafta() {
     var b = new Date(); b.setHours(0, 0, 0, 0);
@@ -6319,17 +6349,49 @@ onAuthStateChanged(auth, async function(user){
     h += gorevSatiri('kultur', n, g);
     h += '</section>';
 
-    /* ---- 2. Dönem takibi: sade nokta şeridi ---- */
-    h += '<section class="d4g-iz" aria-label="Dönem boyunca görevler">';
-    SIRA.forEach(function (t) {
-      var tes = 0, nok = '';
-      for (var j = 1; j <= 10; j++) {
-        var dk = durumKodu(haftaKaydi(t, j, g)); if (dk === 'teslim') tes++;
-        nok += '<button type="button" class="d4g-n ' + dk + (j === n ? ' sec' : '') + (bh && j < bh && dk === 'bos' ? ' gecti' : '') +
-               '" onclick="d8D4fHaftaSec(' + j + ')" title="' + j + '. hafta · ' + DURUM_AD[dk] + '" aria-label="' + j + '. hafta ' + (t === 'gozlem' ? 'günlük' : 'kültür-sanat') + ': ' + DURUM_AD[dk] + '"><i></i></button>';
-      }
-      h += '<div class="d4g-iz-s"><span class="d4g-iz-ad">' + (t === 'gozlem' ? 'Günlük' : 'Kültür-Sanat') + '</span><span class="d4g-iz-n">' + nok + '</span><span class="d4g-iz-say">' + tes + '/10</span></div>';
-    });
+    /* ---- 2. Dönem planı: bütün haftaların iki görevi tek bakışta ---- */
+    var say = { gozlem: 0, kultur: 0 };
+    var satir = '', liste = '';
+    for (var j = 1; j <= 10; j++) {
+      var gecmis = bh && j < bh, gelecek = !bh || j > bh;
+      satir += '<tr class="' + (j === bh ? 'bu' : '') + (j === n ? ' sec' : '') + (gelecek && j !== bh ? ' ileri' : '') + '">';
+      satir += '<th scope="row"><button type="button" onclick="d8D4fHaftaSec(' + j + ');setTimeout(function(){var k=document.querySelector(\'.d4g-hafta\');if(k)k.scrollIntoView({behavior:\'smooth\',block:\'start\'});},30)" aria-label="' + j + '. haftanın görevlerini ve yönergesini aç"><b>' + j + '</b><small>' + haftaBas(j) + '</small></button></th>';
+      SIRA.forEach(function (t) {
+        var f = D4F[t], r = haftaKaydi(t, j, g), dk = durumKodu(r), il = ilerleme(r, f);
+        if (dk === 'teslim') say[t]++;
+        var eksik = dk === 'bos' && gecmis;
+        var etiket = { teslim: '✓ Teslim', hazir: 'Hazır', taslak: 'Taslak · ' + Math.round(il.oran * 100) + '%', bos: eksik ? 'Eksik' : 'Yazılmadı' }[dk];
+        var konu = (t === 'kultur' && r ? String((r.alan || {}).etkinlik || '').trim() : '') || (f.haftalar[j - 1] || {}).konu || '';
+        /* Hücre: formu açan düğme + yanında her zaman görünen teslim kutusu */
+        var tes = dk === 'teslim';
+        satir += '<td><div class="d4p-h ' + dk + (eksik ? ' eksik' : '') + '">' +
+                 '<button type="button" class="d4p-ac" onclick="d8D4fHafta(\'' + t + '\',' + j + ')" ' +
+                 'aria-label="' + kac(j + '. hafta ' + f.ad + ': ' + etiket + ' · ' + konu) + '">' +
+                 '<span class="d4p-d">' + etiket + '</span><span class="d4p-k">' + kac(konu) + '</span></button>' +
+                 '<label class="d4p-tes" title="' + (tes ? 'Teslim edildi' : 'Teslim ettim olarak işaretle') + '"><input type="checkbox"' + (tes ? ' checked' : '') +
+                 ' onchange="d8D4fTeslimHafta(\'' + t + '\',' + j + ',this.checked)" aria-label="' + kac(j + '. hafta ' + f.ad + ' teslim edildi') + '"><i></i></label>' +
+                 '</div></td>';
+      });
+      satir += '</tr>';
+      /* Telefon düzeni: hafta başlığı + iki görev satırı, konu adı tam görünür */
+      liste += '<div class="d4p-hf' + (j === bh ? ' bu' : '') + (j === n ? ' sec' : '') + (gelecek && j !== bh ? ' ileri' : '') + '">' +
+               '<button type="button" class="d4p-hb" onclick="d8D4fHaftaSec(' + j + ');setTimeout(function(){var k=document.querySelector(\'.d4g-hafta\');if(k)k.scrollIntoView({behavior:\'smooth\',block:\'start\'});},30)">' +
+               '<b>' + j + '. hafta</b><span>' + haftaAralik(j) + '</span>' + (j === bh ? '<em>Bu hafta</em>' : '') + '</button>';
+      SIRA.forEach(function (t) {
+        var f = D4F[t], r = haftaKaydi(t, j, g), dk = durumKodu(r), il = ilerleme(r, f), eksik = dk === 'bos' && gecmis, tes = dk === 'teslim';
+        var kisa = { teslim: 'Teslim', hazir: 'Hazır', taslak: '%' + Math.round(il.oran * 100), bos: eksik ? 'Eksik' : '' }[dk];
+        var konu = (t === 'kultur' && r ? String((r.alan || {}).etkinlik || '').trim() : '') || (f.haftalar[j - 1] || {}).konu || '';
+        liste += '<div class="d4p-r ' + dk + (eksik ? ' eksik' : '') + '">' +
+                 '<button type="button" class="d4p-ac" onclick="d8D4fHafta(\'' + t + '\',' + j + ')" aria-label="' + kac(j + '. hafta ' + f.ad + ': ' + konu + (kisa ? ' · ' + kisa : '')) + '">' +
+                 '<span class="d4p-i">' + ikon(f.ikon) + '</span><span class="d4p-k">' + kac(konu) + '</span>' + (kisa ? '<span class="d4p-d">' + kisa + '</span>' : '') + '</button>' +
+                 '<label class="d4p-tes"><input type="checkbox"' + (tes ? ' checked' : '') + ' onchange="d8D4fTeslimHafta(\'' + t + '\',' + j + ',this.checked)" aria-label="' + kac(j + '. hafta ' + f.ad + ' teslim edildi') + '"><i></i></label></div>';
+      });
+      liste += '</div>';
+    }
+    h += '<section class="d4g-kart d4p" aria-label="Dönem planı">';
+    h += '<div class="d4p-ust"><div><strong>Dönem planı</strong><span>Günlük ' + say.gozlem + '/10 · Kültür-Sanat ' + say.kultur + '/10 teslim</span></div>' + mebakbisLink('d4p-mebak') + '</div>';
+    h += '<div class="d4p-l">' + liste + '</div>';
+    h += '<table class="d4p-t"><thead><tr><th>Hafta</th><th>' + ikon(D4F.gozlem.ikon) + 'Günlük</th><th>' + ikon(D4F.kultur.ikon) + 'Kültür-Sanat</th></tr></thead><tbody>' + satir + '</tbody></table>';
     h += '</section>';
 
     /* ---- 3. Haftaya bağlı olmayan eski kayıtlar ---- */
@@ -6971,6 +7033,54 @@ onAuthStateChanged(auth, async function(user){
       '.d4g-yon-b{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}.d4g-yon-b svg{width:15px;height:15px;flex-shrink:0;color:var(--navy)}.d4g-yon-b b{color:var(--text)}',
       '.d4g-yon .d4f-hozet{margin:6px 0 0;font-size:13px;color:var(--text)}',
       '.d4g-yon .d4f-madde{font-size:13px;margin-top:6px}',
+      /* Dönem planı tablosu */
+      '.d4p{padding:14px 12px 8px}',
+      '.d4p-ust{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 4px 10px}.d4p-ust>div{display:flex;flex-direction:column;gap:2px}.d4p-ust strong{font-size:15px}.d4p-ust>div span{font-size:12px;color:var(--muted)}',
+      '.d4p-mebak{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--navy);color:#fff;text-decoration:none;font-size:12.5px;font-weight:700}.d4p-mebak svg{width:14px;height:14px}.d4p-mebak .k{display:none}',
+      '.d4p-t{width:100%;border-collapse:separate;border-spacing:0 4px;table-layout:fixed}',
+      '.d4p-t thead th{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 6px 2px}.d4p-t thead th svg{width:13px;height:13px;vertical-align:-2px;margin-right:4px}',
+      '.d4p-t thead th:first-child{width:74px}',
+      '.d4p-t tbody th{padding:0;font-weight:400}.d4p-t tbody th button{width:100%;border:0;background:none;cursor:pointer;text-align:left;padding:6px;border-radius:10px;color:var(--text);display:flex;flex-direction:column;gap:1px}',
+      '.d4p-t tbody th b{font-size:15px;line-height:1.1}.d4p-t tbody th small{font-size:10.5px;line-height:1.25;color:var(--muted);white-space:nowrap}',
+      '.d4p-t td{padding:0 3px}',
+      '.d4p-h{display:flex;align-items:stretch;min-width:0;border:1px solid var(--border);background:var(--white);border-radius:10px;overflow:hidden}',
+      '.d4p-ac{flex:1;min-width:0;border:0;background:none;padding:6px 4px 6px 8px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;color:var(--text)}',
+      '.d4p-tes{flex:none;display:flex;align-items:center;justify-content:center;width:34px;cursor:pointer;border-left:1px solid var(--border)}',
+      '.d4p-tes input{position:absolute;opacity:0;pointer-events:none}',
+      '.d4p-tes i{width:18px;height:18px;border-radius:50%;border:1.8px solid var(--muted);opacity:.55;display:grid;place-items:center}',
+      '.d4p-tes input:checked+i{background:#059669;border-color:#059669;opacity:1}.d4p-tes input:checked+i::after{content:\'✓\';color:#fff;font-size:11px;font-weight:800;font-style:normal}',
+      '.d4p-tes input:focus-visible+i{outline:2px solid var(--navy);outline-offset:2px}',
+      '.d4p-h.teslim .d4p-tes{border-left-color:#A7F3D0}',
+      '.d4p-d{font-size:11.5px;font-weight:700;color:var(--muted)}',
+      '.d4p-k{font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}',
+      '.d4p-h.teslim{background:#ECFDF5;border-color:#A7F3D0}.d4p-h.teslim .d4p-d{color:#047857}',
+      '.d4p-h.hazir{border-color:#93C5FD}.d4p-h.hazir .d4p-d{color:#1D4ED8}',
+      '.d4p-h.taslak{border-color:#FCD34D}.d4p-h.taslak .d4p-d{color:#B45309}',
+      '.d4p-h.eksik{border-color:rgba(220,38,38,.45)}.d4p-h.eksik .d4p-d{color:#B91C1C}',
+      '.d4p-t tr.ileri .d4p-h.bos{opacity:.6}',
+      '.d4p-t tr.bu th button{background:var(--navy);color:#fff}.d4p-t tr.bu th small{color:rgba(255,255,255,.8)}',
+      '.d4p-t tr.sec:not(.bu) th button{box-shadow:inset 0 0 0 1.5px var(--navy)}',
+      'body.dark .d4p-h.teslim{background:#052A1C;border-color:#065F46}body.dark .d4p-h.teslim .d4p-d{color:#60D0A0}',
+      /* Telefon listesi */
+      '.d4p-l{display:none}',
+      '.d4p-hf{padding:4px 0 6px;border-top:1px solid var(--border)}.d4p-hf:first-child{border-top:0}',
+      '.d4p-hb{display:flex;align-items:baseline;gap:8px;border:0;background:none;padding:6px 4px 4px;cursor:pointer;color:var(--text);width:100%;text-align:left}',
+      '.d4p-hb b{font-size:13px}.d4p-hb span{font-size:12px;color:var(--muted)}.d4p-hb em{font-style:normal;font-size:10.5px;font-weight:700;color:#fff;background:var(--navy);border-radius:999px;padding:2px 7px;margin-left:auto}',
+      '.d4p-hf.bu{background:color-mix(in srgb,var(--navy) 5%,transparent);border-radius:12px;border-top-color:transparent;padding:4px 6px 6px;margin:0 -6px}',
+      '.d4p-r{display:flex;align-items:center;gap:2px;border-radius:10px}',
+      '.d4p-r .d4p-ac{flex-direction:row;align-items:center;gap:9px;padding:6px 4px}',
+      '.d4p-i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--bg);color:var(--muted)}.d4p-i svg{width:14px;height:14px}',
+      '.d4p-r .d4p-k{flex:1;min-width:0;white-space:normal;font-size:13.5px;line-height:1.3}',
+      '.d4p-r .d4p-d{flex:none;font-size:11.5px;font-weight:700;color:var(--muted)}',
+      '.d4p-r .d4p-tes{border-left:0;width:36px}',
+      '.d4p-r.teslim .d4p-i{background:#D1FAE5;color:#047857}.d4p-r.teslim .d4p-d{color:#047857}',
+      '.d4p-r.hazir .d4p-i{background:#DBEAFE;color:#1D4ED8}.d4p-r.hazir .d4p-d{color:#1D4ED8}',
+      '.d4p-r.taslak .d4p-i{background:#FEF3C7;color:#B45309}.d4p-r.taslak .d4p-d{color:#B45309}',
+      '.d4p-r.eksik .d4p-i{background:rgba(220,38,38,.1);color:#B91C1C}.d4p-r.eksik .d4p-d{color:#B91C1C}',
+      '.d4p-hf.ileri .d4p-r.bos .d4p-k{color:var(--muted)}',
+      'body.dark .d4p-r.teslim .d4p-i{background:#052A1C;color:#60D0A0}',
+      '@media(max-width:600px){.d4p-l{display:block}.d4p-t{display:none}}',
+      '@media(max-width:600px){.d4p{padding:12px 8px 6px}.d4p-t thead th:first-child{width:50px}.d4p-t tbody th small{font-size:10px}.d4p-ac{padding:5px 3px 5px 7px}.d4p-k{font-size:11.5px}.d4p-tes{width:30px}.d4p-mebak .u{display:none}.d4p-mebak .k{display:inline}}',
       /* Dönem takibi: sade şerit */
       '.d4g-iz{display:flex;flex-direction:column;gap:6px;padding:4px 6px}',
       '.d4g-iz-s{display:flex;align-items:center;gap:10px}',
@@ -14632,5 +14742,240 @@ window.d8DersGunuKaydir=function(yumusak){
 })();
 </script>
 
+<script id="d8-ders-pencere">
+/* Ders penceresi (izlence) kullanım iyileştirmeleri:
+   - "Sıradaki konu": adminin "işlendi" işaretlerine göre ilk işlenmemiş hafta vurgulanır ve pencere oraya kayar
+   - değerlendirme sınav ilerlemesi gibi görünür
+   - amaç / içerik / çıktılar / yöntem "Ders hakkında" altında katlanır
+   Görünüm yalnız çizimden sonra düzenlenir; veri ve admin işaretleme akışı değişmez. */
+(function () {
+  'use strict';
+  var HAKKINDA = ['Dersin Amacı', 'Dersin İçeriği', 'Öğrenme Çıktıları', 'Yöntem ve Teknikler'];
+
+  /* normalTimes/cumaTimes sayfa genelinde const olarak tanımlı (window'a bağlı değil) */
+  function duzenle(kod) {
+    var d = null; try { d = izlenceler[kod]; } catch (e) {}  /* izlenceler sayfa genelinde const */
+    var kap = document.getElementById('content-izlence');
+    var modal = document.getElementById('modal');
+    var sade = !!(d && kap && String(kod) !== '111' && !kap.querySelector('.d4-taslak-kart'));
+    if (modal) modal.classList.toggle('dp-sade', sade);
+    if (!sade || kap.querySelector('.dp-hakkinda, .dp-degerlendirme')) return;
+    baslik(kod, d);
+    var admin = !!(window.d8IsAdmin && window.d8IsAdmin());
+
+    var bolumler = [].slice.call(kap.querySelectorAll(':scope > .modal-section'));
+
+    /* 3. Az bakılanlar katlanır: "Ders hakkında" (amaç, içerik, çıktılar, yöntem) ve "Kaynaklar" */
+    var basligi = function (b) { var h = b.querySelector('h3'); return h ? h.textContent.trim() : ''; };
+    var hakkinda = bolumler.filter(function (b) { return HAKKINDA.indexOf(basligi(b)) > -1; });
+    if (hakkinda.length) katla(hakkinda, 'kaynaklar', 'Ders hakkında',
+      hakkinda.map(function (b) { return basligi(b).replace(/^Dersin /, ''); }).join(' · '));
+    var kaynak = bolumler.filter(function (b) { return basligi(b) === 'Önerilen Kaynaklar'; })[0];
+    if (kaynak) {
+      var n = kaynak.querySelectorAll('li').length;
+      kaynak.querySelector('h3').remove();
+      katla([kaynak], 'klasor', 'Kaynaklar', n + ' kaynak');
+    }
+
+    /* 4. Değerlendirme. Ölçütlerin hepsi sınavsa bölüm kalkar, sınavlar konu listesinin altında çip olur.
+       Sınav dışı ölçüt varsa bölüm ilerleme görünümünde kalır. */
+    var degB = bolumler.filter(function (b) { var h = b.querySelector('h3'); return h && /Değerlendirme/.test(h.textContent); })[0];
+    var olcutler = d.degerlendirme || [];
+    var hepsiSinav = olcutler.length > 0 && olcutler.every(function (e) { return /Sınav/i.test(e.ad || ''); });
+    var tabloVar = !!kap.querySelector('.hafta-table tbody tr');
+    if (degB && hepsiSinav && tabloVar) { degB.remove(); }
+    else if (degB) ilerlemeGorunumu(degB);
+
+    /* 5. Haftalar: sıradaki konu + haftaya not */
+    var tablo = kap.querySelector('.hafta-table');
+    if (!tablo) return;
+    var islenmis = (typeof window.getIslenmiHaftalar === 'function' ? window.getIslenmiHaftalar(kod) : []) || [];
+    var satirlar = [].slice.call(tablo.querySelectorAll('tbody tr'));
+    var hedef = null;
+    satirlar.forEach(function (tr, i) {
+      var ilkHucre = tr.children[0], tn = ilkHucre && ilkHucre.firstChild;
+      if (tn && tn.nodeType === 3) tn.nodeValue = tn.nodeValue.replace(/^\s*(\d+)\.\s*Hafta\s*/, '$1');
+      if (!hedef && islenmis.length && islenmis.indexOf(i + 1) === -1) hedef = tr;
+    });
+    if (hepsiSinav && tabloVar) sinavCipleri(kod, olcutler, tablo, satirlar, admin);
+    if (hedef) {
+      hedef.classList.add('dp-siradaki');
+      /* Etiket konu hücresinde durur ki numara sütunu dar kalsın */
+      var konuH = hedef.children[1];
+      if (konuH) konuH.insertAdjacentHTML('afterbegin', '<span class="dp-etiket">Sıradaki konu</span>');
+      kaydir(hedef);
+    }
+  }
+
+  function ilerlemeGorunumu(b) {
+    var h = b.querySelector('h3');
+    var cipler = [].slice.call(b.querySelectorAll('.deg-chip'));
+    if (!cipler.length) return;
+    b.classList.add('dp-degerlendirme');
+    var biten = 0;
+    cipler.forEach(function (c) {
+      var rozet = [].slice.call(c.querySelectorAll('span')).filter(function (x) { return /Tamamlandı/.test(x.textContent) && !x.querySelector('input'); })[0];
+      var sinav = /Sınav/.test((c.querySelector('strong') || {}).textContent || '');
+      if (rozet) { rozet.remove(); c.classList.add('dp-bitti'); biten++; }
+      else if (sinav) c.classList.add('dp-bekliyor');
+      c.removeAttribute('style');
+    });
+    var say = cipler.filter(function (c) { return c.classList.contains('dp-bitti') || c.classList.contains('dp-bekliyor'); }).length;
+    if (say && h) h.insertAdjacentHTML('beforeend', '<span class="dp-sayac">' + biten + '/' + say + '</span>');
+  }
+
+  /* Sınav çipleri: konu listesinin altında her sınav bir çip. Çipe dokununca liste o sınava süzülür
+     (dahil haftalar normal, diğerleri soluk) ve izlence dışı ek konular görünür.
+     Admin seçili sınavda haftaları "dahil"/"çıkar" düğmesiyle seçer, ek konu ekler, tamamlandı işaretler. */
+  var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function sinavVerisi(kod) {
+    var c = (window._d8SinavKonuCache || {})[kod] || {};
+    return { konular: c.konular || {}, ekler: c.ekler || {} };
+  }
+  function kaydet(kod, alan, idx, deger) {
+    var C = window._d8SinavKonuCache = window._d8SinavKonuCache || {};
+    C[kod] = C[kod] || { konular: {}, ekler: {} };
+    C[kod][alan] = Object.assign({}, C[kod][alan] || {}); C[kod][alan][idx] = deger;
+    if (typeof window.d8SinavKonuKaydet === 'function') window.d8SinavKonuKaydet(kod, alan, idx, deger);
+    if (typeof window.renderIzlenceContent === 'function') window.renderIzlenceContent(kod);
+  }
+  function sinavCipleri(kod, olcutler, tablo, satirlar, admin) {
+    var V = sinavVerisi(kod);
+    var biten = (typeof window.getTamamlananSinavlar === 'function' ? window.getTamamlananSinavlar(kod) : []) || [];
+    var sec = window._dpSinavSecim && window._dpSinavSecim.kod === kod ? window._dpSinavSecim.idx : null;
+    if (sec != null && !olcutler[sec]) sec = null;
+    var bolum = tablo.closest('.modal-section') || tablo.parentNode;
+    var kutu = document.createElement('div');
+    kutu.className = 'dp-sinavlar';
+    kutu.innerHTML = olcutler.map(function (e, i) {
+      var tamam = biten.indexOf(i) > -1;
+      return '<button type="button" class="dp-cip' + (tamam ? ' dp-bitti' : '') + (sec === i ? ' dp-secili' : '') + '" data-i="' + i + '">' +
+        (tamam ? '✓ ' : '') + esc(e.ad) + (e.oran ? ' <small>' + esc(e.oran) + '</small>' : '') + '</button>';
+    }).join('');
+    bolum.appendChild(kutu);
+    [].forEach.call(kutu.querySelectorAll('.dp-cip'), function (b) {
+      b.onclick = function () {
+        var i = Number(b.getAttribute('data-i'));
+        window._dpSinavSecim = (sec === i) ? null : { kod: kod, idx: i };
+        window.renderIzlenceContent(kod);
+      };
+    });
+    if (sec == null) return;
+
+    var haftalar = (V.konular[sec] || []).map(Number), ekler = V.ekler[sec] || [];
+    tablo.classList.add('dp-suzgec');
+    satirlar.forEach(function (tr, i) {
+      var dahil = haftalar.indexOf(i + 1) > -1;
+      tr.classList.toggle('dp-dis', !dahil);
+      if (admin && tr.children[1]) {
+        var d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'dp-dahil' + (dahil ? ' on' : '');
+        d.textContent = dahil ? '✓ Dahil' : '+ Ekle';
+        d.onclick = function (ev) {
+          ev.stopPropagation();
+          var yeni = dahil ? haftalar.filter(function (h) { return h !== i + 1; }) : haftalar.concat([i + 1]).sort(function (a, b) { return a - b; });
+          kaydet(kod, 'konular', sec, yeni);
+        };
+        tr.children[1].appendChild(d);
+      }
+    });
+    var p = document.createElement('div');
+    p.className = 'dp-sinav-panel';
+    var ozet = haftalar.length || ekler.length
+      ? (haftalar.length ? haftalar.length + ' hafta' : '') + (haftalar.length && ekler.length ? ' + ' : '') + (ekler.length ? ekler.length + ' ek konu' : '')
+      : 'Konular henüz belli değil';
+    var html = '<div class="dp-panel-ust"><b>' + esc(olcutler[sec].ad) + '</b><span>' + ozet + '</span></div>';
+    if (ekler.length || admin) {
+      html += '<ul class="dp-ekler">' + ekler.map(function (x, j) {
+        return '<li>' + esc(x) + (admin ? '<button type="button" class="dp-ek-sil" data-j="' + j + '" aria-label="Sil">×</button>' : '') + '</li>';
+      }).join('') + '</ul>';
+    }
+    if (admin) {
+      var tamam = biten.indexOf(sec) > -1;
+      html += '<div class="dp-ek-ekle"><input type="text" maxlength="160" placeholder="İzlence dışı konu ekle…"><button type="button">Ekle</button></div>' +
+        '<label class="dp-tamam"><input type="checkbox"' + (tamam ? ' checked' : '') + '>Sınav tamamlandı</label>';
+    }
+    p.innerHTML = html;
+    bolum.appendChild(p);
+    if (admin) {
+      var inp = p.querySelector('.dp-ek-ekle input');
+      var ekle = function () { var v = inp.value.trim(); if (v) kaydet(kod, 'ekler', sec, ekler.concat([v])); };
+      p.querySelector('.dp-ek-ekle button').onclick = ekle;
+      inp.onkeydown = function (ev) { if (ev.key === 'Enter') ekle(); };
+      [].forEach.call(p.querySelectorAll('.dp-ek-sil'), function (b) {
+        b.onclick = function () { var j = Number(b.getAttribute('data-j')); kaydet(kod, 'ekler', sec, ekler.filter(function (_, k) { return k !== j; })); };
+      });
+      var tk = p.querySelector('.dp-tamam input');
+      tk.onchange = function () { if (window.d8ToggleSinavTamamlandi) window.d8ToggleSinavTamamlandi(kod, sec, tk.checked); };
+    }
+  }
+
+  function katla(liste, ikon, baslik, alt) {
+    var det = document.createElement('details');
+    det.className = 'modal-section dp-hakkinda';
+    det.innerHTML = '<summary>' + d8Ikon(ikon) + '<span>' + baslik + '</span><small>' + alt + '</small></summary>';
+    liste[0].parentNode.insertBefore(det, liste[0]);
+    liste.forEach(function (b) { b.classList.remove('modal-section'); b.classList.add('dp-alt'); det.appendChild(b); });
+  }
+
+  /* Başlık: tek satır bilgi + not simgesi; sekme çubuğu gizlenir */
+  function baslik(kod, d) {
+    var meta = document.getElementById('modal-meta');
+    var head = document.querySelector('#modal .modal-head');
+    if (meta) {
+      var hs = haftalikSaat(kod) || (d.saat ? Math.round(d.saat / 10) : 0);
+      meta.innerHTML = (d.ogretmen ? '<span>' + d8Ikon('kisi') + d.ogretmen + '</span>' : '') +
+        (hs ? '<span>' + d8Ikon('saat') + 'Haftada ' + hs + ' saat</span>' : '');
+    }
+    if (head && !head.querySelector('.dp-not-btn')) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dp-not-btn';
+      b.setAttribute('aria-label', 'Notlar');
+      b.title = 'Notlar';
+      b.onclick = function () { if (window.d8OpenNotesPage) window.d8OpenNotesPage(window._d8CurrentModalKod); };
+      head.insertBefore(b, head.querySelector('.modal-close'));
+    }
+    var btn = head && head.querySelector('.dp-not-btn');
+    if (btn) {
+      var say = 0;
+      try { say = (window.d8GetLessonNotes ? window.d8GetLessonNotes(kod) : []).length; } catch (e) {}
+      btn.innerHTML = d8Ikon('kalem') + (say ? '<b>' + say + '</b>' : '');
+    }
+  }
+  function haftalikSaat(kod) {
+    var P = window.D8 && D8.PROGRAM && D8.PROGRAM['d' + String(kod).charAt(0)], n = 0;
+    if (!P) return 0;
+    Object.keys(P).forEach(function (g) {
+      var v = P[g];
+      if (v && v.tumGun) { if (String(v.tumGun) === String(kod)) n += 6; }
+      else if (Array.isArray(v)) v.forEach(function (k) { if (String(k) === String(kod)) n++; });
+    });
+    return n;
+  }
+
+  function kaydir(tr) {
+    var govde = document.getElementById('modal-body');
+    if (!govde) return;
+    requestAnimationFrame(function () {
+      /* Sıradaki hafta zaten görünüyorsa kaydırma: üstteki bilgi şeridi görünür kalsın */
+      if (govde.scrollTop > 4) return;   /* yalnız ilk açılışta; yeniden çizimde kullanıcının yerine dokunma */
+      var g = govde.getBoundingClientRect(), t = tr.getBoundingClientRect();
+      if (t.bottom <= g.bottom - 24) return;
+      govde.scrollTop += t.top - g.top - 110;
+    });
+  }
+
+  var orij = window.renderIzlenceContent;
+  if (typeof orij === 'function') {
+    window.renderIzlenceContent = function (kod) {
+      var r = orij.apply(this, arguments);
+      try { duzenle(kod); } catch (e) { console.warn('[D8 ders penceresi]', e); }
+      return r;
+    };
+  }
+})();
+</script>
 </body>
 </html>
