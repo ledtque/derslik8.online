@@ -385,3 +385,5 @@ body.dark .dp-cip.dp-bitti:not(.dp-secili){background:#052A1C;border-color:#065F
 .dp-ek-ekle button{border:0;border-radius:8px;background:var(--navy);color:#fff;font:600 12.5px Sora,system-ui,sans-serif;padding:0 12px;cursor:pointer}
 .dp-tamam{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .dp-tamam input{accent-color:var(--navy);width:15px;height:15px}
+.dp-duzenle{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:8px;border-radius:50%;background:var(--navy);color:#fff;vertical-align:middle;position:relative;top:-2px}
+.dp-duzenle .d8-si{width:11px;height:11px;margin:0}

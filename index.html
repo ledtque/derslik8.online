@@ -14762,6 +14762,15 @@ window.d8DersGunuKaydir=function(yumusak){
     if (!sade || kap.querySelector('.dp-hakkinda, .dp-degerlendirme')) return;
     baslik(kod, d);
     var admin = !!(window.d8IsAdmin && window.d8IsAdmin());
+    /* Admin "Düzenleme Modu" rozeti başlığı iki satıra bölüyordu: yalnız kalem simgesi kalır */
+    [].forEach.call(kap.querySelectorAll('.modal-section h3 span'), function (sp) {
+      if (!/Düzenleme Modu/.test(sp.textContent)) return;
+      sp.removeAttribute('style');
+      sp.className = 'dp-duzenle';
+      sp.title = 'Düzenleme modu: işaretlerin herkese yansır';
+      sp.setAttribute('aria-label', 'Düzenleme modu');
+      sp.innerHTML = d8Ikon('kalem');
+    });
 
     var bolumler = [].slice.call(kap.querySelectorAll(':scope > .modal-section'));
 
