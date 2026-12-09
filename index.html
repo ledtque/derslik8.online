@@ -6184,11 +6184,6 @@ onAuthStateChanged(auth, async function(user){
     return a.getMonth() === b.getMonth() ? a.getDate() + '–' + b.getDate() + ' ' + AY[b.getMonth()]
                                          : a.getDate() + ' ' + AY[a.getMonth()] + ' – ' + b.getDate() + ' ' + AY[b.getMonth()];
   }
-  /** Plan tablosu için kısa tarih: haftanın pazartesisi ("7 Ara") */
-  function haftaBas(n) {
-    var AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'], a = haftaPzt(n);
-    return a.getDate() + ' ' + AY[a.getMonth()];
-  }
   /** Bugünün dönem haftası: başlamadıysa 0, bittiyse 11 */
   function buHafta() {
     var b = new Date(); b.setHours(0, 0, 0, 0);
@@ -6349,49 +6344,17 @@ onAuthStateChanged(auth, async function(user){
     h += gorevSatiri('kultur', n, g);
     h += '</section>';
 
-    /* ---- 2. Dönem planı: bütün haftaların iki görevi tek bakışta ---- */
-    var say = { gozlem: 0, kultur: 0 };
-    var satir = '', liste = '';
-    for (var j = 1; j <= 10; j++) {
-      var gecmis = bh && j < bh, gelecek = !bh || j > bh;
-      satir += '<tr class="' + (j === bh ? 'bu' : '') + (j === n ? ' sec' : '') + (gelecek && j !== bh ? ' ileri' : '') + '">';
-      satir += '<th scope="row"><button type="button" onclick="d8D4fHaftaSec(' + j + ');setTimeout(function(){var k=document.querySelector(\'.d4g-hafta\');if(k)k.scrollIntoView({behavior:\'smooth\',block:\'start\'});},30)" aria-label="' + j + '. haftanın görevlerini ve yönergesini aç"><b>' + j + '</b><small>' + haftaBas(j) + '</small></button></th>';
-      SIRA.forEach(function (t) {
-        var f = D4F[t], r = haftaKaydi(t, j, g), dk = durumKodu(r), il = ilerleme(r, f);
-        if (dk === 'teslim') say[t]++;
-        var eksik = dk === 'bos' && gecmis;
-        var etiket = { teslim: '✓ Teslim', hazir: 'Hazır', taslak: 'Taslak · ' + Math.round(il.oran * 100) + '%', bos: eksik ? 'Eksik' : 'Yazılmadı' }[dk];
-        var konu = (t === 'kultur' && r ? String((r.alan || {}).etkinlik || '').trim() : '') || (f.haftalar[j - 1] || {}).konu || '';
-        /* Hücre: formu açan düğme + yanında her zaman görünen teslim kutusu */
-        var tes = dk === 'teslim';
-        satir += '<td><div class="d4p-h ' + dk + (eksik ? ' eksik' : '') + '">' +
-                 '<button type="button" class="d4p-ac" onclick="d8D4fHafta(\'' + t + '\',' + j + ')" ' +
-                 'aria-label="' + kac(j + '. hafta ' + f.ad + ': ' + etiket + ' · ' + konu) + '">' +
-                 '<span class="d4p-d">' + etiket + '</span><span class="d4p-k">' + kac(konu) + '</span></button>' +
-                 '<label class="d4p-tes" title="' + (tes ? 'Teslim edildi' : 'Teslim ettim olarak işaretle') + '"><input type="checkbox"' + (tes ? ' checked' : '') +
-                 ' onchange="d8D4fTeslimHafta(\'' + t + '\',' + j + ',this.checked)" aria-label="' + kac(j + '. hafta ' + f.ad + ' teslim edildi') + '"><i></i></label>' +
-                 '</div></td>';
-      });
-      satir += '</tr>';
-      /* Telefon düzeni: hafta başlığı + iki görev satırı, konu adı tam görünür */
-      liste += '<div class="d4p-hf' + (j === bh ? ' bu' : '') + (j === n ? ' sec' : '') + (gelecek && j !== bh ? ' ileri' : '') + '">' +
-               '<button type="button" class="d4p-hb" onclick="d8D4fHaftaSec(' + j + ');setTimeout(function(){var k=document.querySelector(\'.d4g-hafta\');if(k)k.scrollIntoView({behavior:\'smooth\',block:\'start\'});},30)">' +
-               '<b>' + j + '. hafta</b><span>' + haftaAralik(j) + '</span>' + (j === bh ? '<em>Bu hafta</em>' : '') + '</button>';
-      SIRA.forEach(function (t) {
-        var f = D4F[t], r = haftaKaydi(t, j, g), dk = durumKodu(r), il = ilerleme(r, f), eksik = dk === 'bos' && gecmis, tes = dk === 'teslim';
-        var kisa = { teslim: 'Teslim', hazir: 'Hazır', taslak: '%' + Math.round(il.oran * 100), bos: eksik ? 'Eksik' : '' }[dk];
-        var konu = (t === 'kultur' && r ? String((r.alan || {}).etkinlik || '').trim() : '') || (f.haftalar[j - 1] || {}).konu || '';
-        liste += '<div class="d4p-r ' + dk + (eksik ? ' eksik' : '') + '">' +
-                 '<button type="button" class="d4p-ac" onclick="d8D4fHafta(\'' + t + '\',' + j + ')" aria-label="' + kac(j + '. hafta ' + f.ad + ': ' + konu + (kisa ? ' · ' + kisa : '')) + '">' +
-                 '<span class="d4p-i">' + ikon(f.ikon) + '</span><span class="d4p-k">' + kac(konu) + '</span>' + (kisa ? '<span class="d4p-d">' + kisa + '</span>' : '') + '</button>' +
-                 '<label class="d4p-tes"><input type="checkbox"' + (tes ? ' checked' : '') + ' onchange="d8D4fTeslimHafta(\'' + t + '\',' + j + ',this.checked)" aria-label="' + kac(j + '. hafta ' + f.ad + ' teslim edildi') + '"><i></i></label></div>';
-      });
-      liste += '</div>';
-    }
-    h += '<section class="d4g-kart d4p" aria-label="Dönem planı">';
-    h += '<div class="d4p-ust"><div><strong>Dönem planı</strong><span>Günlük ' + say.gozlem + '/10 · Kültür-Sanat ' + say.kultur + '/10 teslim</span></div>' + mebakbisLink('d4p-mebak') + '</div>';
-    h += '<div class="d4p-l">' + liste + '</div>';
-    h += '<table class="d4p-t"><thead><tr><th>Hafta</th><th>' + ikon(D4F.gozlem.ikon) + 'Günlük</th><th>' + ikon(D4F.kultur.ikon) + 'Kültür-Sanat</th></tr></thead><tbody>' + satir + '</tbody></table>';
+    /* ---- 2. Dönem takibi: sade nokta şeridi ---- */
+    h += '<section class="d4g-iz" aria-label="Dönem boyunca görevler">';
+    SIRA.forEach(function (t) {
+      var tes = 0, nok = '';
+      for (var j = 1; j <= 10; j++) {
+        var dk = durumKodu(haftaKaydi(t, j, g)); if (dk === 'teslim') tes++;
+        nok += '<button type="button" class="d4g-n ' + dk + (j === n ? ' sec' : '') + (bh && j < bh && dk === 'bos' ? ' gecti' : '') +
+               '" onclick="d8D4fHaftaSec(' + j + ')" title="' + j + '. hafta · ' + DURUM_AD[dk] + '" aria-label="' + j + '. hafta ' + (t === 'gozlem' ? 'günlük' : 'kültür-sanat') + ': ' + DURUM_AD[dk] + '"><i></i></button>';
+      }
+      h += '<div class="d4g-iz-s"><span class="d4g-iz-ad">' + (t === 'gozlem' ? 'Günlük' : 'Kültür-Sanat') + '</span><span class="d4g-iz-n">' + nok + '</span><span class="d4g-iz-say">' + tes + '/10</span></div>';
+    });
     h += '</section>';
 
     /* ---- 3. Haftaya bağlı olmayan eski kayıtlar ---- */
@@ -7033,54 +6996,6 @@ onAuthStateChanged(auth, async function(user){
       '.d4g-yon-b{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}.d4g-yon-b svg{width:15px;height:15px;flex-shrink:0;color:var(--navy)}.d4g-yon-b b{color:var(--text)}',
       '.d4g-yon .d4f-hozet{margin:6px 0 0;font-size:13px;color:var(--text)}',
       '.d4g-yon .d4f-madde{font-size:13px;margin-top:6px}',
-      /* Dönem planı tablosu */
-      '.d4p{padding:14px 12px 8px}',
-      '.d4p-ust{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 4px 10px}.d4p-ust>div{display:flex;flex-direction:column;gap:2px}.d4p-ust strong{font-size:15px}.d4p-ust>div span{font-size:12px;color:var(--muted)}',
-      '.d4p-mebak{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--navy);color:#fff;text-decoration:none;font-size:12.5px;font-weight:700}.d4p-mebak svg{width:14px;height:14px}.d4p-mebak .k{display:none}',
-      '.d4p-t{width:100%;border-collapse:separate;border-spacing:0 4px;table-layout:fixed}',
-      '.d4p-t thead th{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 6px 2px}.d4p-t thead th svg{width:13px;height:13px;vertical-align:-2px;margin-right:4px}',
-      '.d4p-t thead th:first-child{width:74px}',
-      '.d4p-t tbody th{padding:0;font-weight:400}.d4p-t tbody th button{width:100%;border:0;background:none;cursor:pointer;text-align:left;padding:6px;border-radius:10px;color:var(--text);display:flex;flex-direction:column;gap:1px}',
-      '.d4p-t tbody th b{font-size:15px;line-height:1.1}.d4p-t tbody th small{font-size:10.5px;line-height:1.25;color:var(--muted);white-space:nowrap}',
-      '.d4p-t td{padding:0 3px}',
-      '.d4p-h{display:flex;align-items:stretch;min-width:0;border:1px solid var(--border);background:var(--white);border-radius:10px;overflow:hidden}',
-      '.d4p-ac{flex:1;min-width:0;border:0;background:none;padding:6px 4px 6px 8px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;color:var(--text)}',
-      '.d4p-tes{flex:none;display:flex;align-items:center;justify-content:center;width:34px;cursor:pointer;border-left:1px solid var(--border)}',
-      '.d4p-tes input{position:absolute;opacity:0;pointer-events:none}',
-      '.d4p-tes i{width:18px;height:18px;border-radius:50%;border:1.8px solid var(--muted);opacity:.55;display:grid;place-items:center}',
-      '.d4p-tes input:checked+i{background:#059669;border-color:#059669;opacity:1}.d4p-tes input:checked+i::after{content:\'✓\';color:#fff;font-size:11px;font-weight:800;font-style:normal}',
-      '.d4p-tes input:focus-visible+i{outline:2px solid var(--navy);outline-offset:2px}',
-      '.d4p-h.teslim .d4p-tes{border-left-color:#A7F3D0}',
-      '.d4p-d{font-size:11.5px;font-weight:700;color:var(--muted)}',
-      '.d4p-k{font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}',
-      '.d4p-h.teslim{background:#ECFDF5;border-color:#A7F3D0}.d4p-h.teslim .d4p-d{color:#047857}',
-      '.d4p-h.hazir{border-color:#93C5FD}.d4p-h.hazir .d4p-d{color:#1D4ED8}',
-      '.d4p-h.taslak{border-color:#FCD34D}.d4p-h.taslak .d4p-d{color:#B45309}',
-      '.d4p-h.eksik{border-color:rgba(220,38,38,.45)}.d4p-h.eksik .d4p-d{color:#B91C1C}',
-      '.d4p-t tr.ileri .d4p-h.bos{opacity:.6}',
-      '.d4p-t tr.bu th button{background:var(--navy);color:#fff}.d4p-t tr.bu th small{color:rgba(255,255,255,.8)}',
-      '.d4p-t tr.sec:not(.bu) th button{box-shadow:inset 0 0 0 1.5px var(--navy)}',
-      'body.dark .d4p-h.teslim{background:#052A1C;border-color:#065F46}body.dark .d4p-h.teslim .d4p-d{color:#60D0A0}',
-      /* Telefon listesi */
-      '.d4p-l{display:none}',
-      '.d4p-hf{padding:4px 0 6px;border-top:1px solid var(--border)}.d4p-hf:first-child{border-top:0}',
-      '.d4p-hb{display:flex;align-items:baseline;gap:8px;border:0;background:none;padding:6px 4px 4px;cursor:pointer;color:var(--text);width:100%;text-align:left}',
-      '.d4p-hb b{font-size:13px}.d4p-hb span{font-size:12px;color:var(--muted)}.d4p-hb em{font-style:normal;font-size:10.5px;font-weight:700;color:#fff;background:var(--navy);border-radius:999px;padding:2px 7px;margin-left:auto}',
-      '.d4p-hf.bu{background:color-mix(in srgb,var(--navy) 5%,transparent);border-radius:12px;border-top-color:transparent;padding:4px 6px 6px;margin:0 -6px}',
-      '.d4p-r{display:flex;align-items:center;gap:2px;border-radius:10px}',
-      '.d4p-r .d4p-ac{flex-direction:row;align-items:center;gap:9px;padding:6px 4px}',
-      '.d4p-i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--bg);color:var(--muted)}.d4p-i svg{width:14px;height:14px}',
-      '.d4p-r .d4p-k{flex:1;min-width:0;white-space:normal;font-size:13.5px;line-height:1.3}',
-      '.d4p-r .d4p-d{flex:none;font-size:11.5px;font-weight:700;color:var(--muted)}',
-      '.d4p-r .d4p-tes{border-left:0;width:36px}',
-      '.d4p-r.teslim .d4p-i{background:#D1FAE5;color:#047857}.d4p-r.teslim .d4p-d{color:#047857}',
-      '.d4p-r.hazir .d4p-i{background:#DBEAFE;color:#1D4ED8}.d4p-r.hazir .d4p-d{color:#1D4ED8}',
-      '.d4p-r.taslak .d4p-i{background:#FEF3C7;color:#B45309}.d4p-r.taslak .d4p-d{color:#B45309}',
-      '.d4p-r.eksik .d4p-i{background:rgba(220,38,38,.1);color:#B91C1C}.d4p-r.eksik .d4p-d{color:#B91C1C}',
-      '.d4p-hf.ileri .d4p-r.bos .d4p-k{color:var(--muted)}',
-      'body.dark .d4p-r.teslim .d4p-i{background:#052A1C;color:#60D0A0}',
-      '@media(max-width:600px){.d4p-l{display:block}.d4p-t{display:none}}',
-      '@media(max-width:600px){.d4p{padding:12px 8px 6px}.d4p-t thead th:first-child{width:50px}.d4p-t tbody th small{font-size:10px}.d4p-ac{padding:5px 3px 5px 7px}.d4p-k{font-size:11.5px}.d4p-tes{width:30px}.d4p-mebak .u{display:none}.d4p-mebak .k{display:inline}}',
       /* Dönem takibi: sade şerit */
       '.d4g-iz{display:flex;flex-direction:column;gap:6px;padding:4px 6px}',
       '.d4g-iz-s{display:flex;align-items:center;gap:10px}',
