@@ -14681,6 +14681,7 @@ window.d8DersGunuKaydir=function(yumusak){
     if (modal) modal.classList.toggle('dp-sade', sade);
     if (!sade || kap.querySelector('.dp-hakkinda, .dp-degerlendirme')) return;
     baslik(kod, d);
+    try { gezinme(kod); } catch (e) {}
     var admin = !!(window.d8IsAdmin && window.d8IsAdmin());
     /* Admin "Düzenleme Modu" rozeti başlığı iki satıra bölüyordu: yalnız kalem simgesi kalır */
     [].forEach.call(kap.querySelectorAll('.modal-section h3 span'), function (sp) {
@@ -14856,19 +14857,19 @@ window.d8DersGunuKaydir=function(yumusak){
       b.onclick = function () { if (window.d8OpenNotesPage) window.d8OpenNotesPage(window._d8CurrentModalKod); };
       head.insertBefore(b, head.querySelector('.modal-close'));
     }
-    /* Bağlantılar başlıkta simge: sunular, Drive klasörü (ve varsa form yükleme / yönerge).
-       Bağlantısı henüz olmayan derste sunu ve Drive simgesi soluk durur; bağlantı gelince kendiliğinden açılır. */
+    /* Bağlantılar başlıkta simge: Drive (sunular), varsa yönerge ve form yükleme.
+       Bağlantısı henüz olmayan derste Drive simgesi soluk durur; bağlantı gelince kendiliğinden açılır. */
     var kap2 = head && head.querySelector('.dp-baglar');
     if (head && !kap2) { kap2 = document.createElement('div'); kap2.className = 'dp-baglar'; head.insertBefore(kap2, head.querySelector('.dp-notlar-btn')); }
     if (kap2) kap2.innerHTML = '';
     var BAG = [
-      { k: 'sunuLink', ad: 'Ders sunuları', kisa: 'Sunular', ikon: d8Ikon('sunum'), her: true },
-      { k: 'driveLink', ad: 'Drive klasörü', kisa: 'Drive', ikon: DRIVE, her: true },
+      /* Tek Drive simgesi: sunu klasörü, yoksa dersin Drive klasörü */
+      { k: 'drive', ad: 'Ders sunuları (Drive)', kisa: 'Drive', ikon: DRIVE, her: true },
       { k: 'yonergeLink', ad: 'Yönerge', kisa: 'Yönerge', ikon: d8Ikon('belge') },
       { k: 'formLink', ad: 'Form yükleme klasörü', kisa: 'Form yükle', ikon: d8Ikon('yukle') }
     ];
     BAG.forEach(function (o) {
-      var url = d[o.k];
+      var url = o.k === 'drive' ? (d.sunuLink || d.driveLink) : d[o.k];
       if (!url && !o.her) return;
       var el = document.createElement(url ? 'a' : 'span');
       el.className = 'dp-not-btn dp-bag' + (url ? '' : ' dp-yok');
@@ -14897,6 +14898,87 @@ window.d8DersGunuKaydir=function(yumusak){
     return n;
   }
 
+  /* ---- Dersler arası gezinme: aynı günün önceki / sonraki dersi ---- */
+  var GUNLER = { 'Pazartesi': 1, 'Salı': 2, 'Çarşamba': 3, 'Perşembe': 4, 'Cuma': 5 };
+  var GUN_AD = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  var baglam = null;   /* { kod, dow, p } — hangi ders kartından açıldı */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[id^="mob-ders-card-"], .ci[data-kod]');
+    if (!t) return;
+    var m = /^mob-ders-card-(\d)-(\d+)$/.exec(t.id || '');
+    if (m) { baglam = { kod: t.getAttribute('data-kod'), dow: +m[1], p: +m[2] }; return; }
+    var a = /^(\S+), (\d+)\. ders/.exec(t.getAttribute('aria-label') || '');
+    if (a && GUNLER[a[1]]) baglam = { kod: t.getAttribute('data-kod'), dow: GUNLER[a[1]], p: +a[2] - 1 };
+  }, true);
+  function program() { var m = window._d8DonemMode || 'd4'; return (window.D8 && D8.PROGRAM && D8.PROGRAM[m]) || null; }
+  /* Günün dersleri, art arda aynı ders tek giriş: [{kod, p0, p1}] */
+  function gununDersleri(dow) {
+    var P = program(), g = P && P[dow], out = [];
+    if (!g) return out;
+    if (g.tumGun) return [{ kod: String(g.tumGun), p0: 0, p1: 5 }];
+    (Array.isArray(g) ? g : []).forEach(function (k, i) {
+      if (!k) return;
+      var son = out[out.length - 1];
+      if (son && son.kod === String(k) && son.p1 === i - 1) son.p1 = i;
+      else out.push({ kod: String(k), p0: i, p1: i });
+    });
+    return out;
+  }
+  function konum(kod) {
+    if (baglam && baglam.kod === String(kod)) return baglam;
+    var P = program(); if (!P) return null;
+    var bugun = new Date().getDay(), gunler = [bugun, 1, 2, 3, 4, 5];
+    for (var i = 0; i < gunler.length; i++) {
+      var L = gununDersleri(gunler[i]);
+      for (var j = 0; j < L.length; j++) if (L[j].kod === String(kod)) return { kod: String(kod), dow: gunler[i], p: L[j].p0 };
+    }
+    return null;
+  }
+  function gezinme(kod) {
+    var k = konum(kod), head = document.querySelector('#modal .modal-head-left');
+    var eski = head && head.querySelector('.dp-gez'); if (eski) eski.remove();
+    window._dpGez = null;
+    if (!k || !head) return;
+    var L = gununDersleri(k.dow), i = -1;
+    L.forEach(function (x, j) { if (x.kod === String(kod) && k.p >= x.p0 && k.p <= x.p1) i = j; });
+    if (i < 0 || L.length < 2) return;
+    var git = function (j) { var x = L[j]; baglam = { kod: x.kod, dow: k.dow, p: x.p0 }; window._dpSinavSecim = null; openModal(x.kod); };
+    window._dpGez = { geri: i > 0 ? function () { git(i - 1); } : null, ileri: i < L.length - 1 ? function () { git(i + 1); } : null };
+    var x = L[i], ders = x.p0 === x.p1 ? (x.p0 + 1) + '. ders' : (x.p0 + 1) + '–' + (x.p1 + 1) + '. ders';
+    var el = document.createElement('div');
+    el.className = 'dp-gez';
+    el.innerHTML = '<button type="button" aria-label="Önceki ders"' + (i > 0 ? '' : ' disabled') + '>‹</button>' +
+      '<span>' + GUN_AD[k.dow] + ' · ' + ders + ' <small>(' + (i + 1) + '/' + L.length + ')</small></span>' +
+      '<button type="button" aria-label="Sonraki ders"' + (i < L.length - 1 ? '' : ' disabled') + '>›</button>';
+    var bt = el.querySelectorAll('button');
+    bt[0].onclick = function () { if (window._dpGez && window._dpGez.geri) window._dpGez.geri(); };
+    bt[1].onclick = function () { if (window._dpGez && window._dpGez.ileri) window._dpGez.ileri(); };
+    head.appendChild(el);
+  }
+  /* Masaüstü: ← → ; telefon: pencereyi yana kaydırma */
+  document.addEventListener('keydown', function (e) {
+    var ov = document.getElementById('modal-overlay');
+    if (!ov || !ov.classList.contains('open') || !window._dpGez) return;
+    if (/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+    if (e.key === 'ArrowLeft' && window._dpGez.geri) { e.preventDefault(); window._dpGez.geri(); }
+    if (e.key === 'ArrowRight' && window._dpGez.ileri) { e.preventDefault(); window._dpGez.ileri(); }
+  });
+  (function () {
+    var x0 = null, y0 = 0, t0 = 0;
+    document.addEventListener('touchstart', function (e) {
+      if (!e.target.closest || !e.target.closest('#modal')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (x0 == null || !window._dpGez) return;
+      var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 600) return;
+      if (dx < 0 && window._dpGez.ileri) window._dpGez.ileri();
+      if (dx > 0 && window._dpGez.geri) window._dpGez.geri();
+    }, { passive: true });
+  })();
+
   var orij = window.renderIzlenceContent;
   if (typeof orij === 'function') {
     window.renderIzlenceContent = function (kod) {
@@ -14905,6 +14987,92 @@ window.d8DersGunuKaydir=function(yumusak){
       return r;
     };
   }
+})();
+</script>
+<script id="d8-mobil-suan">
+/* Telefon ders programı: devam eden ders kartı belirgin ("Şu an", kalan süre, ilerleme çubuğu),
+   bugün biten dersler soluk. Kart vurgusu (mob-current) mevcut dakikalık güncellemeden gelir;
+   bu betik yalnız rozet/çubuk ekler ve yarım dakikada bir tazeler. */
+(function () {
+  'use strict';
+  function saatler(dow) { try { return dow === 5 ? cumaTimes : normalTimes; } catch (e) { return []; } }
+  function kok() { return document.getElementById('mobile-schedule-' + (window._d8DonemMode || 'd4')); }
+  function tazele() {
+    var k = kok();
+    document.querySelectorAll('.dp-suan, .dp-ilerleme').forEach(function (x) { x.remove(); });
+    document.querySelectorAll('.mob-lesson-card.dp-gecti').forEach(function (x) { x.classList.remove('dp-gecti'); });
+    if (!k) return;
+    var simdi = new Date(), dow = simdi.getDay(), dk = simdi.getHours() * 60 + simdi.getMinutes(), T = saatler(dow);
+    var dersYok = typeof window._diDersHaftasi === 'function' && !window._diDersHaftasi(simdi);
+    if (!dersYok) {
+      [].forEach.call(k.querySelectorAll('[id^="mob-ders-card-' + dow + '-"]'), function (c) {
+        var p = +c.id.split('-').pop(), t = T[p - 1];   /* kart kimliğindeki ders sırası 1'den başlar */
+        if (t && t[2] * 60 + t[3] <= dk) c.classList.add('dp-gecti');
+      });
+    }
+    var c = k.querySelector('.mob-lesson-card.mob-current');
+    if (!c) return;
+    var p = +c.id.split('-').pop(), t = T[p - 1];   /* kart kimliğindeki ders sırası 1'den başlar */
+    if (!t) return;
+    var bas = t[0] * 60 + t[1], bit = t[2] * 60 + t[3], kalan = Math.max(0, bit - dk);
+    var govde = c.querySelector('.mob-card-body');
+    if (govde) govde.insertAdjacentHTML('afterbegin', '<span class="dp-suan"><i></i>Şu an · ' + kalan + ' dk kaldı</span>');
+    c.insertAdjacentHTML('beforeend', '<span class="dp-ilerleme"><i style="width:' + Math.min(100, Math.max(0, (dk - bas) / (bit - bas) * 100)).toFixed(1) + '%"></i></span>');
+  }
+  /* Kartlar yeniden çizilince ve vurgu değişince de tazele */
+  var bekle = null;
+  var gozcu = new MutationObserver(function (ms) {
+    if (ms.every(function (m) { return m.target.closest && m.target.closest('.dp-suan, .dp-ilerleme'); })) return;
+    clearTimeout(bekle); bekle = setTimeout(function () { gozcu.disconnect(); tazele(); baslat(); }, 50);
+  });
+  function baslat() {
+    var hedef = document.getElementById('mobile-schedule') || document.querySelector('[id^="mobile-schedule-"]') && document.querySelector('[id^="mobile-schedule-"]').parentNode || document.body;
+    gozcu.observe(hedef, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  }
+  setInterval(tazele, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) tazele(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { tazele(); baslat(); });
+  else { tazele(); baslat(); }
+})();
+</script>
+<script id="d8-ders-listesi">
+/* Ders programının altındaki ders listesi = ilerleme listesi.
+   Her ders tek satır: ad, öğretim elemanı, işlenen hafta çubuğu (admin "işlendi" işaretleri)
+   ve sınavların durumu (tamamlanan ✓). Satıra dokununca izlence açılır (mevcut davranış). */
+(function () {
+  'use strict';
+  function izl(kod) { try { return izlenceler[kod] || null; } catch (e) { return null; } }
+  function sinavAd(e, i) { var m = String(e.ad || '').match(/^(\d+)\./); return (m ? m[1] : i + 1) + '. sınav'; }
+  function isle() {
+    document.querySelectorAll('.legend .leg').forEach(function (leg) {
+      var m = (leg.getAttribute('onclick') || '').match(/'(\d+)'/);
+      if (!m) return;
+      var kod = m[1], d = izl(kod);
+      if (!d || !d.haftalar || !d.haftalar.length || kod === '111') return;
+      var top = d.haftalar.length;
+      var isl = ((typeof window.getIslenmiHaftalar === 'function' ? window.getIslenmiHaftalar(kod) : []) || []).filter(function (h) { return h >= 1 && h <= top; }).length;
+      var biten = (typeof window.getTamamlananSinavlar === 'function' ? window.getTamamlananSinavlar(kod) : []) || [];
+      var sinavlar = (d.degerlendirme || []).map(function (e, i) { return /Sınav/i.test(e.ad || '') ? { ad: sinavAd(e, i), ok: biten.indexOf(i) > -1 } : null; }).filter(Boolean);
+      var imza = isl + '/' + top + '|' + sinavlar.map(function (s) { return s.ok ? 1 : 0; }).join('');
+      if (leg.getAttribute('data-dp-imza') === imza) return;
+      leg.setAttribute('data-dp-imza', imza);
+      var eski = leg.querySelector('.dp-lp'); if (eski) eski.remove();
+      var el = document.createElement('div');
+      el.className = 'dp-lp' + (isl === top ? ' bitti' : '');
+      el.innerHTML = '<span class="dp-lp-bar" title="' + isl + ' / ' + top + ' hafta işlendi"><i style="width:' + Math.round(isl / top * 100) + '%"></i></span>' +
+        '<span class="dp-lp-n">' + isl + '/' + top + '</span>' +
+        '<span class="dp-lp-ss">' + sinavlar.map(function (s) { return '<span class="dp-lp-s' + (s.ok ? ' ok' : '') + '">' + (s.ok ? '✓ ' : '') + s.ad + '</span>'; }).join('') + '</span>';
+      leg.appendChild(el);
+      leg.closest('.legend').classList.add('dp-liste');
+    });
+  }
+  if (window.D8 && typeof D8.dekore === 'function') {
+    var o = D8.dekore;
+    D8.dekore = function () { var r = o.apply(this, arguments); try { isle(); } catch (e) {} return r; };
+  }
+  /* "İşlendi" ve sınav işaretleri buluttan gelince de güncellensin */
+  setInterval(function () { if (!document.hidden) try { isle(); } catch (e) {} }, 4000);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', isle); else isle();
 })();
 </script>
 </body>

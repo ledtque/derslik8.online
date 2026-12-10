@@ -397,3 +397,34 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
 }
 .dp-bag .dp-drive{width:15px;height:15px}
 .dp-bag.dp-yok .dp-drive{filter:grayscale(1)}
+/* İzlence: dersler arası gezinme */
+.dp-gez{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted);font-family:Sora,system-ui,sans-serif}
+.dp-gez button{width:26px;height:26px;border-radius:8px;border:1px solid var(--border);background:var(--white);color:var(--navy);font-size:16px;line-height:1;cursor:pointer}
+.dp-gez button:disabled{opacity:.3;cursor:default}
+.dp-gez small{opacity:.75}
+/* Telefon programı: devam eden ders belirgin, biten dersler soluk */
+#mobile-schedule .mob-lesson-card.mob-current,[id^="mobile-schedule-"] .mob-lesson-card.mob-current{outline:0;box-shadow:none!important;background:color-mix(in srgb,var(--navy) 6%,var(--white))!important;position:relative;border-bottom-color:transparent!important}
+[id^="mobile-schedule-"] .mob-lesson-card.mob-current::after{display:none!important}
+.dp-suan{display:inline-flex;align-items:center;gap:6px;margin-bottom:4px;font:700 11px/1 Sora,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--navy)}
+.dp-suan i{width:7px;height:7px;border-radius:50%;background:var(--navy);box-shadow:0 0 0 3px color-mix(in srgb,var(--navy) 22%,transparent)}
+.dp-ilerleme{position:absolute;left:0;right:0;bottom:0;height:3px;background:color-mix(in srgb,var(--navy) 14%,transparent);overflow:hidden}
+.dp-ilerleme i{display:block;height:100%;background:var(--navy)}
+.mob-lesson-card.dp-gecti{opacity:.5}
+.mob-lesson-card.dp-gecti.mob-current{opacity:1}
+/* Ders listesi = ilerleme listesi (işlenen haftalar ve sınavlar) */
+.legend.dp-liste{grid-template-columns:1fr;gap:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--white)}
+.legend.dp-liste .leg{border:0;border-radius:0;box-shadow:none;border-top:1px solid var(--border);align-items:center;padding:9px 12px;transform:none!important}
+.legend.dp-liste .leg:first-child{border-top:0}
+.legend.dp-liste .leg:hover{background:color-mix(in srgb,var(--navy) 4%,var(--white))}
+.legend.dp-liste .leg>div:nth-child(2){flex:1;min-width:0}
+.legend.dp-liste .leg-dot{align-self:center}
+.dp-lp{display:grid;grid-template-columns:96px 38px 168px;align-items:center;gap:8px;flex:none}
+.dp-lp-ss{display:flex;gap:6px}
+.dp-lp-bar{width:96px;height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+.dp-lp-bar i{display:block;height:100%;background:var(--navy);border-radius:3px}
+.dp-lp.bitti .dp-lp-bar i{background:#059669}
+.dp-lp-n{min-width:34px;font-size:11.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.dp-lp-s{min-width:78px;text-align:center;box-sizing:border-box;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted);white-space:nowrap}
+.dp-lp-s.ok{background:#D8F5EC;border-color:#6EE7B7;color:#0D6B50}
+body.dark .dp-lp-s.ok{background:#052A1C;border-color:#065F46;color:#60D0A0}
+@media(max-width:600px){.legend.dp-liste .leg{flex-wrap:wrap}.dp-lp{flex-basis:100%;padding-left:19px;margin-top:5px;grid-template-columns:1fr 38px 160px}.dp-lp-bar{width:auto}.dp-lp-s{min-width:76px;padding:2px 4px}}
