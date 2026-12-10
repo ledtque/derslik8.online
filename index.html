@@ -14692,6 +14692,12 @@ window.d8DersGunuKaydir=function(yumusak){
     });
 
     var bolumler = [].slice.call(kap.querySelectorAll(':scope > .modal-section'));
+    /* "Ders Sunuları" bölümü başlıktaki simgeye taşındı */
+    bolumler = bolumler.filter(function (b) {
+      var h = b.querySelector('h3');
+      if (h && h.textContent.trim() === 'Ders Sunuları' && d.sunuLink) { b.remove(); return false; }
+      return true;
+    });
 
     /* 3. Az bakılanlar katlanır: "Ders hakkında" (amaç, içerik, çıktılar, yöntem) ve "Kaynaklar" */
     var basligi = function (b) { var h = b.querySelector('h3'); return h ? h.textContent.trim() : ''; };
@@ -14839,16 +14845,31 @@ window.d8DersGunuKaydir=function(yumusak){
       meta.innerHTML = (d.ogretmen ? '<span>' + d8Ikon('kisi') + d.ogretmen + '</span>' : '') +
         (hs ? '<span>' + d8Ikon('saat') + 'Haftada ' + hs + ' saat</span>' : '');
     }
-    if (head && !head.querySelector('.dp-not-btn')) {
+    if (head && !head.querySelector('.dp-notlar-btn')) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'dp-not-btn';
+      b.className = 'dp-not-btn dp-notlar-btn';
       b.setAttribute('aria-label', 'Notlar');
       b.title = 'Notlar';
       b.onclick = function () { if (window.d8OpenNotesPage) window.d8OpenNotesPage(window._d8CurrentModalKod); };
       head.insertBefore(b, head.querySelector('.modal-close'));
     }
-    var btn = head && head.querySelector('.dp-not-btn');
+    /* Ders sunuları klasörü: içerikte ayrı bölüm yerine başlıkta, notların solunda simge */
+    var sunu = head && head.querySelector('.dp-sunu-btn');
+    if (head && d.sunuLink) {
+      if (!sunu) {
+        sunu = document.createElement('a');
+        sunu.className = 'dp-not-btn dp-sunu-btn';
+        sunu.target = '_blank';
+        sunu.rel = 'noopener noreferrer';
+        sunu.title = 'Ders sunuları';
+        sunu.setAttribute('aria-label', 'Ders sunuları (Drive klasörü)');
+        sunu.innerHTML = d8Ikon('sunum');
+        head.insertBefore(sunu, head.querySelector('.dp-notlar-btn'));
+      }
+      sunu.href = d.sunuLink;
+    } else if (sunu) sunu.remove();
+    var btn = head && head.querySelector('.dp-notlar-btn');
     if (btn) {
       var say = 0;
       try { say = (window.d8GetLessonNotes ? window.d8GetLessonNotes(kod) : []).length; } catch (e) {}

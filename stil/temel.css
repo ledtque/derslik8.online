@@ -378,3 +378,6 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
 .dp-cip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:12px;text-align:left}
 .dp-cip>small{display:none}
 .dp-cip-n{font-size:10.5px;font-weight:500;opacity:.8}
+.dp-sunu-btn{text-decoration:none}
+.dp-sunu-btn+.dp-notlar-btn{margin-left:0}
+#modal .modal-head{column-gap:6px}
