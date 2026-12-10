@@ -1357,3 +1357,7 @@ button.d8-act-qr:hover{transform:scale(1.03)}
    görünüyordu) ve sayacın altında fazladan çizgi vardı; ikisi aynı zemine, tek ayraç çizgisine indi. */
 html body #mobile-bottom-nav#mobile-bottom-nav{background:var(--white)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #mobile-bottom-nav #di-pill{border-bottom:0!important}
+/* Alt çubuk simgesi: kutu iki satırlık yazıyla aynı boyda, simge kutunun tam ortasında
+   (kutu 22 piksele sıkışıyor, simge yarım piksel sağa-aşağı kayıyordu) */
+#mobile-bottom-nav #di-pill .dip-icon-wrap{width:34px;height:34px;min-width:34px;flex:none;box-sizing:border-box;border-radius:10px;display:grid;place-items:center;align-self:center;padding:0}
+#mobile-bottom-nav #di-pill .dip-icon-wrap svg{width:18px;height:18px;display:block;margin:0}
