@@ -1319,6 +1319,7 @@ function d8CloseScreenByName(name){
   }
 }
 window.addEventListener('popstate',function(){
+  if(window._d8PopYut){window._d8PopYut=false;return;}
   window._d8HandlingPopstate=true;
   if(window._d8BackStack.length){
     var top=window._d8BackStack[window._d8BackStack.length-1];
@@ -1711,7 +1712,8 @@ window.d8OpenNotesPage=function(kod){
   document.getElementById('d8np-title').textContent=d.ad;
   document.getElementById('d8np-sub').textContent=d.ogretmen||'';
   var modalOv=document.getElementById('modal-overlay');
-  if(modalOv&&modalOv.classList.contains('open')){modalOv.classList.remove('open');var _mi=window._d8BackStack.lastIndexOf('modal');if(_mi>-1)window._d8BackStack.splice(_mi,1);}
+  window._d8NotlarDonus=null;
+  if(modalOv&&modalOv.classList.contains('open')){window._d8NotlarDonus=kod;modalOv.classList.remove('open');var _mi=window._d8BackStack.lastIndexOf('modal');if(_mi>-1)window._d8BackStack.splice(_mi,1);}
   renderNotlarContent(kod);
   document.getElementById('d8-notes-overlay').classList.add('open');
   d8PushScreen('notes');
@@ -1726,6 +1728,20 @@ window.d8CloseNotesPage=function(){
   var ov=document.getElementById('d8-notes-overlay');
   ov.classList.remove('open');
   ov.style.height='';ov.style.top='';
+  var donus=window._d8NotlarDonus;window._d8NotlarDonus=null;
+  var mo=document.getElementById('modal-overlay');
+  if(donus&&mo&&window._d8CurrentModalKod===donus){
+    /* Notlar izlenceden açıldıysa izlenceye, kaldığı yere dön */
+    var ni=window._d8BackStack.lastIndexOf('notes');if(ni>-1)window._d8BackStack.splice(ni,1);
+    if(!window._d8HandlingPopstate){window._d8PopYut=true;try{history.back();}catch(e){window._d8PopYut=false;}}
+    mo.classList.add('open');window._d8BackStack.push('modal');
+    try{
+      var say=d8GetLessonNotes(donus).length,nb=mo.querySelector('.dp-notlar');
+      if(nb){var bb=nb.querySelector('b');if(say){if(!bb){bb=document.createElement('b');nb.appendChild(bb);}bb.textContent=say;}else if(bb)bb.remove();nb.setAttribute('aria-label',say?'Notlar, '+say+' not':'Notlar');}
+      d8UpdateNotlarTabBadge(donus);
+    }catch(e){}
+    return;
+  }
   document.body.style.overflow='';
   d8NotifyScreenClosed('notes');
 };
@@ -14960,8 +14976,9 @@ window.d8DersGunuKaydir=function(yumusak){
     var yan = function (j, yon) {
       if (j < 0 || j >= L.length) return '<span class="dp-ga-bos"></span>';
       var x = L[j];
-      return '<button type="button" class="dp-ga-' + yon + '" aria-label="' + (yon === 'geri' ? 'Önceki ders: ' : 'Sonraki ders: ') + dersAdi(x.kod) + '">' +
-        '<small>' + (yon === 'geri' ? '‹ ' : '') + dersEtiketi(x) + (yon === 'ileri' ? ' ›' : '') + '</small><b>' + dersAdi(x.kod) + '</b></button>';
+      /* Sade: yalnız ok ve ders adı; gün/saat üzerine gelince ve ekran okuyucuda */
+      return '<button type="button" class="dp-ga-' + yon + '" title="' + dersEtiketi(x) + '" aria-label="' + (yon === 'geri' ? 'Önceki ders: ' : 'Sonraki ders: ') + dersAdi(x.kod) + ', ' + dersEtiketi(x) + '">' +
+        (yon === 'geri' ? '<i>‹</i>' : '') + '<b>' + dersAdi(x.kod) + '</b>' + (yon === 'ileri' ? '<i>›</i>' : '') + '</button>';
     };
     var el = document.createElement('nav');
     el.className = 'dp-gez-alt';
