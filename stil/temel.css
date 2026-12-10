@@ -322,10 +322,7 @@ html.dark-pre{color-scheme:dark}
 .d8-cark-sil-btn.onay{background:#B91C1C;color:#fff;border-color:#B91C1C}
 .d8-cark-sil-btn .d8-si{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 
-/* Ders penceresi: sıradaki konu, haftaya not, "Ders hakkında" */
-.hafta-table tr.dp-siradaki td{background:color-mix(in srgb,var(--navy) 9%,var(--white));box-shadow:inset 0 2px 0 var(--navy),inset 0 -2px 0 var(--navy)}
-.hafta-table tr.dp-siradaki td:first-child{box-shadow:inset 3px 2px 0 var(--navy),inset 0 -2px 0 var(--navy)}
-.dp-etiket{display:block;width:max-content;margin-bottom:2px;font:700 10px/1 Sora,system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--navy)}
+/* Ders penceresi:, haftaya not, "Ders hakkında" */
 /* Hafta sütunu dar kalsın: "İşlendi" rozeti yalnız ✓ dairesi, konu metnine yer açılır */
 #content-izlence .hafta-table td:first-child,#content-izlence .hafta-table th:first-child{width:1%;white-space:nowrap;padding-right:14px}
 #content-izlence .hafta-table td{vertical-align:middle}

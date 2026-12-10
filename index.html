@@ -14663,8 +14663,8 @@ window.d8DersGunuKaydir=function(yumusak){
 
 <script id="d8-ders-pencere">
 /* Ders penceresi (izlence) kullanım iyileştirmeleri:
-   - "Sıradaki konu": adminin "işlendi" işaretlerine göre ilk işlenmemiş hafta vurgulanır ve pencere oraya kayar
-   - değerlendirme sınav ilerlemesi gibi görünür
+   - sade başlık, sekmesiz görünüm; haftalar yalnız numarayla
+   - sınav konuları haftaların yanında etiket; değerlendirme sınav ilerlemesi gibi görünür
    - amaç / içerik / çıktılar / yöntem "Ders hakkında" altında katlanır
    Görünüm yalnız çizimden sonra düzenlenir; veri ve admin işaretleme akışı değişmez. */
 (function () {
@@ -14714,25 +14714,15 @@ window.d8DersGunuKaydir=function(yumusak){
     if (degB && hepsiSinav && tabloVar) { degB.remove(); }
     else if (degB) ilerlemeGorunumu(degB);
 
-    /* 5. Haftalar: sıradaki konu + haftaya not */
+    /* 5. Haftalar: "1. Hafta" yerine yalnız numara; sınav etiketleri */
     var tablo = kap.querySelector('.hafta-table');
     if (!tablo) return;
-    var islenmis = (typeof window.getIslenmiHaftalar === 'function' ? window.getIslenmiHaftalar(kod) : []) || [];
     var satirlar = [].slice.call(tablo.querySelectorAll('tbody tr'));
-    var hedef = null;
-    satirlar.forEach(function (tr, i) {
+    satirlar.forEach(function (tr) {
       var ilkHucre = tr.children[0], tn = ilkHucre && ilkHucre.firstChild;
       if (tn && tn.nodeType === 3) tn.nodeValue = tn.nodeValue.replace(/^\s*(\d+)\.\s*Hafta\s*/, '$1');
-      if (!hedef && islenmis.length && islenmis.indexOf(i + 1) === -1) hedef = tr;
     });
     if (hepsiSinav && tabloVar) sinavCipleri(kod, olcutler, tablo, satirlar, admin);
-    if (hedef) {
-      hedef.classList.add('dp-siradaki');
-      /* Etiket konu hücresinde durur ki numara sütunu dar kalsın */
-      var konuH = hedef.children[1];
-      if (konuH) konuH.insertAdjacentHTML('afterbegin', '<span class="dp-etiket">Sıradaki konu</span>');
-      kaydir(hedef);
-    }
   }
 
   function ilerlemeGorunumu(b) {
@@ -14874,18 +14864,6 @@ window.d8DersGunuKaydir=function(yumusak){
       else if (Array.isArray(v)) v.forEach(function (k) { if (String(k) === String(kod)) n++; });
     });
     return n;
-  }
-
-  function kaydir(tr) {
-    var govde = document.getElementById('modal-body');
-    if (!govde) return;
-    requestAnimationFrame(function () {
-      /* Sıradaki hafta zaten görünüyorsa kaydırma: üstteki bilgi şeridi görünür kalsın */
-      if (govde.scrollTop > 4) return;   /* yalnız ilk açılışta; yeniden çizimde kullanıcının yerine dokunma */
-      var g = govde.getBoundingClientRect(), t = tr.getBoundingClientRect();
-      if (t.bottom <= g.bottom - 24) return;
-      govde.scrollTop += t.top - g.top - 110;
-    });
   }
 
   var orij = window.renderIzlenceContent;
