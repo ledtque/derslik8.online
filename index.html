@@ -14990,7 +14990,7 @@ window.d8DersGunuKaydir=function(yumusak){
 })();
 </script>
 <script id="d8-mobil-suan">
-/* Telefon ders programı: devam eden ders kartı belirgin ("Şu an", kalan süre, ilerleme çubuğu),
+/* Telefon ders programı: devam eden ders kartı belirgin ("Şu an" etiketi),
    bugün biten dersler soluk. Kart vurgusu (mob-current) mevcut dakikalık güncellemeden gelir;
    bu betik yalnız rozet/çubuk ekler ve yarım dakikada bir tazeler. */
 (function () {
@@ -15014,10 +15014,9 @@ window.d8DersGunuKaydir=function(yumusak){
     if (!c) return;
     var p = +c.id.split('-').pop(), t = T[p - 1];   /* kart kimliğindeki ders sırası 1'den başlar */
     if (!t) return;
-    var bas = t[0] * 60 + t[1], bit = t[2] * 60 + t[3], kalan = Math.max(0, bit - dk);
+    /* Yalnız "Şu an" etiketi: dakika ve ilerleme yazılmaz, eski kalıp yanıltmasın (kalan süre alttaki sayaçta) */
     var govde = c.querySelector('.mob-card-body');
-    if (govde) govde.insertAdjacentHTML('afterbegin', '<span class="dp-suan"><i></i>Şu an · ' + kalan + ' dk kaldı</span>');
-    c.insertAdjacentHTML('beforeend', '<span class="dp-ilerleme"><i style="width:' + Math.min(100, Math.max(0, (dk - bas) / (bit - bas) * 100)).toFixed(1) + '%"></i></span>');
+    if (govde) govde.insertAdjacentHTML('afterbegin', '<span class="dp-suan"><i></i>Şu an</span>');
   }
   /* Kartlar yeniden çizilince ve vurgu değişince de tazele */
   var bekle = null;

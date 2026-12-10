@@ -407,8 +407,6 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
 [id^="mobile-schedule-"] .mob-lesson-card.mob-current::after{display:none!important}
 .dp-suan{display:inline-flex;align-items:center;gap:6px;margin-bottom:4px;font:700 11px/1 Sora,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--navy)}
 .dp-suan i{width:7px;height:7px;border-radius:50%;background:var(--navy);box-shadow:0 0 0 3px color-mix(in srgb,var(--navy) 22%,transparent)}
-.dp-ilerleme{position:absolute;left:0;right:0;bottom:0;height:3px;background:color-mix(in srgb,var(--navy) 14%,transparent);overflow:hidden}
-.dp-ilerleme i{display:block;height:100%;background:var(--navy)}
 .mob-lesson-card.dp-gecti{opacity:.5}
 .mob-lesson-card.dp-gecti.mob-current{opacity:1}
 /* Ders listesi = ilerleme listesi (işlenen haftalar ve sınavlar) */

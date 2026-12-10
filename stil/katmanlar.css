@@ -1352,3 +1352,8 @@ button.d8-act-qr:hover{transform:scale(1.03)}
 .d8-act-qr-buyuk-ic svg{display:block;width:100%;height:100%}
 .d8-act-qr-buyuk-kod{font:700 clamp(32px,7vh,72px)/1 'JetBrains Mono',monospace;letter-spacing:.18em;color:#fff}
 .d8-act-qr-buyuk-not{font:600 13px 'Sora',sans-serif;color:rgba(255,255,255,.6)}
+
+/* Alt çubuk: ders sayacı ile menü tek parça görünsün. Menü kısmı yarı saydamdı (arkadaki yazı
+   görünüyordu) ve sayacın altında fazladan çizgi vardı; ikisi aynı zemine, tek ayraç çizgisine indi. */
+html body #mobile-bottom-nav#mobile-bottom-nav{background:var(--white)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#mobile-bottom-nav #di-pill{border-bottom:0!important}
