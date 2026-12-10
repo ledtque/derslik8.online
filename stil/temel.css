@@ -378,6 +378,22 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
 .dp-cip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:12px;text-align:left}
 .dp-cip>small{display:none}
 .dp-cip-n{font-size:10.5px;font-weight:500;opacity:.8}
-.dp-sunu-btn{text-decoration:none}
-.dp-sunu-btn+.dp-notlar-btn{margin-left:0}
+/* Başlıktaki bağlantı simgeleri (sunu, Drive, yönerge, form) */
 #modal .modal-head{column-gap:6px}
+#modal .modal-head-left{flex:1;min-width:0}
+#modal .dp-not-btn{margin-left:0;text-decoration:none}
+.dp-baglar{display:flex;gap:6px}
+.dp-bag-ad{display:none}
+.dp-bag.dp-yok{opacity:.35;cursor:default}
+/* Telefonda bağlantılar başlığın altında, etiketli küçük düğmeler: başlık sıkışmaz */
+@media(max-width:600px){
+  #modal.dp-sade .modal-head{display:grid;grid-template-columns:1fr auto auto;row-gap:10px}
+  #modal.dp-sade .modal-head-left{grid-column:1;grid-row:1}
+  #modal.dp-sade .dp-notlar-btn{grid-column:2;grid-row:1}
+  #modal.dp-sade .modal-close{grid-column:3;grid-row:1}
+  #modal.dp-sade .dp-baglar{grid-column:1/-1;grid-row:2;flex-wrap:wrap}
+  #modal.dp-sade .dp-baglar .dp-bag{width:auto;height:28px;padding:0 10px;gap:6px;border-radius:999px;font-size:12px;font-weight:600}
+  #modal.dp-sade .dp-bag-ad{display:inline}
+}
+.dp-bag .dp-drive{width:15px;height:15px}
+.dp-bag.dp-yok .dp-drive{filter:grayscale(1)}
