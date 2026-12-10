@@ -14898,7 +14898,7 @@ window.d8DersGunuKaydir=function(yumusak){
     return n;
   }
 
-  /* ---- Dersler arası gezinme: aynı günün önceki / sonraki dersi ---- */
+  /* ---- Dersler arası gezinme: haftanın bütün dersleri, Pazartesiden Cuma son derse ---- */
   var GUNLER = { 'Pazartesi': 1, 'Salı': 2, 'Çarşamba': 3, 'Perşembe': 4, 'Cuma': 5 };
   var GUN_AD = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   var baglam = null;   /* { kod, dow, p } — hangi ders kartından açıldı */
@@ -14934,21 +14934,28 @@ window.d8DersGunuKaydir=function(yumusak){
     }
     return null;
   }
+  /* Haftanın bütün dersleri Pazartesi 1. dersten Cuma son derse: [{kod, dow, p0, p1}] */
+  function haftaninDersleri() {
+    var out = [];
+    for (var dow = 1; dow <= 5; dow++) gununDersleri(dow).forEach(function (x) { out.push({ kod: x.kod, dow: dow, p0: x.p0, p1: x.p1 }); });
+    return out;
+  }
   function gezinme(kod) {
     var k = konum(kod), head = document.querySelector('#modal .modal-head-left');
     var eski = head && head.querySelector('.dp-gez'); if (eski) eski.remove();
     window._dpGez = null;
     if (!k || !head) return;
-    var L = gununDersleri(k.dow), i = -1;
-    L.forEach(function (x, j) { if (x.kod === String(kod) && k.p >= x.p0 && k.p <= x.p1) i = j; });
+    var L = haftaninDersleri(), i = -1;
+    L.forEach(function (x, j) { if (x.kod === String(kod) && x.dow === k.dow && k.p >= x.p0 && k.p <= x.p1) i = j; });
     if (i < 0 || L.length < 2) return;
-    var git = function (j) { var x = L[j]; baglam = { kod: x.kod, dow: k.dow, p: x.p0 }; window._dpSinavSecim = null; openModal(x.kod); };
+    var git = function (j) { var x = L[j]; baglam = { kod: x.kod, dow: x.dow, p: x.p0 }; window._dpSinavSecim = null; openModal(x.kod); };
     window._dpGez = { geri: i > 0 ? function () { git(i - 1); } : null, ileri: i < L.length - 1 ? function () { git(i + 1); } : null };
-    var x = L[i], ders = x.p0 === x.p1 ? (x.p0 + 1) + '. ders' : (x.p0 + 1) + '–' + (x.p1 + 1) + '. ders';
+    var x = L[i], tum = (program() || {})[x.dow] && program()[x.dow].tumGun;
+    var ders = tum ? 'tüm gün' : (x.p0 === x.p1 ? (x.p0 + 1) + '. ders' : (x.p0 + 1) + '–' + (x.p1 + 1) + '. ders');
     var el = document.createElement('div');
     el.className = 'dp-gez';
     el.innerHTML = '<button type="button" aria-label="Önceki ders"' + (i > 0 ? '' : ' disabled') + '>‹</button>' +
-      '<span>' + GUN_AD[k.dow] + ' · ' + ders + ' <small>(' + (i + 1) + '/' + L.length + ')</small></span>' +
+      '<span>' + GUN_AD[x.dow] + ' · ' + ders + ' <small>(' + (i + 1) + '/' + L.length + ')</small></span>' +
       '<button type="button" aria-label="Sonraki ders"' + (i < L.length - 1 ? '' : ' disabled') + '>›</button>';
     var bt = el.querySelectorAll('button');
     bt[0].onclick = function () { if (window._dpGez && window._dpGez.geri) window._dpGez.geri(); };
