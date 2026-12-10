@@ -1361,3 +1361,7 @@ html body #mobile-bottom-nav#mobile-bottom-nav{background:var(--white)!important
    (kutu 22 piksele sıkışıyor, simge yarım piksel sağa-aşağı kayıyordu) */
 #mobile-bottom-nav #di-pill .dip-icon-wrap{width:34px;height:34px;min-width:34px;flex:none;box-sizing:border-box;border-radius:10px;display:grid;place-items:center;align-self:center;padding:0}
 #mobile-bottom-nav #di-pill .dip-icon-wrap svg{width:18px;height:18px;display:block;margin:0}
+/* Alt çubuk sayacı: iç boşluklar dört yandan dengeli (üst 16 / alt 8 / yanlar 26 idi) */
+#mobile-bottom-nav #di-pill{padding:0!important}
+#mobile-bottom-nav #di-pill .dip-row{padding:12px 16px!important;min-height:0}
+#mobile-bottom-nav #di-pill .dip-progress-wrap{margin:0!important}
