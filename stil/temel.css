@@ -369,21 +369,15 @@ details.dp-hakkinda+details.dp-hakkinda{margin-top:8px}
 .dp-cip.dp-secili{background:var(--navy);border-color:var(--navy);color:#fff}
 body.dark .dp-cip.dp-bitti:not(.dp-secili){background:#052A1C;border-color:#065F46;color:#60D0A0}
 #content-izlence .hafta-table.dp-suzgec tr.dp-dis td{opacity:.32}
-#content-izlence .hafta-table.dp-suzgec tr.dp-dis td:has(.dp-dahil){opacity:1}
-#content-izlence .hafta-table.dp-suzgec tr.dp-dis td>*:not(.dp-dahil){opacity:.32}
-.dp-dahil{display:block;margin-top:5px;border:1px dashed var(--border);background:transparent;color:var(--muted);border-radius:7px;padding:3px 8px;font:600 11.5px/1.2 Sora,system-ui,sans-serif;cursor:pointer}
-.dp-dahil.on{border-style:solid;border-color:var(--navy);background:var(--navy);color:#fff}
-.dp-sinav-panel{margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-family:Sora,system-ui,sans-serif}
-.dp-panel-ust{display:flex;align-items:baseline;gap:8px;font-size:13px}
-.dp-panel-ust span{color:var(--muted);font-size:12.5px}
-.dp-ekler{margin:6px 0 0;padding-left:18px}
-.dp-ekler:empty{display:none}
-.dp-ekler li{font-size:13px;line-height:1.5;margin:3px 0}
-.dp-ek-sil{margin-left:6px;border:0;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;line-height:1}
-.dp-ek-ekle{display:flex;gap:6px;margin-top:8px}
-.dp-ek-ekle input{flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:13px Sora,system-ui,sans-serif;background:var(--white);color:var(--text)}
-.dp-ek-ekle button{border:0;border-radius:8px;background:var(--navy);color:#fff;font:600 12.5px Sora,system-ui,sans-serif;padding:0 12px;cursor:pointer}
-.dp-tamam{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.dp-tamam{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .dp-tamam input{accent-color:var(--navy);width:15px;height:15px}
 .dp-duzenle{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:8px;border-radius:50%;background:var(--navy);color:#fff;vertical-align:middle;position:relative;top:-2px}
 .dp-duzenle .d8-si{width:11px;height:11px;margin:0}
+/* Haftanın sınav etiketi ("1. sınav"); admin için dokunuşla değişen düğme */
+.dp-setiket{display:table;margin:4px 0 0;padding:1px 7px;border-radius:999px;font:600 10.5px/1.6 Sora,system-ui,sans-serif;color:var(--navy);background:color-mix(in srgb,var(--navy) 10%,transparent);white-space:nowrap;vertical-align:1px}
+button.dp-sdeg{border:1px dashed var(--border);background:transparent;color:var(--muted);cursor:pointer}
+button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:color-mix(in srgb,var(--navy) 10%,transparent)}
+#content-izlence .hafta-table.dp-suzgec tr.dp-dis td{opacity:.3}
+.dp-cip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:12px;text-align:left}
+.dp-cip>small{display:none}
+.dp-cip-n{font-size:10.5px;font-weight:500;opacity:.8}
