@@ -383,7 +383,8 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
 #modal .modal-head-left{flex:1;min-width:0}
 #modal .dp-not-btn{margin-left:0;text-decoration:none}
 .dp-baglar{display:flex;gap:6px}
-.dp-bag-ad{display:none}
+.dp-baglar .dp-bag{width:auto;padding:0 10px;gap:6px;border-radius:999px;font-size:12px;font-weight:600}
+.dp-bag-ad{display:inline}
 .dp-bag.dp-yok{opacity:.35;cursor:default}
 /* Telefonda bağlantılar başlığın altında, etiketli küçük düğmeler: başlık sıkışmaz */
 @media(max-width:600px){
@@ -397,11 +398,6 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
 }
 .dp-bag .dp-drive{width:15px;height:15px}
 .dp-bag.dp-yok .dp-drive{filter:grayscale(1)}
-/* İzlence: dersler arası gezinme */
-.dp-gez{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted);font-family:Sora,system-ui,sans-serif}
-.dp-gez button{width:26px;height:26px;border-radius:8px;border:1px solid var(--border);background:var(--white);color:var(--navy);font-size:16px;line-height:1;cursor:pointer}
-.dp-gez button:disabled{opacity:.3;cursor:default}
-.dp-gez small{opacity:.75}
 /* Telefon programı: devam eden ders belirgin, biten dersler soluk */
 #mobile-schedule .mob-lesson-card.mob-current,[id^="mobile-schedule-"] .mob-lesson-card.mob-current{outline:0;box-shadow:none!important;background:color-mix(in srgb,var(--navy) 6%,var(--white))!important;position:relative;border-bottom-color:transparent!important}
 [id^="mobile-schedule-"] .mob-lesson-card.mob-current::after{display:none!important}
@@ -426,3 +422,12 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
 .dp-lp-s.ok{background:#D8F5EC;border-color:#6EE7B7;color:#0D6B50}
 body.dark .dp-lp-s.ok{background:#052A1C;border-color:#065F46;color:#60D0A0}
 @media(max-width:600px){.legend.dp-liste .leg{flex-wrap:wrap}.dp-lp{flex-basis:100%;padding-left:19px;margin-top:5px;grid-template-columns:1fr 38px 160px}.dp-lp-bar{width:auto}.dp-lp-s{min-width:76px;padding:2px 4px}}
+/* İzlence: pencerenin altında önceki / sonraki ders */
+.dp-gez-alt{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--white);flex:none}
+.dp-gez-alt button{min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;border:1px solid var(--border);background:var(--bg);border-radius:12px;padding:8px 12px;cursor:pointer;color:var(--text);font-family:Sora,system-ui,sans-serif}
+.dp-gez-alt .dp-ga-ileri{align-items:flex-end;text-align:right;grid-column:2}
+.dp-gez-alt small{font-size:11px;font-weight:600;color:var(--muted)}
+.dp-gez-alt b{max-width:100%;font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-gez-alt button:active{transform:scale(.98)}
+/* Notlar hapı: not sayısı */
+.dp-bag.dp-notlar b{position:static;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--navy);color:#fff;font-size:10px;line-height:16px;font-weight:700;margin-left:2px}
