@@ -120,6 +120,7 @@ window.d8BosCizim = function (ana, rozet) {
 /* Durum/gezinme çubuğu rengi ve manifest açılışta doğru temayla gelsin (tema modülü sayfanın sonunda yüklenir) */
 var R={deniz:'#0E7490',guz:'#9A3412',kis:'#1E3A8A'}[t];try{var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',R);}catch(e){}
 /* Ana ekrana eklenen ikon ve Android açılış ekranı (manifest) temaya göre: simgeler/<tema>/, manifest-<tema>.webmanifest */
+try{var ic=JSON.parse(localStorage.getItem('d8TemaIkon')||'null');if(ic&&ic.t===t&&ic.svg){var li=document.querySelector('link[rel="icon"]');if(li)li.setAttribute('href','data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(ic.svg))));}}catch(e){}
 try{var mf=document.querySelector('link[rel="manifest"]');if(mf)mf.setAttribute('href','manifest-'+t+'.webmanifest');var ai=document.querySelector('link[rel="apple-touch-icon"]');if(ai)ai.setAttribute('href','simgeler/'+t+'/apple-touch-icon.png');}catch(e){}
 /* Ana ekrandan uygulama olarak açıldıysa sistem zaten bir açılış ekranı gösterdi;
    sitenin kendi logolu ekranı ikinci kez gösterilmez (üç ekran yerine tek ekran). */
@@ -13447,8 +13448,13 @@ onAuthStateChanged(auth, async function(user){
         iOS kısayolu sayfanın o anki adresiyle, Android ise manifestteki start_url ile kaydeder. */
   var q = new URLSearchParams(location.search);
   if (kurulu && q.get('kisayol') === KISAYOL_SURUM) eklendi();
+  /* Sürüm okunduktan sonra işaret adres çubuğunda/paylaşılan bağlantıda görünmesin */
+  if (kurulu && q.has('kisayol')) {
+    try { var temiz = new URLSearchParams(location.search); temiz.delete('kisayol'); var qs = temiz.toString(); history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch(e){}
+  }
   function adresiIsaretle(){
-    if (!http || kurulu || q.get('kisayol') === KISAYOL_SURUM) return;
+    /* Yalnızca iOS Safari kısayolu o anki adresle kaydeder; Android manifestteki start_url'i kullanır */
+    if (!http || kurulu || !iOSSafari || q.get('kisayol') === KISAYOL_SURUM) return;
     try { q.set('kisayol', KISAYOL_SURUM); history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash); } catch(e){}
   }
 
