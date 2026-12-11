@@ -15120,7 +15120,8 @@ window.d8DersGunuKaydir=function(yumusak){
 /* Ders programı sadeleştirmeleri
    - Mobil kart: saat kutusu yerine ders adının üstünde ders no + saat
    - Masaüstü: bugünün satırı belirgin, bugün biten dersler soluk
-   - Masaüstü: başlıktaki Cuma saatleri sade */
+   - Masaüstü: başlıktaki Cuma saatleri sade
+   - Mobil: üstte yapışan gün başlığı ekran genişliğinde */
 (function () {
   'use strict';
   function iki(n) { return (n < 10 ? '0' : '') + n; }
@@ -15158,7 +15159,64 @@ window.d8DersGunuKaydir=function(yumusak){
       });
     });
   }
-  function hepsi() { try { mobilSaat(); } catch (e) {} try { bugun(); } catch (e) {} }
+  function hepsi() { try { mobilSaat(); } catch (e) {} try { bugun(); } catch (e) {} try { gunlerTamam(); } catch (e) {} }
+  /* Haftanın biten günleri "Tamamlandı": gün, son dersi bitince tamamlanır (gün sonu beklenmez);
+     cumartesi-pazar hiçbir gün işaretli değildir, yeni hafta temiz başlar. Masaüstü tablo + mobil liste. */
+  function gunlerTamam() {
+    var simdi = new Date(), dow = simdi.getDay(), dk = simdi.getHours() * 60 + simdi.getMinutes();
+    var hafta = dow >= 1 && dow <= 5;
+    try { if (window.d8DonemBaslamadi && window.d8DonemBaslamadi()) hafta = false; } catch (e) {}
+    var dersGunu = true;
+    try { if (typeof _diDersHaftasi === 'function') dersGunu = !!_diDersHaftasi(simdi); } catch (e) {}
+    function bugunBitti(sonP) {
+      var T = saatler(dow); if (!T || !hafta || !dersGunu) return false;
+      var t = T[Math.min(sonP, T.length) - 1] || T[T.length - 1];
+      return t ? t[2] * 60 + t[3] <= dk : false;
+    }
+    /* Masaüstü */
+    document.querySelectorAll('table.prog tbody tr[data-dow]').forEach(function (tr) {
+      var g = +tr.getAttribute('data-dow'), son = 0, p = 0;
+      Array.prototype.forEach.call(tr.children, function (td) {
+        if (td.classList.contains('td-gun')) return;
+        p += td.colSpan || 1;
+        if (td.querySelector('.ci') || td.classList.contains('td-full')) son = p;
+      });
+      var bitti = hafta && (g < dow || (g === dow && son && bugunBitti(son)));
+      tr.classList.toggle('dp-gun-bitti', bitti);
+      var gun = tr.querySelector('.td-gun'), et = gun && gun.querySelector('.dp-tamam');
+      if (bitti && gun && !et) { et = document.createElement('span'); et.className = 'dp-tamam'; et.textContent = '✓ Tamamlandı'; gun.appendChild(et); }
+      else if (!bitti && et) et.remove();
+    });
+    /* Mobil: geçmiş günleri çekirdek işaretliyor; bugünü son ders bitince biz işaretliyoruz */
+    document.querySelectorAll('[id^="mobile-schedule"] .mob-day-header.today-header').forEach(function (h) {
+      var son = 0;
+      for (var k = h.nextElementSibling; k && !k.classList.contains('mob-day-header'); k = k.nextElementSibling) {
+        var m = /^mob-ders-card-\d+-(\d+)$/.exec(k.id || ''); if (m) son = Math.max(son, +m[1]);
+      }
+      var bitti = bugunBitti(son || 6);
+      h.classList.toggle('mob-past-header', bitti);
+      for (k = h.nextElementSibling; k && !k.classList.contains('mob-day-header'); k = k.nextElementSibling)
+        if (k.classList.contains('mob-lesson-card')) k.classList.toggle('mob-past-card', bitti);
+    });
+  }
+  /* Yapışkan gün başlığı üstte durduğu sürece ekranın iki kenarına kadar uzar */
+  var yapTik = false;
+  function yapisik() {
+    yapTik = false;
+    var panel = document.getElementById('panel-program');
+    var ac = window.innerWidth <= 660 && panel && panel.style.display !== 'none';
+    document.querySelectorAll('#panel-program .mob-day-header').forEach(function (h) {
+      var r = h.getBoundingClientRect();
+      var ust = ac && r.height > 0 && r.top <= 0.5 && h.parentElement && h.parentElement.getBoundingClientRect().bottom > r.height;
+      if (ust && !h.classList.contains('dp-yapisik')) {
+        h.style.setProperty('--dp-sol', Math.round(r.left) + 'px');
+        h.style.setProperty('--dp-sag', Math.round(document.documentElement.clientWidth - r.right) + 'px');
+        h.classList.add('dp-yapisik');
+      } else if (!ust && h.classList.contains('dp-yapisik')) h.classList.remove('dp-yapisik');
+    });
+  }
+  window.addEventListener('scroll', function () { if (!yapTik) { yapTik = true; requestAnimationFrame(yapisik); } }, { passive: true });
+  window.addEventListener('resize', function () { document.querySelectorAll('.dp-yapisik').forEach(function (h) { h.classList.remove('dp-yapisik'); }); yapisik(); });
   if (window.D8 && typeof D8.dekore === 'function') {
     var o = D8.dekore;
     D8.dekore = function () { var r = o.apply(this, arguments); hepsi(); return r; };
