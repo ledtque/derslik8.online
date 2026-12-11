@@ -372,7 +372,7 @@ body.dark .dp-cip.dp-bitti:not(.dp-secili){background:#052A1C;border-color:#065F
 .dp-duzenle .d8-si{width:11px;height:11px;margin:0}
 /* Haftanın sınav etiketi ("1. sınav"); admin için dokunuşla değişen düğme */
 .dp-setiket{display:table;margin:4px 0 0;padding:1px 7px;border-radius:999px;font:600 10.5px/1.6 Sora,system-ui,sans-serif;color:var(--navy);background:color-mix(in srgb,var(--navy) 10%,transparent);white-space:nowrap;vertical-align:1px}
-button.dp-sdeg{border:1px dashed var(--border);background:transparent;color:var(--muted);cursor:pointer}
+button.dp-sdeg-eski{border:1px dashed var(--border);background:transparent;color:var(--muted);cursor:pointer}
 button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:color-mix(in srgb,var(--navy) 10%,transparent)}
 #content-izlence .hafta-table.dp-suzgec tr.dp-dis td{opacity:.3}
 .dp-cip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:12px;text-align:left}
@@ -431,3 +431,10 @@ body.dark .dp-lp-s.ok{background:#052A1C;border-color:#065F46;color:#60D0A0}
 .dp-gez-alt button:hover b,.dp-gez-alt button:active b{color:var(--text)}
 /* Notlar hapı: not sayısı */
 .dp-bag.dp-notlar b{position:static;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--navy);color:#fff;font-size:10px;line-height:16px;font-weight:700;margin-left:2px}
+
+/* Admin: sınav rozeti işlendi kutusunun solunda */
+.dp-skutu{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
+.dp-srozet{width:34px;height:22px;padding:0;border-radius:7px;border:1px dashed var(--border);background:transparent;color:var(--muted);font:700 11px/1 Sora,system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;display:inline-grid;place-items:center}
+.dp-srozet.on{border:1px solid transparent;background:color-mix(in srgb,var(--navy) 12%,transparent);color:var(--navy)}
+.dp-srozet.iki{background:var(--navy);color:var(--white)}
+th.dp-sth{font-size:10.5px;white-space:nowrap}

@@ -14803,11 +14803,14 @@ window.d8DersGunuKaydir=function(yumusak){
       if (sec != null) tr.classList.toggle('dp-dis', ss.indexOf(sec) === -1);
       var etiket = ss.map(function (i) { return kisaAd(olcutler[i], i); }).join(' + ');
       if (admin) {
+        /* Admin: işlendi kutusunun solunda küçük rozet (–, 1, 2, 1+2); konu metninin altını kalabalıklaştırmaz */
+        var kutu = tr.lastElementChild, cb = kutu && kutu.querySelector('input[type="checkbox"]');
         var b = document.createElement('button');
         b.type = 'button';
-        b.className = 'dp-setiket dp-sdeg' + (ss.length ? ' on' : '');
-        b.textContent = etiket || '+ sınav';
-        b.title = 'Dokundukça değişir: yok → 1. sınav → 2. sınav → ikisi';
+        b.className = 'dp-srozet' + (ss.length ? ' on' : '') + (ss.length > 1 ? ' iki' : '');
+        b.textContent = ss.length ? ss.map(function (i) { return (String(olcutler[i].ad || '').match(/^(\d+)\./) || [0, i + 1])[1]; }).join('+') : '–';
+        b.title = (etiket ? etiket + ' konusu' : 'Sınav konusu değil') + ' · dokundukça değişir: yok → 1 → 2 → 1+2';
+        b.setAttribute('aria-label', b.title);
         b.onclick = function (ev) {
           ev.stopPropagation();
           var simdi = durumlar.findIndex(function (d) { return d.join() === ss.join(); });
@@ -14820,7 +14823,11 @@ window.d8DersGunuKaydir=function(yumusak){
           }
           window.renderIzlenceContent(kod);
         };
-        konuH.appendChild(b);
+        if (cb) {
+          var sar = document.createElement('span'); sar.className = 'dp-skutu';
+          kutu.insertBefore(sar, cb); sar.appendChild(b); sar.appendChild(cb);
+          var th = tablo.querySelector('thead th:last-child'); if (th) { th.style.width = '84px'; th.textContent = 'Sınav · İşlendi'; th.classList.add('dp-sth'); }
+        } else konuH.appendChild(b);
       } else if (etiket) {
         konuH.insertAdjacentHTML('beforeend', '<span class="dp-setiket">' + esc(etiket) + '</span>');
       }
