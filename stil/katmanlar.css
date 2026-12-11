@@ -1365,3 +1365,16 @@ html body #mobile-bottom-nav#mobile-bottom-nav{background:var(--white)!important
 #mobile-bottom-nav #di-pill{padding:0!important}
 #mobile-bottom-nav #di-pill .dip-row{padding:12px 16px!important;min-height:0}
 #mobile-bottom-nav #di-pill .dip-progress-wrap{margin:0!important}
+/* Ders programı sadeleştirme */
+html body .mob-lesson-card[data-dp-ust] .mob-card-time{display:none!important}
+html body .mob-lesson-card[data-dp-ust] .mob-card-body{padding-left:4px}
+.dp-ust{display:flex;align-items:center;gap:6px;margin-bottom:3px;font:500 11px/1.2 Sora,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--muted)}
+.dp-ust b{font-weight:700;letter-spacing:.03em;color:var(--fam-tx,var(--navy))}
+html body table.prog tr.today-row td.td-cell{background:color-mix(in srgb,var(--navy) 7%,transparent)}
+html body table.prog tr.today-row td.td-cell.dp-gecti{opacity:.45;transition:opacity .3s}
+html body table.prog thead .th-split .pt{border:0!important;padding:0!important;margin-top:2px}
+html body table.prog thead .th-time-cuma{font-size:10.5px;opacity:.75}
+html body table.prog thead .th-time-cuma .th-cuma-tag{display:none}
+html body table.prog thead .th-time-cuma::before{content:"Cuma "}
+html body .mob-lesson-card[data-dp-ust] .mob-card-body{position:relative}
+html body .mob-lesson-card[data-dp-ust] .mob-card-body>.dp-suan{position:absolute;top:0;right:0;margin:0;line-height:1.2}
