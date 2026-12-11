@@ -3334,7 +3334,7 @@ function getVisibleHeader(scope){var headers=basliklar(scope);var esik=Math.max(
 return best;}
 function getActiveScope(){var sinavPanel=document.getElementById('panel-sinav');if(sinavPanel&&sinavPanel.style.display!=='none')return'sinav';var takvimPanel=document.getElementById('panel-takvim');if(takvimPanel&&takvimPanel.style.display!=='none')return'none';var gorevPanel=document.getElementById('panel-gorev');if(gorevPanel&&gorevPanel.style.display!=='none')return'none';var profilPanel=document.getElementById('panel-profil');if(profilPanel&&profilPanel.style.display!=='none')return'none';return'ders';}
 function update(){if(window.innerWidth>660){stickyEl.classList.remove('visible');ticking=false;return;}
-var scope=getActiveScope();if(scope==='none'){stickyEl.classList.remove('visible');lastHeader=null;ticking=false;return;}
+var scope=getActiveScope();/* Ders programında gün başlıklarının kendisi yapışkan (CSS position:sticky); bu şerit yalnızca sınav listesinde */if(scope==='none'||scope==='ders'){stickyEl.classList.remove('visible');lastHeader=null;ticking=false;return;}
 var h=getVisibleHeader(scope);if(h){if(h!==lastHeader){stickyEl.innerHTML=h.innerHTML;stickyEl.classList.toggle('today-style',h.classList.contains('today-header'));lastHeader=h;}
 stickyEl.classList.add('visible');}else{stickyEl.classList.remove('visible');lastHeader=null;}
 ticking=false;}

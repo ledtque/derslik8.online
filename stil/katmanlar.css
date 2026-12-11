@@ -1378,3 +1378,8 @@ html body table.prog thead .th-time-cuma .th-cuma-tag{display:none}
 html body table.prog thead .th-time-cuma::before{content:"Cuma "}
 html body .mob-lesson-card[data-dp-ust] .mob-card-body{position:relative}
 html body .mob-lesson-card[data-dp-ust] .mob-card-body>.dp-suan{position:absolute;top:0;right:0;margin:0;line-height:1.2}
+/* Mobil ders programı: gün başlıkları yapışkan (kaydırınca üstte kalır, sıradaki gün üstüne biner) */
+@media(max-width:660px){
+html body #panel-program .mob-day-header{position:sticky;top:0;z-index:6}
+html body #panel-program .mob-day-header.mob-past-header{opacity:1!important;background:color-mix(in srgb,var(--navy) 50%,var(--bg))!important}
+}
