@@ -6,7 +6,7 @@ import { minify as minifyJs } from 'terser';
 import { cp, mkdir, readFile, rm, writeFile, stat } from 'node:fs/promises';
 
 const OUT = 'dist';
-const STATIC = ['manifest.webmanifest', 'sw.js', 'simgeler', 'formlar', 'name-wheel-app.html', 'uwufufu'];
+const STATIC = ['manifest.webmanifest', 'sw.js', 'simgeler', 'yazitipleri', 'formlar', 'name-wheel-app.html', 'uwufufu'];
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
@@ -124,6 +124,9 @@ await writeFile(`${OUT}/_headers`, `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+/yazitipleri/*
+  Cache-Control: public, max-age=31536000, immutable
 `);
 const kb = (n) => (n / 1024).toFixed(0) + ' KB';
 console.log(`index.html ${kb(Buffer.byteLength(src))} -> ${kb(Buffer.byteLength(out))}`);

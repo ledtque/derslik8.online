@@ -126,10 +126,10 @@ try{var mf=document.querySelector('link[rel="manifest"]');if(mf)mf.setAttribute(
    sitenin kendi logolu ekranı ikinci kez gösterilmez (üç ekran yerine tek ekran). */
 try{if((window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: minimal-ui)').matches))||navigator.standalone===true)h.classList.add('d8-kurulu');}catch(e){}})()</script>
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"></noscript>
+<!-- Yazı tipleri sitenin kendi sunucusundan (Google'a ek bağlantı yok); Türkçe harfler latin-ext dosyasında -->
+<link rel="preload" as="font" type="font/woff2" href="yazitipleri/sora-latin-wght-normal.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="yazitipleri/sora-latin-ext-wght-normal.woff2" crossorigin>
+<style>@font-face{font-family:'Sora';font-style:normal;font-weight:100 800;font-display:swap;src:url(yazitipleri/sora-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}@font-face{font-family:'Sora';font-style:normal;font-weight:100 800;font-display:swap;src:url(yazitipleri/sora-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:100 800;font-display:swap;src:url(yazitipleri/jetbrains-mono-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:100 800;font-display:swap;src:url(yazitipleri/jetbrains-mono-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}</style>
 <link rel="stylesheet" href="stil/temel.css" data-gom>
 
 <body> <link rel="stylesheet" href="stil/katmanlar.css" data-gom><div id="splash" class="spl" role="status" aria-label="Derslik 8 açılıyor"><div class="spl-ic"><div class="spl-logo"><svg id="splash-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"> <defs> <linearGradient id="sbg" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" style="stop-color:#0E7490"/> <stop offset="100%" style="stop-color:#06B6D4"/> </linearGradient> <linearGradient id="sdg" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" style="stop-color:#fff7e6"/> <stop offset="100%" style="stop-color:#ffd280"/> </linearGradient> <radialGradient id="sgl" cx="50%" cy="60%" r="50%"> <stop offset="0%" style="stop-color:#ff6b00;stop-opacity:0.35"/> <stop offset="100%" style="stop-color:transparent"/> </radialGradient> </defs> <rect width="512" height="512" rx="115" fill="url(#sbg)"/> <ellipse cx="256" cy="340" rx="200" ry="160" fill="url(#sgl)"/> <path d="M256,80 C256,80 320,160 340,240 C360,310 310,370 256,390 C202,370 152,310 172,240 C192,160 256,80 256,80Z"
@@ -167,9 +167,9 @@ var dom=false,font=false,yuk=false;
 function dene(){if(dom&&font&&yuk)requestAnimationFrame(function(){requestAnimationFrame(function(){hideSplash();});});}
 function fontBekle(){
   if(!document.fonts||!document.fonts.load){font=true;dene();return;}
-  var l=document.querySelector('link[href*="fonts.googleapis.com/css2"]'),bitir=function(){font=true;dene();};
-  var yukle=function(){Promise.all([document.fonts.load('700 16px Sora'),document.fonts.load('600 16px Sora'),document.fonts.load('400 13px Sora')]).then(bitir,bitir);};
-  if(l&&l.rel!=='stylesheet'&&!l.sheet){l.addEventListener('load',function(){setTimeout(yukle,0);});l.addEventListener('error',bitir);}else yukle();
+  var bitir=function(){font=true;dene();};
+  /* Değişken yazı tipi: tek dosya bütün kalınlıkları taşır; Türkçe harfler (ğ, ş, İ) ayrı dosyada */
+  Promise.all([document.fonts.load('600 16px Sora','Aa'),document.fonts.load('600 16px Sora','ğşİ')]).then(bitir,bitir);
   setTimeout(bitir,1400);
 }
 fontBekle();
