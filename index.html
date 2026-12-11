@@ -14828,8 +14828,19 @@ window.d8DersGunuKaydir=function(yumusak){
           kutu.insertBefore(sar, cb); sar.appendChild(b); sar.appendChild(cb);
           var th = tablo.querySelector('thead th:last-child'); if (th) { th.style.width = '84px'; th.textContent = 'Sınav · İşlendi'; th.classList.add('dp-sth'); }
         } else konuH.appendChild(b);
-      } else if (etiket) {
-        konuH.insertAdjacentHTML('beforeend', '<span class="dp-setiket">' + esc(etiket) + '</span>');
+      } else {
+        /* Öğrenci: konu metninin altına satır eklemek yerine sağda sabit genişlikte rozet; satırlar eşit kalır */
+        var hucre = document.createElement('td');
+        hucre.className = 'dp-std';
+        if (ss.length) {
+          var no = ss.map(function (i) { return (String(olcutler[i].ad || '').match(/^(\d+)\./) || [0, i + 1])[1]; }).join('+');
+          /* Başlık satırı gizli olduğundan rozet kendini anlatmalı: "1. sınav", ikisiyse "1. ve 2." */
+          var yazi = ss.length > 1 ? no.split('+').join('. ve ') + '.' : no + '. sınav';
+          hucre.innerHTML = '<span class="dp-srozet dp-srozet-ogr on' + (ss.length > 1 ? ' iki' : '') + '" title="' + esc(etiket) + ' konusu" aria-label="' + esc(etiket) + ' konusu">' + esc(yazi) + '</span>';
+        }
+        tr.appendChild(hucre);
+        var hr = tablo.querySelector('thead tr');
+        if (hr && !hr.querySelector('.dp-sth')) hr.insertAdjacentHTML('beforeend', '<th class="dp-sth" style="width:58px;text-align:right">Sınav</th>');
       }
     });
     if (sec != null) tablo.classList.add('dp-suzgec');

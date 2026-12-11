@@ -438,3 +438,7 @@ body.dark .dp-lp-s.ok{background:#052A1C;border-color:#065F46;color:#60D0A0}
 .dp-srozet.on{border:1px solid transparent;background:color-mix(in srgb,var(--navy) 12%,transparent);color:var(--navy)}
 .dp-srozet.iki{background:var(--navy);color:var(--white)}
 th.dp-sth{font-size:10.5px;white-space:nowrap}
+td.dp-std{text-align:right;vertical-align:middle;width:58px;padding-left:6px!important}
+.dp-srozet.dp-srozet-ogr{width:auto;height:auto;padding:0;border:0;background:none;font-size:10.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.dp-srozet.dp-srozet-ogr.iki{background:none;color:var(--navy);font-weight:700}
+td.dp-std .dp-srozet{cursor:default}
