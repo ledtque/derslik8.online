@@ -15199,21 +15199,37 @@ window.d8DersGunuKaydir=function(yumusak){
         if (k.classList.contains('mob-lesson-card')) k.classList.toggle('mob-past-card', bitti);
     });
   }
-  /* Yapışkan gün başlığı üstte durduğu sürece ekranın iki kenarına kadar uzar */
+  /* Yapışkan gün başlığı üstte durduğu sürece ekranın iki kenarına kadar uzar.
+     Sıradaki gün yaklaşınca üstteki başlığı yukarı iter (üst üste binmez). */
   var yapTik = false;
   function yapisik() {
     yapTik = false;
     var panel = document.getElementById('panel-program');
     var ac = window.innerWidth <= 660 && panel && panel.style.display !== 'none';
-    document.querySelectorAll('#panel-program .mob-day-header').forEach(function (h) {
+    var hs = Array.prototype.filter.call(document.querySelectorAll('#panel-program .mob-day-header'), function (h) { return h.getClientRects().length; });
+    var ustler = [];
+    hs.forEach(function (h) {
       var r = h.getBoundingClientRect();
-      var ust = ac && r.height > 0 && r.top <= 0.5 && h.parentElement && h.parentElement.getBoundingClientRect().bottom > r.height;
-      if (ust && !h.classList.contains('dp-yapisik')) {
-        h.style.setProperty('--dp-sol', Math.round(r.left) + 'px');
-        h.style.setProperty('--dp-sag', Math.round(document.documentElement.clientWidth - r.right) + 'px');
-        h.classList.add('dp-yapisik');
-      } else if (!ust && h.classList.contains('dp-yapisik')) h.classList.remove('dp-yapisik');
+      var ust = ac && r.top <= 0.5 && h.parentElement && h.parentElement.getBoundingClientRect().bottom > r.height;
+      if (ust) {
+        ustler.push(h);
+        if (!h.classList.contains('dp-yapisik')) {
+          h.style.setProperty('--dp-sol', Math.round(r.left) + 'px');
+          h.style.setProperty('--dp-sag', Math.round(document.documentElement.clientWidth - r.right) + 'px');
+          h.classList.add('dp-yapisik');
+        }
+      } else if (h.classList.contains('dp-yapisik')) h.classList.remove('dp-yapisik');
     });
+    var aktif = ustler[ustler.length - 1];
+    hs.forEach(function (h) {
+      h.classList.toggle('dp-alt-kat', ustler.indexOf(h) > -1 && h !== aktif);
+      if (h !== aktif && h.style.transform) h.style.transform = '';
+    });
+    if (aktif) {
+      var sonraki = hs[hs.indexOf(aktif) + 1], d = 0;
+      if (sonraki && sonraki.parentElement === aktif.parentElement) d = Math.min(0, sonraki.getBoundingClientRect().top - aktif.offsetHeight);
+      aktif.style.transform = d ? 'translate3d(0,' + d + 'px,0)' : '';
+    }
   }
   window.addEventListener('scroll', function () { if (!yapTik) { yapTik = true; requestAnimationFrame(yapisik); } }, { passive: true });
   window.addEventListener('resize', function () { document.querySelectorAll('.dp-yapisik').forEach(function (h) { h.classList.remove('dp-yapisik'); }); yapisik(); });

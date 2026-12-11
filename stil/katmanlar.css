@@ -1384,6 +1384,9 @@ html body .mob-lesson-card[data-dp-ust] .mob-card-body>.dp-suan{position:absolut
 html body .desktop-content{overflow-x:visible}
 html body #panel-program .mob-day-header{position:sticky;top:0;z-index:6}
 html body #panel-program .mob-day-header.dp-yapisik{margin-left:calc(-1 * var(--dp-sol,0px));margin-right:calc(-1 * var(--dp-sag,0px));padding-left:calc(16px + var(--dp-sol,0px))!important;padding-right:calc(16px + var(--dp-sag,0px))!important;border-radius:0!important}
+html body #panel-program .mob-day-header{transition:margin .22s cubic-bezier(.2,.8,.2,1),padding .22s cubic-bezier(.2,.8,.2,1),border-radius .22s,box-shadow .22s}
+html body #panel-program .mob-day-header.dp-alt-kat{visibility:hidden}
+@media (prefers-reduced-motion:reduce){html body #panel-program .mob-day-header{transition:none}}
 html body #panel-program .mob-day-header.mob-past-header{opacity:1!important;background:color-mix(in srgb,var(--navy) 50%,var(--bg))!important}
 }
 /* Masaüstü: haftanın biten günleri */
