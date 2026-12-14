@@ -1469,8 +1469,17 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dk-yt-ekle button{display:inline-flex;align-items:center;gap:4px;border:none;border-radius:9px;background:var(--navy);color:var(--white);font:700 13px Sora,system-ui,sans-serif;padding:0 14px;cursor:pointer}
 .dk-yt-ekle .d8-si{width:15px;height:15px}
 .dp-kaynak-btn{cursor:pointer;font:inherit}
-@media (max-width:600px){.dk-bilgi{font-size:11px}.dk-ipucu{display:none}.dk-dosya .dk-ad{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}}
+@media (max-width:600px){.dk-bilgi{font-size:11px}.dk-ipucu{display:none}.dk-dosya .dk-ad,.dk-eksik .dk-ad{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}}
 @media (prefers-reduced-motion:reduce){.dk-kaynak.dk-vurgu,.dk-liste .dk-hafta.dk-vurgu{animation:none}.dk-cubuk i{transition:none}}
+/* Önerilen okumalar listesi: dosyası olmayan madde soluk */
+.modal-section ul.dk-liste li.dk-eksik{display:flex;align-items:center;gap:10px;padding:7px 8px;color:var(--muted);opacity:.62}
+.modal-section ul.dk-liste li.dk-eksik .dk-ad{font-weight:500}
+.dk-rozet.dk-yok{background:transparent;color:var(--muted);border:1px dashed var(--border);padding:5px 0}
+.dk-kitap-ekle{flex:none;display:inline-flex;align-items:center;gap:3px;border:1px solid var(--border);background:var(--white);color:var(--navy);border-radius:8px;padding:4px 8px;font:600 11px Sora,system-ui,sans-serif;cursor:pointer}
+.dk-kitap-ekle .d8-si{width:12px;height:12px}
+.modal-section ul.dk-liste li.dk-eksik:has(.dk-kitap-ekle){opacity:1}
+.modal-section ul.dk-liste li.dk-eksik:has(.dk-kitap-ekle) .dk-ad,.modal-section ul.dk-liste li.dk-eksik:has(.dk-kitap-ekle) .dk-rozet{opacity:.62}
+.modal-section ul.dk-liste li.dk-kitap-bas{padding:8px 8px 2px;font-size:13px;font-weight:600;color:var(--text)}
 /* Sınıfa özel (kilitli) dosyalar */
 .dk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .dk-kilitli-isaret{flex:none;display:inline-flex;color:var(--muted)}

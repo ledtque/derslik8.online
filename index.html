@@ -15050,7 +15050,8 @@ window.d8DersGunuKaydir=function(yumusak){
 <script id="d8-ders-kaynaklari">
 /* Ders kaynakları: her dersin materyal ve okuma dosyaları sitenin kendi deposunda
    (Cloudflare R2) durur ve ders penceresinde "Kaynaklar" bölümünde iki sekmede listelenir:
-   Ders Materyalleri (haftaya göre, araya ince hafta çizgileri) ve Önerilen Okumalar.
+   Ders Materyalleri (haftaya göre, araya ince hafta çizgileri) ve Önerilen Okumalar
+   (izlencedeki okuma listesinin tamamı: dosyası yüklenenler açılır, diğerleri soluk).
    Haftalık konu tablosunda materyali olan haftanın yanında küçük bir ataş durur.
    Herkes görür ve açar; "sınıfa özel" (kilitli) dosyalar yalnız sınıf koduyla ya da
    yetkili hesapla, kısa ömürlü imzalı bir adresten açılır.
@@ -15156,6 +15157,18 @@ window.d8DersGunuKaydir=function(yumusak){
 
   function haftalar(kod) { try { return (izlenceler[kod] && izlenceler[kod].haftalar) || []; } catch (e) { return []; } }
   function haftaSayisi(kod) { return haftalar(kod).length || 10; }
+  /* İzlencenin önerilen kaynaklarından okuma olanlar: film, dizi ve yalnız web sitesi girişleri çıkar */
+  var normal = function (x) { return String(x == null ? '' : x).normalize('NFC').replace(/\s+/g, ' ').trim(); };
+  function okumaMi(k) {
+    k = normal(k);
+    return !!k && !/^film\s*:/i.test(k) && !/\bdizisi\b/i.test(k) && !/resm[iî] sitesi/i.test(k) && !/^[a-z0-9.-]+\.[a-z]{2,}(\.[a-z]{2})?$/i.test(k);
+  }
+  function okumaListesi(kod) {
+    var l = [];
+    try { l = (izlenceler[kod] && izlenceler[kod].kaynaklar) || []; } catch (e) {}
+    return l.map(normal).filter(okumaMi);
+  }
+  var bekleyenKitap = '';  /* soluk bir okumanın "PDF ekle"siyle seçilen madde */
   /* Yükleme için varsayılan hafta: işlenmemiş ilk hafta (o haftanın dersine hazırlık); hepsi işlendiyse sonuncusu */
   function varsayilanHafta(kod) {
     if (seciliHafta[kod] != null) return seciliHafta[kod];
@@ -15174,7 +15187,7 @@ window.d8DersGunuKaydir=function(yumusak){
     return say;
   }
 
-  function dosyaSatiri(f) {
+  function dosyaSatiri(f, gorunen) {
     var sil = ben.yukleyebilir
       ? '<button type="button" class="dk-sil" data-anahtar="' + esc(f.anahtar) + '" title="Dosyayı sil" aria-label="' + esc(f.ad) + ' dosyasını sil">' + ikon('cop') + '</button>'
       : '';
@@ -15190,16 +15203,24 @@ window.d8DersGunuKaydir=function(yumusak){
       : '';
     return '<li class="dk-dosya' + (f.kilitli ? ' dk-kilitli' : '') + '"><a href="' + esc(f.url) + '" target="_blank" rel="noopener"' +
       (f.kilitli ? ' data-kilitli="' + esc(f.anahtar) + '"' : '') + '>' + rozet(f) +
-      '<span class="dk-ad">' + esc(f.ad) + '</span>' + kilitIsaret +
+      '<span class="dk-ad"' + (gorunen ? ' title="' + esc(f.ad) + '"' : '') + '>' + esc(gorunen || f.ad) + '</span>' + kilitIsaret +
       '<span class="dk-bilgi">' + esc(boyut(f.boyut)) + (f.tarih ? ' · ' + esc(tarih(f.tarih)) : '') + '</span></a>' + indir + kilit + sil + '</li>';
   }
 
   function icerik(kod) {
     var c = liste[kod] || {};
     var h = '<div class="dk-sekmeler" role="tablist" aria-label="Kaynak türü">' + SEKMELER.map(function (s) {
-      var n = sekmeDosyalari(kod, s.k).length;
+      var n = sekmeDosyalari(kod, s.k).length, sayi = n ? String(n) : '';
+      if (s.k === 'okuma') {
+        var ol = okumaListesi(kod);
+        if (ol.length) {
+          var bagli = {};
+          sekmeDosyalari(kod, 'okuma').forEach(function (f) { if (f.kitap) bagli[normal(f.kitap)] = 1; });
+          sayi = ol.filter(function (k) { return bagli[k]; }).length + '/' + ol.length;
+        }
+      }
       return '<button type="button" role="tab" class="dk-sekme' + (sekme === s.k ? ' on' : '') + '" aria-selected="' + (sekme === s.k) + '" data-sekme="' + s.k + '">' +
-        s.ad + (n ? '<small>' + n + '</small>' : '') + '</button>';
+        s.ad + (sayi ? '<small>' + sayi + '</small>' : '') + '</button>';
     }).join('') + '</div>';
     if (ben.yukleyebilir) h += yuklemeAlani(kod);
     if (!c.dosyalar && !c.hata) return h + '<div class="dk-bos">Kaynaklar yükleniyor…</div>';
@@ -15212,6 +15233,10 @@ window.d8DersGunuKaydir=function(yumusak){
         '<input type="text" name="kod" required aria-label="Sınıf kodu" placeholder="Sınıf kodu" autocapitalize="off" spellcheck="false">' +
         '<button type="submit">Aç</button>' +
         (kodFormu.hata ? '<span class="dk-kod-hata" role="alert">' + esc(kodFormu.hata) + '</span>' : '') + '</form>';
+    }
+    if (sekme === 'okuma') {
+      var liste_ = okumaListesi(kod);
+      if (liste_.length) return h + okumaSatirlari(liste_, g);
     }
     if (!g.length) return h + '<div class="dk-bos">' + ikon('klasor') + s.bos + '</div>';
     if (sekme !== 'materyal' || g.every(function (f) { return !f.hafta; })) {
@@ -15228,6 +15253,29 @@ window.d8DersGunuKaydir=function(yumusak){
       h += '<li class="dk-hafta" id="dk-hafta-' + w + '" role="presentation"' + (konu ? ' title="' + esc(konu) + '"' : '') + '>' +
         (w ? w + '. hafta' : 'Genel') + '</li>' + gruplar[w].map(dosyaSatiri).join('');
     });
+    return h + '</ul>';
+  }
+
+  /* Okuma listesi: izlence sırasıyla her madde; dosyası olan canlı, olmayan soluk.
+     Listeye bağlı olmayan yüklemeler altta "Diğer okumalar". */
+  function okumaSatirlari(maddeler, dosyalar) {
+    var bag = {}, kullanilan = {};
+    dosyalar.forEach(function (f) { var k = normal(f.kitap); if (k) (bag[k] = bag[k] || []).push(f); });
+    var h = '<ul class="dk-liste dk-okumalar">';
+    maddeler.forEach(function (k) {
+      var fs = bag[k];
+      if (fs && fs.length) {
+        kullanilan[k] = 1;
+        if (fs.length === 1) h += dosyaSatiri(fs[0], k);
+        else h += '<li class="dk-kitap-bas" role="presentation">' + esc(k) + '</li>' + fs.map(function (f) { return dosyaSatiri(f); }).join('');
+      } else {
+        h += '<li class="dk-eksik" title="Bu okumanın dosyası sitede yok"><span class="dk-rozet dk-yok" aria-hidden="true">—</span>' +
+          '<span class="dk-ad">' + esc(k) + '</span>' +
+          (ben.yukleyebilir ? '<button type="button" class="dk-kitap-ekle" data-kitap="' + esc(k) + '">' + ikon('arti') + 'Dosya ekle</button>' : '<span class="dk-sr">Sitede yok</span>') + '</li>';
+      }
+    });
+    var diger = dosyalar.filter(function (f) { return !kullanilan[normal(f.kitap)]; });
+    if (diger.length) h += '<li class="dk-hafta" role="presentation">Diğer okumalar</li>' + diger.map(function (f) { return dosyaSatiri(f); }).join('');
     return h + '</ul>';
   }
 
@@ -15340,7 +15388,8 @@ window.d8DersGunuKaydir=function(yumusak){
     var kod = window._d8CurrentModalKod;
     if (t.classList.contains('dk-sekme')) { sekme = t.getAttribute('data-sekme'); ciz(kod); return; }
     if (t.classList.contains('dk-tekrar')) { getir(kod, true); return; }
-    if (t.classList.contains('dk-sec')) { secici().click(); return; }
+    if (t.classList.contains('dk-sec')) { bekleyenKitap = ''; secici().click(); return; }
+    if (t.classList.contains('dk-kitap-ekle')) { bekleyenKitap = t.getAttribute('data-kitap') || ''; secici().click(); return; }
     if (t.classList.contains('dk-indir')) { kilitliAc(t.getAttribute('data-anahtar'), null, true); return; }
     if (t.classList.contains('dk-kilit')) {
       var ka = t.getAttribute('data-anahtar'), yeni = t.classList.contains('on') ? 0 : 1;
@@ -15454,12 +15503,14 @@ window.d8DersGunuKaydir=function(yumusak){
     var tur = sekme === 'okuma' ? 'okuma' : 'materyal';
     var hafta = tur === 'okuma' ? 0 : varsayilanHafta(kod);
     var kilitli = tur === 'okuma' && kilitSecili ? 1 : 0;
+    var kitap = tur === 'okuma' ? bekleyenKitap : '';
+    bekleyenKitap = '';
     var kuyruk = yuklemeler[kod] = (yuklemeler[kod] || []).filter(function (u) { return !u.hata && u.yuzde < 100; });
     var isler = dosyalar.map(function (f) { var u = { ad: f.name, yuzde: 0 }; kuyruk.push(u); return { f: f, u: u }; });
     ciz(kod);
     var sira = Promise.resolve();
     isler.forEach(function (is) {
-      sira = sira.then(function () { return tekYukle(kod, tur, hafta, kilitli, is.f, is.u); });
+      sira = sira.then(function () { return tekYukle(kod, tur, hafta, kilitli, kitap, is.f, is.u); });
     });
     sira.then(function () {
       var hatali = kuyruk.filter(function (u) { return u.hata; }).length;
@@ -15469,12 +15520,12 @@ window.d8DersGunuKaydir=function(yumusak){
       kullanimGetir();
     });
   }
-  function tekYukle(kod, tur, hafta, kilitli, f, u) {
+  function tekYukle(kod, tur, hafta, kilitli, kitap, f, u) {
     return jeton().then(function (j) {
       return new Promise(function (tamam) {
         if (!j) { u.hata = 'Önce Google ile giriş yap'; ciz(kod); return tamam(); }
         var x = new XMLHttpRequest();
-        x.open('POST', API + '?ders=' + encodeURIComponent(kod) + '&tur=' + tur + '&hafta=' + hafta + '&kilitli=' + kilitli + '&ad=' + encodeURIComponent(f.name));
+        x.open('POST', API + '?ders=' + encodeURIComponent(kod) + '&tur=' + tur + '&hafta=' + hafta + '&kilitli=' + kilitli + (kitap ? '&kitap=' + encodeURIComponent(kitap) : '') + '&ad=' + encodeURIComponent(f.name));
         x.setRequestHeader('Authorization', 'Bearer ' + j);
         x.setRequestHeader('Content-Type', f.type || 'application/octet-stream');
         var son = 0;

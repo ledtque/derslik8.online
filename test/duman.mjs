@@ -216,6 +216,14 @@ async function sekmeler(pg, mobil) {
     // Sınıfa özel okuma: kodsuz dokununca kod formu, doğru kodla imzalı adresten açılır
     await pg.click('#dk-kaynak .dk-sekme[data-sekme=okuma]');
     denetle(await pg.isVisible('#dk-kaynak .dk-kilitli .dk-kilitli-isaret'), 'kilitli okuma kilit simgesiyle listeleniyor');
+    const okuma = await pg.evaluate(() => ({
+      liste: izlenceler['101'].kaynaklar.filter((k) => !/^film\s*:/i.test(k)).length,
+      soluk: document.querySelectorAll('#dk-kaynak .dk-eksik').length,
+      ekle: document.querySelectorAll('#dk-kaynak .dk-kitap-ekle').length,
+      sayac: document.querySelector('#dk-kaynak .dk-sekme[data-sekme=okuma] small').textContent,
+    }));
+    denetle(okuma.liste > 0 && okuma.soluk === okuma.liste && okuma.sayac === '0/' + okuma.liste, 'okuma listesinin tamamı soluk görünüyor (' + okuma.sayac + ')');
+    denetle(okuma.ekle === 0, 'öğrenci soluk okumalarda "Dosya ekle" görmüyor');
     await pg.click('#dk-kaynak .dk-kilitli a');
     denetle(await pg.isVisible('#dk-kaynak .dk-kod input'), 'kodsuz dokununca sınıf kodu soruluyor');
     const dogrudan = await pg.evaluate(async () => (await fetch(document.querySelector('#dk-kaynak .dk-kilitli a').getAttribute('href'))).status);
@@ -265,9 +273,16 @@ async function sekmeler(pg, mobil) {
     denetle((await kaynaklar(pg)).length === once - 1, 'iki dokunuşla dosya silindi');
     await pg.click('#dk-kaynak .dk-sekme[data-sekme=okuma]');
     denetle(await pg.isChecked('#dk-kaynak .dk-kilit-sec input'), 'okuma yüklemesinde "Sınıfa özel" varsayılan işaretli');
-    await pg.click('#dk-kaynak .dk-kilit.on');
-    await pg.waitForFunction(() => !document.querySelector('#dk-kaynak .dk-kilit.on'), null, { timeout: 5000 }).catch(() => {});
-    denetle(await pg.evaluate(() => !document.querySelector('#dk-kaynak .dk-kilitli')), 'sahip kilidi tek dokunuşla kaldırıyor');
+    const madde = await pg.getAttribute('#dk-kaynak .dk-kitap-ekle >> nth=0', 'data-kitap');
+    const [secim3] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dk-kaynak .dk-kitap-ekle >> nth=0')]);
+    await secim3.setFiles([{ name: 'kitap.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF kitap') }]);
+    await pg.waitForFunction((k) => [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].some((x) => x.textContent === k), madde, { timeout: 5000 }).catch(() => {});
+    denetle(await pg.evaluate((k) => { const x = [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].find((a) => a.textContent === k); return !!x && !!x.closest('.dk-kilitli'); }, madde), 'maddeye yüklenen dosya o maddeyi canlandırıyor (kilitli)');
+    const kilitliSay = () => pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-kilitli').length);
+    const kilitOnce = await kilitliSay();
+    await pg.click('#dk-kaynak .dk-kilit.on >> nth=0');
+    await pg.waitForFunction((n) => document.querySelectorAll('#dk-kaynak .dk-kilitli').length === n - 1, kilitOnce, { timeout: 5000 }).catch(() => {});
+    denetle(kilitOnce > 0 && (await kilitliSay()) === kilitOnce - 1, 'sahip kilidi tek dokunuşla kaldırıyor');
     // Depo sınırına yaklaşınca uyarı; sınırı aşan yükleme sunucuda reddedilir
     let toplam = 0;
     for await (const o of (async function* () { const r = await env.KAYNAK.list({ prefix: 'ders/' }); yield* r.objects; })()) toplam += o.size;
