@@ -15196,8 +15196,8 @@ window.d8DersGunuKaydir=function(yumusak){
     return '<li class="dk-dosya' + (f.kilitli ? ' dk-kilitli' : '') + '"' + (tasinir ? ' draggable="true" data-anahtar="' + esc(f.anahtar) + '" title="Haftasını değiştirmek için sürükleyip bir haftanın başlığına bırak"' : '') +
       '><a href="' + esc(f.url) + '" target="_blank" rel="noopener"' + (tasinir ? ' draggable="false"' : '') +
       (f.kilitli ? ' data-kilitli="' + esc(f.anahtar) + '"' : '') + '>' + rozet(f) +
-      '<span class="dk-ad"' + (gorunen ? ' title="' + esc(f.ad) + '"' : '') + '>' + esc(gorunen || f.ad) + '</span>' + kilitIsaret +
-      '<span class="dk-bilgi">' + esc(boyut(f.boyut)) + '</span></a>' + haftaSec + indir + kilit + sil + '</li>';
+      '<span class="dk-ad"' + (gorunen ? ' title="' + esc(f.ad) + '"' : '') + '>' + esc(gorunen || f.ad) + '</span>' +
+      '<span class="dk-bilgi">' + kilitIsaret + esc(boyut(f.boyut)) + '</span></a>' + haftaSec + indir + kilit + sil + '</li>';
   }
 
   function icerik(kod) {
@@ -15264,7 +15264,7 @@ window.d8DersGunuKaydir=function(yumusak){
       } else {
         h += '<li class="dk-eksik" title="Bu okumanın dosyası sitede yok"><span class="dk-rozet dk-yok" aria-hidden="true">—</span>' +
           '<span class="dk-ad">' + esc(k) + '</span>' +
-          (ben.yukleyebilir ? '<button type="button" class="dk-kitap-ekle" data-kitap="' + esc(k) + '">' + ikon('arti') + 'Dosya ekle</button>' : '<span class="dk-sr">Sitede yok</span>') + '</li>';
+          (ben.yukleyebilir ? '<button type="button" class="dk-kitap-ekle" data-kitap="' + esc(k) + '">' + ikon('arti') + '<span class="dk-uzun">Dosya </span>ekle</button>' : '<span class="dk-sr">Sitede yok</span>') + '</li>';
       }
     });
     var diger = dosyalar.filter(function (f) { return !kullanilan[normal(f.kitap)]; });
@@ -15459,7 +15459,7 @@ window.d8DersGunuKaydir=function(yumusak){
       '<div class="dk-kod-ikon" aria-hidden="true">' + ikon('kilit') + '</div>' +
       '<div class="dk-kod-baslik" id="dk-kod-baslik">Sınıfa özel kaynak</div>' +
       (ad ? '<div class="dk-kod-dosya">' + esc(ad) + '</div>' : '') +
-      '<p class="dk-kod-yazi">Bu dosyayı açmak için hocanın paylaştığı sınıf kodunu gir. Bu cihaz kodu hatırlar, bir daha sorulmaz.</p>' +
+      '<p class="dk-kod-yazi">Bu dosyayı açmak için sınıf kodunu gir. Bu cihaz kodu hatırlar, bir daha sorulmaz.</p>' +
       '<input type="text" name="kod" required aria-label="Sınıf kodu" placeholder="Sınıf kodu" autocapitalize="off" spellcheck="false">' +
       (durum.hata ? '<div class="dk-kod-hata" role="alert">' + esc(durum.hata) + '</div>' : '') +
       '<button type="submit" class="dk-kod-ac">' + (durum.indir ? 'Kodu gir ve indir' : 'Kodu gir ve aç') + '</button></form>';
