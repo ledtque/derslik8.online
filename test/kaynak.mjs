@@ -222,8 +222,13 @@ b = await r.json();
 denetle(r.status === 201 && b.dosya.kitap === 'Eğitimde Program Geliştirme – Özcan Demirel', 'okuma listedeki maddeye bağlanır (boşluklar düzeltilir)');
 r = await istek('/api/kaynak?ders=101');
 denetle((await r.json()).dosyalar.find((d) => d.anahtar === b.dosya.anahtar).kitap === 'Eğitimde Program Geliştirme – Özcan Demirel', 'bağlantı listede döner');
+r = await istek('/api/kaynak/imza?anahtar=' + encodeURIComponent(b.dosya.anahtar), { headers: sahip });
+r = await istek((await r.json()).url + '&indir=1');
+denetle(r.headers.get('Content-Disposition').endsWith("filename*=UTF-8''" + encodeURIComponent('Eğitimde Program Geliştirme – Özcan Demirel.pdf')), 'okumaya bağlı dosya kitabın adı ve kendi uzantısıyla iner');
+denetle(decodeURIComponent(b.dosya.url.split('/').pop()) === 'Eğitimde Program Geliştirme – Özcan Demirel.pdf', 'dosya adresi de kitabın adıyla biter');
 r = await istek('/api/kaynak?anahtar=' + encodeURIComponent(b.dosya.anahtar) + '&kitap=', { method: 'PATCH', headers: sahip });
-denetle((await r.json()).dosya.kitap === '', 'bağlantı kaldırılabilir');
+const cozulen = (await r.json()).dosya;
+denetle(cozulen.kitap === '' && decodeURIComponent(cozulen.url.split('/').pop()) === 'demirel.pdf', 'bağlantı kaldırılınca dosya yine kendi adıyla iner');
 await istek('/api/kaynak?anahtar=' + encodeURIComponent(b.dosya.anahtar), { method: 'DELETE', headers: sahip });
 
 console.log('Depo sınırı');

@@ -162,6 +162,7 @@ function dosyaBilgisi(o) {
   const m = o.customMetadata || {};
   const [, ders, tur, kimlik] = o.key.split('/');
   const ad = cozAd(m.ad) || kimlik;
+  const indirAd = indirmeAdi(m, kimlik);
   return {
     anahtar: o.key,
     ders,
@@ -174,7 +175,7 @@ function dosyaBilgisi(o) {
     kitap: cozAd(m.kitap),
     hafta: haftaOku(m.hafta),
     tarih: m.tarih || (o.uploaded ? new Date(o.uploaded).toISOString() : ''),
-    url: '/dosya/' + ders + '/' + tur + '/' + kimlik + '/' + encodeURIComponent(ad),
+    url: '/dosya/' + ders + '/' + tur + '/' + kimlik + '/' + encodeURIComponent(indirAd),
   };
 }
 
@@ -384,7 +385,7 @@ async function dosyaSun(istek, env, url) {
   }
 
   const mime = ((o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream').toLowerCase();
-  const ad = cozAd(o.customMetadata && o.customMetadata.ad) || p[2];
+  const ad = indirmeAdi(o.customMetadata || {}, p[2]);
   const yerinde = YERINDE_ACILIR.has(mime);
   const h = new Headers(GUVENLIK);
   h.set('Content-Type', TEHLIKELI_TUR.test(mime) ? 'application/octet-stream' : mime + (mime === 'text/plain' ? '; charset=utf-8' : ''));
@@ -525,6 +526,17 @@ async function jetonDogrula(jeton, env) {
 function temizAd(ad) {
   return String(ad).normalize('NFC').replace(/[\u0000-\u001f\u007f/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, AD_UZUNLUK);
 }
+// İndirilen dosyanın adı: listedeki bir okumaya bağlıysa okumanın adı + dosyanın uzantısı
+// ("Eğitimde Program Geliştirme – Özcan Demirel.pdf"), değilse yüklenen dosyanın adı.
+function indirmeAdi(m, yedek) {
+  const ad = cozAd(m.ad) || yedek;
+  const kitap = cozAd(m.kitap);
+  if (!kitap) return ad;
+  const uzanti = (/\.[a-z0-9]{1,5}$/i.exec(ad) || [''])[0];
+  const temiz = kitap.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+  return temiz ? temiz + uzanti.toLowerCase() : ad;
+}
+
 function temizKitap(k) {
   const t = String(k || '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 300);
   return t ? encodeURIComponent(t) : '';
