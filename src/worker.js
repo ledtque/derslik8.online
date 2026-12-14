@@ -16,6 +16,7 @@ const DERS_KODU = /^[0-9A-Za-z_-]{1,16}$/;
 const KIMLIK = /^[0-9a-z]{8,40}$/;
 const YETKILI_ANAHTAR = 'ayar/yetkililer.json';
 const AD_UZUNLUK = 200;
+const EN_COK_HAFTA = 30;   // hafta 0 = belirli bir haftaya ait değil (genel)
 
 // Tarayıcıda doğrudan açılmasında sakınca olmayan türler; geri kalan her şey
 // indirme olarak verilir (yüklenen bir HTML/SVG sitenin adresinde çalışamaz).
@@ -124,6 +125,7 @@ function dosyaBilgisi(o) {
     ad,
     boyut: o.size,
     tur_mime: (o.httpMetadata && o.httpMetadata.contentType) || '',
+    hafta: haftaOku(m.hafta),
     tarih: m.tarih || (o.uploaded ? new Date(o.uploaded).toISOString() : ''),
     url: '/dosya/' + ders + '/' + tur + '/' + kimlik + '/' + encodeURIComponent(ad),
   };
@@ -150,6 +152,9 @@ async function yukle(istek, env, url) {
   if (!DERS_KODU.test(ders)) throw new Hata(400, 'Geçersiz ders kodu');
   if (!TURLER.includes(tur)) throw new Hata(400, 'Geçersiz kaynak türü');
   if (!ad) throw new Hata(400, 'Dosya adı gerekli');
+  const haftaYazi = url.searchParams.get('hafta') || '0';
+  if (!/^\d{1,2}$/.test(haftaYazi) || Number(haftaYazi) > EN_COK_HAFTA) throw new Hata(400, 'Geçersiz hafta');
+  const hafta = String(Number(haftaYazi));
   if (!istek.body) throw new Hata(400, 'Dosya boş');
   const uzunluk = Number(istek.headers.get('Content-Length') || '0');
   if (!uzunluk) throw new Hata(411, 'Dosya boyutu bilinmiyor');
@@ -160,9 +165,9 @@ async function yukle(istek, env, url) {
   const tarih = new Date().toISOString();
   const o = await env.KAYNAK.put(anahtar, istek.body, {
     httpMetadata: { contentType: mime || 'application/octet-stream' },
-    customMetadata: { ad: encodeURIComponent(ad), yukleyen: k.eposta, tarih },
+    customMetadata: { ad: encodeURIComponent(ad), yukleyen: k.eposta, tarih, hafta },
   });
-  return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: { ad: encodeURIComponent(ad), tarih }, httpMetadata: { contentType: mime } }) }, 201);
+  return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: { ad: encodeURIComponent(ad), tarih, hafta }, httpMetadata: { contentType: mime } }) }, 201);
 }
 
 async function sil(istek, env, url) {
@@ -325,6 +330,10 @@ async function jetonDogrula(jeton, env) {
 
 function temizAd(ad) {
   return String(ad).normalize('NFC').replace(/[\u0000-\u001f\u007f/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, AD_UZUNLUK);
+}
+function haftaOku(s) {
+  const n = Number(s);
+  return Number.isInteger(n) && n >= 0 && n <= EN_COK_HAFTA ? n : 0;
 }
 function cozAd(s) {
   if (!s) return '';
