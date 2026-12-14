@@ -370,7 +370,9 @@ async function dosyaSun(istek, env, url) {
   const yerinde = YERINDE_ACILIR.has(mime);
   const h = new Headers(GUVENLIK);
   h.set('Content-Type', TEHLIKELI_TUR.test(mime) ? 'application/octet-stream' : mime + (mime === 'text/plain' ? '; charset=utf-8' : ''));
-  h.set('Content-Disposition', (yerinde ? 'inline' : 'attachment') + '; ' + dispositionAdi(ad));
+  // ?indir=1: tarayıcıda açmak yerine indir
+  const indir = url.searchParams.get('indir') === '1';
+  h.set('Content-Disposition', (yerinde && !indir ? 'inline' : 'attachment') + '; ' + dispositionAdi(ad));
   h.set('Cache-Control', kilitli ? 'private, max-age=' + IMZA_OMRU : 'public, max-age=86400');
   h.set('ETag', o.httpEtag);
   h.set('Last-Modified', new Date(o.uploaded).toUTCString());

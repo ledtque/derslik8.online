@@ -234,6 +234,8 @@ async function sekmeler(pg, mobil) {
     await ikinci.waitForURL(/imza=/, { timeout: 5000 }).catch(() => {});
     denetle(/imza=/.test(ikinci.url()), 'sonraki açılışta kod sorulmuyor');
     await ikinci.close();
+    const [indirme] = await Promise.all([pg.waitForEvent('download', { timeout: 5000 }).catch(() => null), pg.click('#dk-kaynak .dk-kilitli .dk-indir')]);
+    denetle(!!indirme && indirme.suggestedFilename() === 'Telifli Kitap.txt', 'kilit açıldıktan sonra indirme düğmesi dosyayı indiriyor');
     denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
     await ctx.close();
   }

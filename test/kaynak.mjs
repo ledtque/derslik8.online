@@ -179,6 +179,8 @@ b = await r.json();
 denetle(r.status === 200 && /\?son=\d+&imza=/.test(b.url), 'sınıf jetonuyla imzalı adres alınır');
 r = await istek(b.url);
 denetle(r.status === 200 && (await r.text()) === '%PDF-kit' && /^private/.test(r.headers.get('Cache-Control')), 'imzalı adresle dosya açılır (önbellek özel)');
+r = await istek(b.url + '&indir=1');
+denetle(r.status === 200 && /^attachment/.test(r.headers.get('Content-Disposition')), 'imzalı adres indir=1 ile indirme olarak verilir');
 {
   const u = new URL('https://x' + b.url);
   r = await istek(u.pathname + '?son=' + (Number(u.searchParams.get('son')) + 1) + '&imza=' + u.searchParams.get('imza'));

@@ -1469,6 +1469,9 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 /* Sınıfa özel (kilitli) dosyalar */
 .dk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .dk-kilitli-isaret{flex:none;display:inline-flex;color:var(--muted)}
+.dk-indir{flex:none;border:none;background:transparent;color:var(--navy);border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.dk-indir .d8-si{width:16px;height:16px}
+.dk-indir:hover{background:var(--bg)}
 .dk-kilitli-isaret .d8-si{width:13px;height:13px}
 .dk-kilit{flex:none;border:none;background:transparent;color:var(--muted);border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.45}
 .dk-kilit .d8-si{width:15px;height:15px}
