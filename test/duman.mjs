@@ -182,6 +182,8 @@ async function sekmeler(pg, mobil) {
   const env = { KAYNAK: new SahteR2(), FIREBASE_PROJE: 'derslik8-online', KAYNAK_SAHIP_OZET: '72b65a12ae47b05c918343452be5ff0f43f01e13dfbb6ffe7b7552ed5528967e' /* sahip@ornek.com */ };
   await env.KAYNAK.put('ders/101/sunum/aaaaaaaa1111', new TextEncoder().encode('%PDF-1.4'), {
     httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('1. Hafta <img src=x onerror="window.__xss=1">.pdf'), tarih: new Date().toISOString(), hafta: '2' } });
+  await env.KAYNAK.put('ders/101/materyal/bbbbbbbb3333', new TextEncoder().encode('%PDF-ek'), {
+    httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('Hafta 2 ek okuma.pdf'), tarih: new Date(Date.now() - 1000).toISOString(), hafta: '2' } });
   await env.KAYNAK.put('ders/101/okuma/kkkkkkkk2222', new TextEncoder().encode('kitap icerigi'), {
     httpMetadata: { contentType: 'text/plain' }, customMetadata: { ad: encodeURIComponent('Telifli Kitap.txt'), tarih: new Date().toISOString(), hafta: '0', kilitli: '1' } });
   await env.KAYNAK.put('ayar/sinif-kodu.json', JSON.stringify({ kod: 'Maarif 2026', surum: 'v1' }));
@@ -204,7 +206,7 @@ async function sekmeler(pg, mobil) {
     await pg.evaluate(() => window.d8KaynaklaraGit('101'));
     await pg.waitForSelector('#dk-kaynak .dk-dosya', { timeout: 5000 }).catch(() => {});
     const adlar = await kaynaklar(pg);
-    denetle(adlar.length === 1 && /^1\. Hafta/.test(adlar[0]), 'ders penceresinde Kaynaklar bölümü dosyayı listeliyor');
+    denetle(adlar.length === 2 && /^1\. Hafta/.test(adlar[0]) && adlar[1] === 'Hafta 2 ek okuma.pdf', 'aynı haftadaki dosyalar kendi adlarıyla listeleniyor');
     denetle(!(await pg.evaluate(() => window.__xss)), 'dosya adındaki HTML çalışmıyor (kaçışlı)');
     denetle(!(await pg.isVisible('#dk-kaynak .dk-yukle')) && !(await pg.isVisible('#dk-kaynak .dk-sil')), 'öğrenci yükleme/silme düğmesi görmüyor');
     denetle(await pg.evaluate(() => !document.querySelector('#modal a[href*="drive.google.com"]')), 'ders penceresinde Drive bağlantısı yok');

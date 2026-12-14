@@ -15236,7 +15236,7 @@ window.d8DersGunuKaydir=function(yumusak){
     }
     if (!g.length) return h + '<div class="dk-bos">' + ikon('klasor') + s.bos + '</div>';
     if (sekme !== 'materyal' || g.every(function (f) { return !f.hafta; })) {
-      return h + '<ul class="dk-liste">' + g.map(dosyaSatiri).join('') + '</ul>';
+      return h + '<ul class="dk-liste">' + g.map(function (f) { return dosyaSatiri(f); }).join('') + '</ul>';
     }
     /* Materyaller: en yeni haftadan eskiye, araya soluk hafta çizgisi; haftasızlar en sonda "Genel" */
     var konular = haftalar(kod);
@@ -15247,7 +15247,7 @@ window.d8DersGunuKaydir=function(yumusak){
     sira.forEach(function (w) {
       var konu = w ? konular[w - 1] : '';
       h += '<li class="dk-hafta" id="dk-hafta-' + w + '" role="presentation"' + (konu ? ' title="' + esc(konu) + '"' : '') + '>' +
-        (w ? w + '. hafta' : 'Genel') + '</li>' + gruplar[w].map(dosyaSatiri).join('');
+        (w ? w + '. hafta' : 'Genel') + '</li>' + gruplar[w].map(function (f) { return dosyaSatiri(f); }).join('');
     });
     return h + '</ul>';
   }
