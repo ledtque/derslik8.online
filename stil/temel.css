@@ -337,13 +337,15 @@ html.dark-pre{color-scheme:dark}
 body.dark .dp-degerlendirme .deg-chip.dp-bitti{background:#052A1C;border-color:#065F46;color:#60D0A0}
 body.dark .dp-degerlendirme .deg-chip.dp-bitti strong{color:#60D0A0}
 .dp-sayac{margin-left:8px;font-size:11px;font-weight:700;letter-spacing:0;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:1px 7px;vertical-align:1px}
-details.dp-hakkinda{border:1px solid var(--border);border-radius:12px;padding:0;margin-top:6px}
-details.dp-hakkinda>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 14px;font-weight:700;font-size:14px;color:var(--text)}
+details.dp-hakkinda{border:1px solid var(--border);border-radius:10px;padding:0;margin-top:6px}
+details.dp-hakkinda>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:8px 12px;font-weight:600;font-size:12.5px;color:var(--muted)}
+details.dp-hakkinda>summary>span{flex:1;min-width:0}
+details.dp-hakkinda[open]>summary{color:var(--text)}
 details.dp-hakkinda>summary::-webkit-details-marker{display:none}
-details.dp-hakkinda>summary::after{content:'';flex:none;margin-left:4px;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s}
+details.dp-hakkinda>summary::after{content:'';flex:none;margin-left:4px;width:6px;height:6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s}
 details.dp-hakkinda[open]>summary::after{transform:rotate(-135deg)}
 details.dp-hakkinda>summary small{min-width:0;flex:1;font-weight:500;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-details.dp-hakkinda>summary .d8-si{width:16px;height:16px;color:var(--navy)}
+details.dp-hakkinda>summary .d8-si{width:14px;height:14px;margin:0;color:var(--muted)}
 details.dp-hakkinda .dp-alt{padding:0 14px 6px}
 details.dp-hakkinda .dp-alt h3{margin-top:10px}
 /* Pencere açıkken alttaki ders sayacı ve menü içeriği kapatmasın */
@@ -359,12 +361,12 @@ body:has(#modal-overlay.open) #di-pill,body:has(#modal-overlay.open) #mobile-bot
 #modal.dp-sade .modal-head-left+.dp-not-btn+.modal-close{margin-left:6px}
 details.dp-hakkinda+details.dp-hakkinda{margin-top:8px}
 /* Sınav çipleri ve sınav konusu süzgeci */
-.dp-sinavlar{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.dp-cip{border:1px solid var(--border);background:var(--white);color:var(--muted);border-radius:999px;padding:6px 12px;font:600 12.5px/1.2 Sora,system-ui,sans-serif;cursor:pointer}
+.dp-sinavlar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dp-cip{border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:999px;padding:3px 10px;font:600 11.5px/1.3 Sora,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .dp-cip small{font-weight:500;opacity:.8;margin-left:2px}
-.dp-cip.dp-bitti{background:#D8F5EC;border-color:#6EE7B7;color:#0D6B50}
+.dp-cip.dp-bitti{background:color-mix(in srgb,#059669 8%,transparent);border-color:color-mix(in srgb,#059669 35%,transparent);color:#0D6B50}
 .dp-cip.dp-secili{background:var(--navy);border-color:var(--navy);color:#fff}
-body.dark .dp-cip.dp-bitti:not(.dp-secili){background:#052A1C;border-color:#065F46;color:#60D0A0}
+body.dark .dp-cip.dp-bitti:not(.dp-secili){background:color-mix(in srgb,#60D0A0 8%,transparent);border-color:#065F46;color:#60D0A0}
 #content-izlence .hafta-table.dp-suzgec tr.dp-dis td{opacity:.32}
 .dp-tamam{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .dp-tamam input{accent-color:var(--navy);width:15px;height:15px}
@@ -375,9 +377,9 @@ body.dark .dp-cip.dp-bitti:not(.dp-secili){background:#052A1C;border-color:#065F
 button.dp-sdeg-eski{border:1px dashed var(--border);background:transparent;color:var(--muted);cursor:pointer}
 button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:color-mix(in srgb,var(--navy) 10%,transparent)}
 #content-izlence .hafta-table.dp-suzgec tr.dp-dis td{opacity:.3}
-.dp-cip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:12px;text-align:left}
-.dp-cip>small{display:none}
-.dp-cip-n{font-size:10.5px;font-weight:500;opacity:.8}
+.dp-cip{display:inline-flex;align-items:center;gap:4px}
+.dp-cip>small{font-weight:500;opacity:.7;margin-left:0}
+.dp-cip-n{display:none}
 /* Başlıktaki bağlantı simgeleri (sunu, Drive, yönerge, form) */
 #modal .modal-head{column-gap:6px}
 #modal .modal-head-left{flex:1;min-width:0}
