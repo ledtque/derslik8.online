@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node test/duman.mjs"
+    "test": "node test/kaynak.mjs && npm run build && node test/duman.mjs"
   },
   "devDependencies": {
     "html-minifier-terser": "7.2.0",

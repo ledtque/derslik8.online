@@ -1,0 +1,135 @@
+// Ders kaynakları Worker'ının (src/worker.js) birim testi.
+// Gerçek R2 ve Google yerine bellekte çalışan taklitler kullanılır; kimlik
+// jetonları test içinde üretilen bir RSA anahtarıyla gerçekten imzalanır.
+// Çalıştırma: node test/kaynak.mjs  (npm test bunu da çalıştırır)
+import worker from '../src/worker.js';
+
+let hata = 0;
+const tamam = (m) => console.log('  ✓ ' + m);
+const kotu = (m) => { hata++; console.log('  ✗ ' + m); };
+const denetle = (kosul, m) => (kosul ? tamam(m) : kotu(m));
+
+import { SahteR2, PROJE, yabanci, jeton, sayac, b64 } from './kaynak-taklit.mjs';
+
+const env = { KAYNAK: new SahteR2(), FIREBASE_PROJE: PROJE, KAYNAK_SAHIP_OZET: '72b65a12ae47b05c918343452be5ff0f43f01e13dfbb6ffe7b7552ed5528967e' /* sahip@ornek.com */, ASSETS: { fetch: async () => new Response('statik') } };
+const SITE = 'https://derslik8.online';
+const istek = (yol, ops = {}) => worker.fetch(new Request(SITE + yol, ops), env, {});
+const yetki = async (e, ek) => ({ Authorization: 'Bearer ' + (await jeton(e, ek)) });
+
+// ---------------------------------------------------------------- Testler
+console.log('Okuma (herkese açık)');
+let r = await istek('/api/kaynak?ders=101');
+denetle(r.status === 200 && (await r.json()).dosyalar.length === 0, 'boş ders listesi döner');
+r = await istek('/api/kaynak?ders=../x');
+denetle(r.status === 400, 'geçersiz ders kodu reddedilir');
+r = await istek('/api/kaynak/ben');
+denetle((await r.json()).giris === false, 'girişsiz kullanıcı: giris=false');
+r = await istek('/index.html');
+denetle((await r.text()) === 'statik', 'API dışı istekler statik siteye gider');
+
+console.log('Kimlik doğrulama');
+const pdf = new TextEncoder().encode('%PDF-1.4 deneme içerik 0123456789');
+const yukle = async (h, ders = '101', tur = 'sunum', ad = 'Hafta 1 Sunumu.pdf', govde = pdf, tip = 'application/pdf') =>
+  istek(`/api/kaynak?ders=${ders}&tur=${tur}&ad=${encodeURIComponent(ad)}`, { method: 'POST', headers: { ...h, 'Content-Type': tip, 'Content-Length': String(govde.length) }, body: govde });
+r = await yukle({});
+denetle(r.status === 401, 'jetonsuz yükleme 401');
+r = await yukle(await yetki('ogrenci@ornek.com'));
+denetle(r.status === 403, 'yetkisiz hesapla yükleme 403');
+r = await yukle(await yetki('sahip@ornek.com', { ozel: yabanci.privateKey }));
+denetle(r.status === 401, 'başka anahtarla imzalı jeton reddedilir');
+r = await yukle(await yetki('sahip@ornek.com', { aud: 'baska-proje' }));
+denetle(r.status === 401, 'başka projenin jetonu reddedilir');
+r = await yukle(await yetki('sahip@ornek.com', { exp: Math.floor(Date.now() / 1000) - 600 }));
+denetle(r.status === 401, 'süresi dolmuş jeton reddedilir');
+r = await yukle(await yetki('sahip@ornek.com', { email_verified: false }));
+denetle(r.status === 401, 'doğrulanmamış e-posta reddedilir');
+r = await yukle(await yetki('sahip@ornek.com', { kid: 'yok' }));
+denetle(r.status === 401, 'bilinmeyen anahtar kimliği reddedilir');
+{
+  const j = await jeton('sahip@ornek.com');
+  const [a, , c] = j.split('.');
+  const sahte = b64(JSON.stringify({ iss: 'https://securetoken.google.com/' + PROJE, aud: PROJE, sub: 'x', email: 'sahip@ornek.com', email_verified: true, iat: 1, auth_time: 1, exp: 9e9 }));
+  r = await yukle({ Authorization: 'Bearer ' + a + '.' + sahte + '.' + c });
+  denetle(r.status === 401, 'içeriği değiştirilmiş jeton reddedilir');
+}
+r = await istek('/api/kaynak/ben', { headers: await yetki('Sahip@Ornek.com') });
+let b = await r.json();
+denetle(b.sahip === true && b.yukleyebilir === true, 'sahip tanınır (büyük/küçük harf fark etmez)');
+
+console.log('Yükleme ve listeleme');
+const sahip = await yetki('sahip@ornek.com');
+r = await yukle(sahip);
+b = await r.json();
+denetle(r.status === 201 && b.dosya && b.dosya.ad === 'Hafta 1 Sunumu.pdf', 'sahip dosya yükler');
+const ilk = b.dosya;
+r = await yukle(sahip, '101', 'gizli');
+denetle(r.status === 400, 'bilinmeyen tür reddedilir');
+r = await yukle(sahip, '101', 'okuma', 'Makale – Öğrenme.pdf');
+denetle(r.status === 201, 'Türkçe adlı okuma yüklenir');
+r = await yukle(sahip, '101', 'materyal', 'kotu.html', new TextEncoder().encode('<script>alert(1)</script>'), 'text/html');
+const html = (await r.json()).dosya;
+r = await istek('/api/kaynak?ders=101');
+b = await r.json();
+denetle(b.dosyalar.length === 3, 'listede üç dosya var');
+denetle(b.dosyalar.every((d) => d.url.startsWith('/dosya/101/')), 'dosya adresleri /dosya/ altında');
+r = await istek('/api/kaynak?ders=102');
+denetle((await r.json()).dosyalar.length === 0, 'başka dersin listesi ayrı');
+
+console.log('Dosya sunma');
+r = await istek(ilk.url);
+denetle(r.status === 200 && r.headers.get('Content-Type') === 'application/pdf', 'PDF 200 ve doğru türle döner');
+denetle(/^inline; filename="Hafta 1 Sunumu.pdf"/.test(r.headers.get('Content-Disposition')), 'PDF tarayıcıda açılır (inline)');
+denetle(r.headers.get('X-Content-Type-Options') === 'nosniff', 'nosniff başlığı var');
+denetle((await r.text()).startsWith('%PDF'), 'içerik doğru');
+const etag = r.headers.get('ETag');
+r = await istek(ilk.url, { headers: { Range: 'bytes=0-3' } });
+denetle(r.status === 206 && (await r.text()) === '%PDF' && /^bytes 0-3\/\d+$/.test(r.headers.get('Content-Range')), 'aralıklı istek (Range) 206 döner');
+r = await istek(ilk.url, { headers: { 'If-None-Match': etag } });
+denetle(r.status === 304, 'değişmemiş dosya 304 döner');
+r = await istek(html.url);
+denetle(r.headers.get('Content-Type') === 'application/octet-stream' && /^attachment/.test(r.headers.get('Content-Disposition')), 'HTML dosyası indirme olarak, genel türle verilir');
+r = await istek('/dosya/101/sunum/olmayan1234/x.pdf');
+denetle(r.status === 404, 'olmayan dosya 404');
+r = await istek('/dosya/ayar/yetkililer.json/x');
+denetle(r.status === 404, 'ayar dosyasına /dosya/ üzerinden erişilemez');
+
+console.log('Yetkililer');
+const hoca = await yetki('hoca@ornek.com');
+r = await istek('/api/kaynak/yetkililer', { headers: hoca });
+denetle(r.status === 403, 'sahip olmayan yetkili listesini göremez');
+r = await istek('/api/kaynak/yetkililer', { method: 'PUT', headers: { ...sahip, 'Content-Type': 'application/json' }, body: JSON.stringify({ epostalar: ['Hoca@Ornek.com', 'hoca@ornek.com', ' '] }) });
+b = await r.json();
+denetle(r.status === 200 && b.epostalar.length === 1 && b.epostalar[0] === 'hoca@ornek.com', 'sahip yetkili ekler (tekrar ve boşluk temizlenir)');
+r = await istek('/api/kaynak/yetkililer', { method: 'PUT', headers: { ...sahip, 'Content-Type': 'application/json' }, body: JSON.stringify({ epostalar: ['bozuk'] }) });
+denetle(r.status === 400, 'geçersiz e-posta reddedilir');
+r = await istek('/api/kaynak/yetkililer', { method: 'PUT', headers: { ...hoca, 'Content-Type': 'application/json' }, body: JSON.stringify({ epostalar: ['hoca@ornek.com', 'baska@ornek.com'] }) });
+denetle(r.status === 403, 'yetkili hoca listeyi değiştiremez');
+r = await istek('/api/kaynak/ben', { headers: hoca });
+b = await r.json();
+denetle(b.yukleyebilir === true && b.sahip === false, 'eklenen hoca yükleyebilir ama sahip değil');
+r = await yukle(hoca, '205', 'materyal', 'Etkinlik.docx', new TextEncoder().encode('docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+const docx = (await r.json()).dosya;
+denetle(r.status === 201, 'yetkili hoca dosya yükler');
+r = await istek(docx.url);
+denetle(/^attachment/.test(r.headers.get('Content-Disposition')), 'Word dosyası indirme olarak verilir');
+r = await istek('/api/kaynak/kullanim', { headers: sahip });
+b = await r.json();
+denetle(b.adet === 4 && b.boyut > 0, 'sahip toplam kullanımı görür (ayar dosyası sayılmaz)');
+
+console.log('Silme');
+r = await istek('/api/kaynak?anahtar=' + encodeURIComponent(ilk.anahtar), { method: 'DELETE' });
+denetle(r.status === 401, 'jetonsuz silme 401');
+r = await istek('/api/kaynak?anahtar=' + encodeURIComponent('ayar/yetkililer.json'), { method: 'DELETE', headers: sahip });
+denetle(r.status === 400, 'ayar dosyası API ile silinemez');
+r = await istek('/api/kaynak?anahtar=' + encodeURIComponent(ilk.anahtar), { method: 'DELETE', headers: hoca });
+denetle(r.status === 200, 'yetkili dosya siler');
+r = await istek(ilk.url);
+denetle(r.status === 404, 'silinen dosya artık açılmaz');
+r = await istek('/api/kaynak/yetkililer', { method: 'PUT', headers: { ...sahip, 'Content-Type': 'application/json' }, body: JSON.stringify({ epostalar: [] }) });
+r = await yukle(hoca);
+denetle(r.status === 403, 'listeden çıkarılan hoca artık yükleyemez');
+// İlk istek + bilinmeyen kid testinin zorladığı bir yenileme; gerisi önbellekten
+denetle(sayac.anahtarIstegi === 2, 'Google anahtarları önbellekten kullanılır (' + sayac.anahtarIstegi + ' istek)');
+
+console.log(hata ? `\n${hata} denetim başarısız` : '\nHepsi geçti');
+process.exit(hata ? 1 : 0);

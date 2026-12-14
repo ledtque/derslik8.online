@@ -1,0 +1,337 @@
+// Ders kaynakları (sunum, okuma, materyal) için Cloudflare Worker.
+//
+// Site dist/ klasöründen statik olarak sunulmaya devam eder; bu Worker yalnız
+// /api/* ve /dosya/* isteklerini karşılar (wrangler.jsonc: run_worker_first).
+// Dosyalar R2'de (KAYNAK bağlaması) şu anahtarlarla durur:
+//   ders/<ders kodu>/<tür>/<kimlik>     tür: okuma | sunum | materyal
+//   ayar/yetkililer.json                yükleme izni verilen e-postalar
+//
+// Okuma herkese açıktır. Yükleme ve silme, sitedeki Google girişinin verdiği
+// Firebase kimlik jetonu (ID token) ile yapılır; jeton burada Google'ın açık
+// anahtarlarıyla doğrulanır ve e-posta, site sahibi ya da yetkililer
+// listesinde olmalıdır. Yetkililer listesini yalnız site sahibi değiştirir.
+
+const TURLER = ['okuma', 'sunum', 'materyal'];
+const DERS_KODU = /^[0-9A-Za-z_-]{1,16}$/;
+const KIMLIK = /^[0-9a-z]{8,40}$/;
+const YETKILI_ANAHTAR = 'ayar/yetkililer.json';
+const AD_UZUNLUK = 200;
+
+// Tarayıcıda doğrudan açılmasında sakınca olmayan türler; geri kalan her şey
+// indirme olarak verilir (yüklenen bir HTML/SVG sitenin adresinde çalışamaz).
+const YERINDE_ACILIR = new Set([
+  'application/pdf',
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif',
+  'video/mp4', 'video/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav',
+  'text/plain',
+]);
+// Etkin içerik taşıyabilen türler, indirilirken bile genel türle gönderilir.
+const TEHLIKELI_TUR = /html|svg|xml|javascript|ecmascript|x-sh|x-msdownload/i;
+
+const GUVENLIK = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+};
+
+export default {
+  async fetch(istek, env, ctx) {
+    const url = new URL(istek.url);
+    try {
+      if (url.pathname.startsWith('/dosya/')) return await dosyaSun(istek, env, url);
+      if (url.pathname === '/api/kaynak' || url.pathname.startsWith('/api/kaynak/')) return await api(istek, env, url);
+    } catch (e) {
+      if (e instanceof Hata) return json({ hata: e.message }, e.durum);
+      console.error('kaynak api', e && e.stack || e);
+      return json({ hata: 'Sunucu hatası' }, 500);
+    }
+    if (env.ASSETS) return env.ASSETS.fetch(istek);
+    return new Response('Bulunamadı', { status: 404 });
+  },
+};
+
+class Hata extends Error {
+  constructor(durum, mesaj) { super(mesaj); this.durum = durum; }
+}
+
+function json(veri, durum = 200, ek = {}) {
+  return new Response(JSON.stringify(veri), {
+    status: durum,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...GUVENLIK, ...ek },
+  });
+}
+
+// ------------------------------------------------------------------ API
+
+async function api(istek, env, url) {
+  const yol = url.pathname.replace(/^\/api\/kaynak\/?/, '');
+  const yontem = istek.method;
+
+  if (yol === '' && yontem === 'GET') return listele(env, url.searchParams.get('ders'));
+  if (yol === '' && yontem === 'POST') return yukle(istek, env, url);
+  if (yol === '' && yontem === 'DELETE') return sil(istek, env, url);
+  if (yol === 'ben' && yontem === 'GET') {
+    const k = await kullanici(istek, env, false);
+    if (!k) return json({ giris: false, yukleyebilir: false, sahip: false });
+    return json({ giris: true, eposta: k.eposta, yukleyebilir: await yetkiliMi(env, k.eposta), sahip: await sahipMi(env, k.eposta) });
+  }
+  if (yol === 'yetkililer' && yontem === 'GET') {
+    await sahipGerekli(istek, env);
+    return json({ epostalar: await yetkililer(env) });
+  }
+  if (yol === 'yetkililer' && yontem === 'PUT') {
+    await sahipGerekli(istek, env);
+    let govde;
+    try { govde = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
+    const liste = Array.isArray(govde && govde.epostalar) ? govde.epostalar : null;
+    if (!liste) throw new Hata(400, 'epostalar listesi gerekli');
+    const temiz = [...new Set(liste.map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+    const bozuk = temiz.filter((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 254);
+    if (bozuk.length) throw new Hata(400, 'Geçersiz e-posta: ' + bozuk.join(', '));
+    if (temiz.length > 200) throw new Hata(400, 'En fazla 200 yetkili eklenebilir');
+    temiz.sort();
+    await env.KAYNAK.put(YETKILI_ANAHTAR, JSON.stringify({ epostalar: temiz }), {
+      httpMetadata: { contentType: 'application/json' },
+    });
+    return json({ epostalar: temiz });
+  }
+  if (yol === 'kullanim' && yontem === 'GET') {
+    await sahipGerekli(istek, env);
+    let boyut = 0, adet = 0;
+    for await (const o of hepsiniListele(env, 'ders/')) { boyut += o.size; adet++; }
+    return json({ boyut, adet });
+  }
+  throw new Hata(404, 'Bulunamadı');
+}
+
+async function* hepsiniListele(env, onek, ekler) {
+  let cursor;
+  do {
+    const r = await env.KAYNAK.list({ prefix: onek, cursor, limit: 1000, include: ekler });
+    for (const o of r.objects) yield o;
+    cursor = r.truncated ? r.cursor : undefined;
+  } while (cursor);
+}
+
+function dosyaBilgisi(o) {
+  const m = o.customMetadata || {};
+  const [, ders, tur, kimlik] = o.key.split('/');
+  const ad = cozAd(m.ad) || kimlik;
+  return {
+    anahtar: o.key,
+    ders,
+    tur,
+    ad,
+    boyut: o.size,
+    tur_mime: (o.httpMetadata && o.httpMetadata.contentType) || '',
+    tarih: m.tarih || (o.uploaded ? new Date(o.uploaded).toISOString() : ''),
+    url: '/dosya/' + ders + '/' + tur + '/' + kimlik + '/' + encodeURIComponent(ad),
+  };
+}
+
+async function listele(env, ders) {
+  if (!ders || !DERS_KODU.test(ders)) throw new Hata(400, 'Geçersiz ders kodu');
+  const dosyalar = [];
+  for await (const o of hepsiniListele(env, 'ders/' + ders + '/', ['customMetadata', 'httpMetadata'])) {
+    const b = dosyaBilgisi(o);
+    if (TURLER.includes(b.tur)) dosyalar.push(b);
+  }
+  dosyalar.sort((a, b) => (a.tarih < b.tarih ? 1 : a.tarih > b.tarih ? -1 : 0));
+  // Kısa süre önbellekte durabilir: yeni dosya en geç bir dakikada görünür
+  return json({ dosyalar }, 200, { 'Cache-Control': 'public, max-age=30' });
+}
+
+async function yukle(istek, env, url) {
+  const k = await kullanici(istek, env, true);
+  if (!(await yetkiliMi(env, k.eposta))) throw new Hata(403, 'Bu hesabın dosya yükleme izni yok');
+  const ders = url.searchParams.get('ders') || '';
+  const tur = url.searchParams.get('tur') || '';
+  const ad = temizAd(url.searchParams.get('ad') || '');
+  if (!DERS_KODU.test(ders)) throw new Hata(400, 'Geçersiz ders kodu');
+  if (!TURLER.includes(tur)) throw new Hata(400, 'Geçersiz kaynak türü');
+  if (!ad) throw new Hata(400, 'Dosya adı gerekli');
+  if (!istek.body) throw new Hata(400, 'Dosya boş');
+  const uzunluk = Number(istek.headers.get('Content-Length') || '0');
+  if (!uzunluk) throw new Hata(411, 'Dosya boyutu bilinmiyor');
+
+  const kimlik = Date.now().toString(36) + rastgele(8);
+  const anahtar = 'ders/' + ders + '/' + tur + '/' + kimlik;
+  const mime = (istek.headers.get('Content-Type') || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+  const tarih = new Date().toISOString();
+  const o = await env.KAYNAK.put(anahtar, istek.body, {
+    httpMetadata: { contentType: mime || 'application/octet-stream' },
+    customMetadata: { ad: encodeURIComponent(ad), yukleyen: k.eposta, tarih },
+  });
+  return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: { ad: encodeURIComponent(ad), tarih }, httpMetadata: { contentType: mime } }) }, 201);
+}
+
+async function sil(istek, env, url) {
+  const k = await kullanici(istek, env, true);
+  if (!(await yetkiliMi(env, k.eposta))) throw new Hata(403, 'Bu hesabın dosya silme izni yok');
+  const anahtar = url.searchParams.get('anahtar') || '';
+  const p = anahtar.split('/');
+  if (p.length !== 4 || p[0] !== 'ders' || !DERS_KODU.test(p[1]) || !TURLER.includes(p[2]) || !KIMLIK.test(p[3])) {
+    throw new Hata(400, 'Geçersiz dosya');
+  }
+  await env.KAYNAK.delete(anahtar);
+  return json({ silindi: anahtar });
+}
+
+// ------------------------------------------------------------ Dosya sunma
+
+async function dosyaSun(istek, env, url) {
+  if (istek.method !== 'GET' && istek.method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', ...GUVENLIK } });
+  // /dosya/<ders>/<tür>/<kimlik>/<ad>  (sondaki ad yalnız okunaklı adres için)
+  const p = url.pathname.split('/').slice(2);
+  if (p.length < 3 || !DERS_KODU.test(p[0]) || !TURLER.includes(p[1]) || !KIMLIK.test(p[2])) {
+    return new Response('Bulunamadı', { status: 404, headers: GUVENLIK });
+  }
+  const anahtar = 'ders/' + p[0] + '/' + p[1] + '/' + p[2];
+  const o = istek.method === 'HEAD'
+    ? await env.KAYNAK.head(anahtar)
+    : await env.KAYNAK.get(anahtar, { range: istek.headers, onlyIf: istek.headers });
+  if (!o) return new Response('Dosya bulunamadı ya da silinmiş', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...GUVENLIK } });
+
+  const mime = ((o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream').toLowerCase();
+  const ad = cozAd(o.customMetadata && o.customMetadata.ad) || p[2];
+  const yerinde = YERINDE_ACILIR.has(mime);
+  const h = new Headers(GUVENLIK);
+  h.set('Content-Type', TEHLIKELI_TUR.test(mime) ? 'application/octet-stream' : mime + (mime === 'text/plain' ? '; charset=utf-8' : ''));
+  h.set('Content-Disposition', (yerinde ? 'inline' : 'attachment') + '; ' + dispositionAdi(ad));
+  h.set('Cache-Control', 'public, max-age=86400');
+  h.set('ETag', o.httpEtag);
+  h.set('Last-Modified', new Date(o.uploaded).toUTCString());
+  h.set('Accept-Ranges', 'bytes');
+
+  // onlyIf koşulu tutmadıysa gövde gelmez: 304 (değişmedi) ya da 412
+  if (istek.method === 'GET' && !('body' in o)) {
+    const durum = istek.headers.has('If-None-Match') || istek.headers.has('If-Modified-Since') ? 304 : 412;
+    return new Response(null, { status: durum, headers: h });
+  }
+  if (istek.method === 'HEAD') {
+    h.set('Content-Length', String(o.size));
+    return new Response(null, { status: 200, headers: h });
+  }
+  let durum = 200;
+  if (o.range && istek.headers.has('Range')) {
+    const r = o.range;
+    const bas = 'suffix' in r ? o.size - r.suffix : (r.offset || 0);
+    const uz = 'suffix' in r ? r.suffix : (r.length != null ? r.length : o.size - bas);
+    h.set('Content-Range', 'bytes ' + bas + '-' + (bas + uz - 1) + '/' + o.size);
+    h.set('Content-Length', String(uz));
+    durum = 206;
+  } else {
+    h.set('Content-Length', String(o.size));
+  }
+  return new Response(o.body, { status: durum, headers: h });
+}
+
+function dispositionAdi(ad) {
+  const ascii = ad.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  return 'filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(ad);
+}
+
+// ----------------------------------------------------------- Kimlik/izin
+
+// Sahip adresi yapılandırmada düz yazılmaz; e-postanın SHA-256 özeti karşılaştırılır
+async function sahipMi(env, eposta) {
+  const ozetler = String(env.KAYNAK_SAHIP_OZET || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  if (!eposta || !ozetler.length) return false;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(eposta));
+  return ozetler.includes([...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''));
+}
+
+async function yetkililer(env) {
+  const o = await env.KAYNAK.get(YETKILI_ANAHTAR);
+  if (!o) return [];
+  try { const v = JSON.parse(await o.text()); return Array.isArray(v.epostalar) ? v.epostalar : []; } catch { return []; }
+}
+
+async function yetkiliMi(env, eposta) {
+  if (!eposta) return false;
+  if (await sahipMi(env, eposta)) return true;
+  return (await yetkililer(env)).includes(eposta);
+}
+
+async function sahipGerekli(istek, env) {
+  const k = await kullanici(istek, env, true);
+  if (!(await sahipMi(env, k.eposta))) throw new Hata(403, 'Bu işlemi yalnız site sahibi yapabilir');
+  return k;
+}
+
+// Authorization: Bearer <Firebase ID token>. zorunlu değilse jeton yokken null döner.
+async function kullanici(istek, env, zorunlu) {
+  const m = /^Bearer\s+(\S+)$/i.exec(istek.headers.get('Authorization') || '');
+  if (!m) { if (zorunlu) throw new Hata(401, 'Giriş gerekli'); return null; }
+  const p = await jetonDogrula(m[1], env);
+  if (!p) throw new Hata(401, 'Oturum geçersiz ya da süresi dolmuş; sayfayı yenileyip tekrar dene');
+  return { eposta: p.email, uid: p.sub };
+}
+
+// Firebase ID token doğrulaması (RS256, Google'ın securetoken anahtarları):
+// https://firebase.google.com/docs/auth/admin/verify-id-tokens#verify_id_tokens_using_a_third-party_jwt_library
+const ANAHTAR_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+let anahtarOnbellek = { bitis: 0, anahtarlar: null };
+
+async function googleAnahtarlari(yenile) {
+  if (!yenile && anahtarOnbellek.anahtarlar && Date.now() < anahtarOnbellek.bitis) return anahtarOnbellek.anahtarlar;
+  const r = await fetch(ANAHTAR_URL);
+  if (!r.ok) throw new Error('Google anahtarları alınamadı: ' + r.status);
+  const v = await r.json();
+  const yas = Number((/max-age=(\d+)/.exec(r.headers.get('Cache-Control') || '') || [])[1] || 3600);
+  anahtarOnbellek = { bitis: Date.now() + Math.min(yas, 6 * 3600) * 1000, anahtarlar: v.keys || [] };
+  return anahtarOnbellek.anahtarlar;
+}
+
+function b64url(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const b = atob(s);
+  const u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  return u;
+}
+
+async function jetonDogrula(jeton, env) {
+  const proje = env.FIREBASE_PROJE;
+  if (!proje) throw new Error('FIREBASE_PROJE tanımlı değil');
+  const parca = jeton.split('.');
+  if (parca.length !== 3) return null;
+  let baslik, yuk;
+  try {
+    baslik = JSON.parse(new TextDecoder().decode(b64url(parca[0])));
+    yuk = JSON.parse(new TextDecoder().decode(b64url(parca[1])));
+  } catch { return null; }
+  if (baslik.alg !== 'RS256' || !baslik.kid) return null;
+
+  let jwk = (await googleAnahtarlari(false)).find((k) => k.kid === baslik.kid);
+  if (!jwk) jwk = (await googleAnahtarlari(true)).find((k) => k.kid === baslik.kid);
+  if (!jwk) return null;
+  const anahtar = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const gecerli = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', anahtar, b64url(parca[2]),
+    new TextEncoder().encode(parca[0] + '.' + parca[1]));
+  if (!gecerli) return null;
+
+  const simdi = Math.floor(Date.now() / 1000), pay = 60;
+  if (yuk.aud !== proje || yuk.iss !== 'https://securetoken.google.com/' + proje) return null;
+  if (!(yuk.exp > simdi - pay) || !(yuk.iat <= simdi + pay) || !(yuk.auth_time <= simdi + pay)) return null;
+  if (typeof yuk.sub !== 'string' || !yuk.sub) return null;
+  if (typeof yuk.email !== 'string' || yuk.email_verified !== true) return null;
+  return { ...yuk, email: yuk.email.toLowerCase() };
+}
+
+// --------------------------------------------------------------- Yardımcı
+
+function temizAd(ad) {
+  return String(ad).normalize('NFC').replace(/[\u0000-\u001f\u007f/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, AD_UZUNLUK);
+}
+function cozAd(s) {
+  if (!s) return '';
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+function rastgele(n) {
+  const b = new Uint8Array(n);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => (x % 36).toString(36)).join('');
+}

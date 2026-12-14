@@ -1,6 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "d8",
+  // Statik site dist/'ten sunulur; Worker yalnız ders kaynakları API'si ve
+  // dosya indirme adreslerini karşılar (src/worker.js).
+  "main": "src/worker.js",
   "compatibility_date": "2026-06-04",
   "observability": {
     "enabled": true
@@ -9,7 +12,24 @@
     "command": "npm run build"
   },
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/dosya/*"]
+  },
+  // Ders kaynakları deposu. Bucket Cloudflare panelinde (R2) bu adla
+  // oluşturulmalıdır; yoksa yayın başarısız olur.
+  "r2_buckets": [
+    {
+      "binding": "KAYNAK",
+      "bucket_name": "derslik8-kaynaklar"
+    }
+  ],
+  "vars": {
+    // Kimlik jetonlarının doğrulandığı Firebase projesi
+    "FIREBASE_PROJE": "derslik8-online",
+    // Yetkililer listesini yönetebilen hesap(lar): küçük harfli e-postanın
+    // SHA-256 özeti (onaltılık), birden çoksa virgülle ayrılır
+    "KAYNAK_SAHIP_OZET": "cdcf29c35e88c242caf485905ef1ec7f89498c832288f2c8b0d744f43c746fba"
   },
   "compatibility_flags": [
     "nodejs_compat"
