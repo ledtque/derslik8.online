@@ -15058,8 +15058,8 @@ window.d8DersGunuKaydir=function(yumusak){
   var API = '/api/kaynak';
   /* Sunucudaki türler: sunum ve materyal "Ders Materyalleri", okuma "Önerilen Okumalar" sekmesinde */
   var SEKMELER = [
-    { k: 'materyal', ad: 'Ders Materyalleri', turler: ['materyal', 'sunum'], bos: 'Bu ders için henüz materyal eklenmedi.' },
-    { k: 'okuma', ad: 'Önerilen Okumalar', turler: ['okuma'], bos: 'Bu ders için henüz okuma eklenmedi.' }
+    { k: 'materyal', ad: 'Ders Materyalleri', kisa: 'Materyaller', turler: ['materyal', 'sunum'], bos: 'Bu ders için henüz materyal eklenmedi.' },
+    { k: 'okuma', ad: 'Önerilen Okumalar', kisa: 'Okumalar', turler: ['okuma'], bos: 'Bu ders için henüz okuma eklenmedi.' }
   ];
   var INDIR = '<svg class="d8-si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 19.5h14"/></svg>';
   var ATAS = '<svg class="d8-si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg>';
@@ -15201,7 +15201,8 @@ window.d8DersGunuKaydir=function(yumusak){
 
   function icerik(kod) {
     var c = liste[kod] || {};
-    var h = '<div class="dk-sekmeler" role="tablist" aria-label="Kaynak türü">' + SEKMELER.map(function (s) {
+    /* Bölüm başlığı sekmelerin kendisi: "Kaynaklar" başlığı ayrıca yazılmaz */
+    var h = '<div class="dk-sekmeler" role="tablist" aria-label="Kaynaklar">' + ikon('klasor') + SEKMELER.map(function (s) {
       var n = sekmeDosyalari(kod, s.k).length, sayi = n ? String(n) : '';
       if (s.k === 'okuma') {
         var ol = okumaListesi(kod);
@@ -15212,7 +15213,7 @@ window.d8DersGunuKaydir=function(yumusak){
         }
       }
       return '<button type="button" role="tab" class="dk-sekme' + (sekme === s.k ? ' on' : '') + '" aria-selected="' + (sekme === s.k) + '" data-sekme="' + s.k + '">' +
-        s.ad + (sayi ? '<small>' + sayi + '</small>' : '') + '</button>';
+        '<span class="dk-tam">' + s.ad + '</span><span class="dk-kisa">' + s.kisa + '</span>' + (sayi ? '<small>' + sayi + '</small>' : '') + '</button>';
     }).join('') + '</div>';
     if (ben.yukleyebilir) h += yuklemeAlani(kod);
     if (!c.dosyalar && !c.hata) return h + '<div class="dk-bos">Kaynaklar yükleniyor…</div>';
@@ -15329,7 +15330,7 @@ window.d8DersGunuKaydir=function(yumusak){
       baglaSurukle(b);
     }
     var say = ((liste[kod] || {}).dosyalar || []).length;
-    b.innerHTML = '<h3>' + ikon('klasor') + 'Kaynaklar' + (say ? ' <span class="dk-say">' + say + '</span>' : '') + '</h3>' + icerik(kod);
+    b.innerHTML = icerik(kod);
     isaretle(kod);
     var btn = document.querySelector('#modal .dp-kaynak-btn');
     if (btn) {
