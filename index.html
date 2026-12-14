@@ -14733,13 +14733,36 @@ window.d8DersGunuKaydir=function(yumusak){
 
     /* 5. Haftalar: "1. Hafta" yerine yalnız numara; sınav etiketleri */
     var tablo = kap.querySelector('.hafta-table');
-    if (!tablo) return;
+    if (!tablo) { degerlendirmeyiTasi(kap); return; }
     var satirlar = [].slice.call(tablo.querySelectorAll('tbody tr'));
     satirlar.forEach(function (tr) {
       var ilkHucre = tr.children[0], tn = ilkHucre && ilkHucre.firstChild;
       if (tn && tn.nodeType === 3) tn.nodeValue = tn.nodeValue.replace(/^\s*(\d+)\.\s*Hafta\s*/, '$1');
     });
     if (hepsiSinav && tabloVar) sinavCipleri(kod, olcutler, tablo, satirlar, admin);
+    degerlendirmeyiTasi(kap);
+  }
+
+  /* 6. Değerlendirme (sınav çipleri ya da sınav dışı ölçütler) izlencedeki gibi "Ders hakkında"nın
+     en altına "Değerlendirme" başlığıyla taşınır; konu tablosunun altı sade kalır. */
+  function degerlendirmeyiTasi(kap) {
+    var deg = [].slice.call(kap.querySelectorAll(':scope > .modal-section.dp-degerlendirme'))[0];
+    if (!deg) {
+      var cipler = kap.querySelector('.dp-sinavlar');
+      if (!cipler) return;
+      deg = document.createElement('div');
+      deg.className = 'modal-section';
+      deg.innerHTML = '<h3>Değerlendirme</h3>';
+      deg.appendChild(cipler);
+      var tamam = kap.querySelector('.dp-tamam');
+      if (tamam) deg.appendChild(tamam);
+    }
+    var ik = deg.querySelector('h3 .d8-si'); if (ik) ik.remove();
+    var det = [].slice.call(kap.querySelectorAll(':scope > details.dp-hakkinda')).filter(function (x) {
+      var sp = x.querySelector('summary span'); return sp && sp.textContent === 'Ders hakkında';
+    })[0];
+    if (det) { deg.classList.remove('modal-section'); deg.classList.add('dp-alt'); det.appendChild(deg); }
+    else { kap.appendChild(deg); katla([deg], 'kaynaklar', 'Ders hakkında', ''); }
   }
 
   function ilerlemeGorunumu(b) {
@@ -14861,6 +14884,11 @@ window.d8DersGunuKaydir=function(yumusak){
     var det = document.createElement('details');
     det.className = 'modal-section dp-hakkinda';
     det.innerHTML = '<summary>' + d8Ikon(ikon) + '<span>' + baslik + '</span>' + (alt ? '<small>' + alt + '</small>' : '') + '</summary>';
+    /* İçindeki bir düğmeye (ör. sınav çipi) basınca pencere yeniden çizilir; kutu açıksa açık kalsın */
+    var acik = window._dpAcikKutular = window._dpAcikKutular || {};
+    var anahtar = (window._d8CurrentModalKod || '') + '|' + baslik;
+    det.open = !!acik[anahtar];
+    det.addEventListener('toggle', function () { acik[anahtar] = det.open; });
     liste[0].parentNode.insertBefore(det, liste[0]);
     liste.forEach(function (b) { b.classList.remove('modal-section'); b.classList.add('dp-alt'); det.appendChild(b); });
   }

@@ -217,9 +217,17 @@ async function sekmeler(pg, mobil) {
     denetle(await pg.evaluate(() => {
       const d = [...document.querySelectorAll('#content-izlence details.dp-hakkinda')].find((x) => /Ders hakkında/.test(x.querySelector('summary').textContent));
       const son = d && [...d.querySelectorAll(':scope > .dp-alt')].pop();
-      return !!son && son.querySelector('h3').textContent.trim() === 'Önerilen Kaynaklar' && son.querySelectorAll('li').length > 0;
-    }), 'izlencenin kaynak listesi "Ders hakkında"nın en altında');
+      const alt = d ? [...d.querySelectorAll(':scope > .dp-alt')] : [];
+      const kaynak = alt.find((x) => x.querySelector('h3') && x.querySelector('h3').textContent.trim() === 'Önerilen Kaynaklar');
+      return !!kaynak && kaynak.querySelectorAll('li').length > 0 && alt.indexOf(kaynak) === alt.length - 2;
+    }), 'izlencenin kaynak listesi "Ders hakkında"da, Değerlendirme\'den hemen önce');
     denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-sekme').length === 2), 'Kaynaklar iki sekmeli');
+    denetle(await pg.evaluate(() => {
+      const d = [...document.querySelectorAll('#content-izlence details.dp-hakkinda')].find((x) => x.querySelector('summary span').textContent === 'Ders hakkında');
+      const son = d && [...d.querySelectorAll(':scope > .dp-alt')].pop();
+      return !!son && son.querySelector('h3').textContent.trim() === 'Değerlendirme' && son.querySelectorAll('.dp-cip').length === 2 &&
+        !document.querySelector('#content-izlence > .modal-section:not(details) .dp-sinavlar');
+    }), 'sınavlar "Ders hakkında" içinde, en altta "Değerlendirme" başlığıyla');
     denetle(await pg.evaluate(() => (document.querySelector('#dk-kaynak .dk-hafta') || {}).textContent === '2. hafta'), 'materyal listesinde hafta çizgisi var');
     const ek = await pg.evaluate(() => [...document.querySelectorAll('.hafta-table tbody tr')].map((tr) => !!tr.querySelector('.dk-ek')));
     denetle(ek[1] === true && ek.filter(Boolean).length === 1, 'konu tablosunda yalnız 2. haftada ataş var');
