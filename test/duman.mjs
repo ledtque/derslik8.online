@@ -208,6 +208,10 @@ async function sekmeler(pg, mobil) {
     const adlar = await kaynaklar(pg);
     denetle(adlar.length === 2 && /^1\. Hafta/.test(adlar[0]) && adlar[1] === 'Hafta 2 ek okuma.pdf', 'aynı haftadaki dosyalar kendi adlarıyla listeleniyor');
     denetle(!(await pg.evaluate(() => window.__xss)), 'dosya adındaki HTML çalışmıyor (kaçışlı)');
+    const indirA = await pg.evaluate(() => { const a = document.querySelector('#dk-kaynak .dk-dosya a.dk-indir'); return a ? a.getAttribute('href') : ''; });
+    denetle(/\?indir=1$/.test(indirA), 'her dosyada indirme düğmesi var');
+    denetle(await pg.evaluate(() => !/Ara|Oca|Şub/.test(document.querySelector('#dk-kaynak .dk-dosya .dk-bilgi').textContent)), 'satırda tarih yok, yalnız boyut');
+    denetle(await pg.evaluate(() => !document.querySelector('#dk-kaynak .dk-bos-hafta')), 'öğrenci boş haftaları görmüyor');
     denetle(!(await pg.isVisible('#dk-kaynak .dk-yukle')) && !(await pg.isVisible('#dk-kaynak .dk-sil')), 'öğrenci yükleme/silme düğmesi görmüyor');
     denetle(await pg.evaluate(() => !document.querySelector('#modal a[href*="drive.google.com"]')), 'ders penceresinde Drive bağlantısı yok');
     denetle(await pg.evaluate(() => {
@@ -231,15 +235,15 @@ async function sekmeler(pg, mobil) {
     denetle(okuma.liste > 0 && okuma.soluk === okuma.liste && okuma.sayac === '0/' + okuma.liste, 'okuma listesinin tamamı soluk görünüyor (' + okuma.sayac + ')');
     denetle(okuma.ekle === 0, 'öğrenci soluk okumalarda "Dosya ekle" görmüyor');
     await pg.click('#dk-kaynak .dk-kilitli a');
-    denetle(await pg.isVisible('#dk-kaynak .dk-kod input'), 'kodsuz dokununca sınıf kodu soruluyor');
+    denetle(await pg.isVisible('#dk-kod-perde .dk-kod input'), 'kodsuz dokununca ekranın ortasında kod penceresi açılıyor');
     const dogrudan = await pg.evaluate(async () => (await fetch(document.querySelector('#dk-kaynak .dk-kilitli a').getAttribute('href'))).status);
     denetle(dogrudan === 403, 'kilitli dosyanın düz adresi açılmıyor (403)');
-    await pg.fill('#dk-kaynak .dk-kod input', 'yanlis kod');
-    await Promise.all([pg.waitForEvent('popup').catch(() => null), pg.click('#dk-kaynak .dk-kod button')]);
-    await pg.waitForSelector('#dk-kaynak .dk-kod-hata', { timeout: 5000 }).catch(() => {});
-    denetle(/yanlış/i.test(await pg.textContent('#dk-kaynak .dk-kod-hata').catch(() => '')), 'yanlış kod uyarısı gösteriliyor');
-    await pg.fill('#dk-kaynak .dk-kod input', 'maarif 2026');
-    const [sekme] = await Promise.all([pg.waitForEvent('popup'), pg.click('#dk-kaynak .dk-kod button')]);
+    await pg.fill('#dk-kod-perde .dk-kod input', 'yanlis kod');
+    await Promise.all([pg.waitForEvent('popup').catch(() => null), pg.click('#dk-kod-perde .dk-kod-ac')]);
+    await pg.waitForSelector('#dk-kod-perde .dk-kod-hata', { timeout: 5000 }).catch(() => {});
+    denetle(/yanlış/i.test(await pg.textContent('#dk-kod-perde .dk-kod-hata').catch(() => '')), 'yanlış kod uyarısı gösteriliyor');
+    await pg.fill('#dk-kod-perde .dk-kod input', 'maarif 2026');
+    const [sekme] = await Promise.all([pg.waitForEvent('popup'), pg.click('#dk-kod-perde .dk-kod-ac')]);
     await sekme.waitForURL(/imza=/, { timeout: 5000 }).catch(() => {});
     denetle(/imza=/.test(sekme.url()) && /kitap icerigi/.test(await sekme.textContent('body').catch(() => '')), 'doğru kodla dosya yeni sekmede açılıyor');
     await sekme.close();
@@ -259,7 +263,6 @@ async function sekmeler(pg, mobil) {
     await pg.evaluate(() => window.d8KaynaklaraGit('101'));
     await pg.waitForSelector('#dk-kaynak .dk-yukle', { timeout: 5000 }).catch(() => {});
     denetle(await pg.isVisible('#dk-kaynak .dk-yukle'), 'sahip yükleme alanını görüyor');
-    await pg.selectOption('#dk-kaynak .dk-hafta-sec', '4');
     const [secim] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dk-kaynak .dk-sec')]);
     // Seçim penceresi açıkken liste yeniden çizilse de seçim kaybolmamalı
     await pg.evaluate(() => window.renderIzlenceContent('101'));
@@ -267,12 +270,27 @@ async function sekmeler(pg, mobil) {
     await pg.waitForFunction(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].some((x) => x.textContent === 'Makale – Öğrenme.pdf'), null, { timeout: 5000 }).catch(() => {});
     const adlar = await kaynaklar(pg);
     denetle(adlar.includes('Makale – Öğrenme.pdf'), 'yüklenen dosya listeye eklendi');
-    denetle(await pg.evaluate(() => { const h = document.getElementById('dk-hafta-4'); return !!h && /Makale/.test(h.nextElementSibling.textContent); }), 'seçilen haftanın (4) altında listeleniyor');
+    const altinda = (w, ad) => pg.evaluate(([w, ad]) => { let x = document.getElementById('dk-hafta-' + w); while ((x = x && x.nextElementSibling) && !x.classList.contains('dk-hafta')) if (x.textContent.includes(ad)) return true; return false; }, [w, ad]);
+    denetle(await altinda(0, 'Makale – Öğrenme.pdf'), 'hafta seçmeden yüklenen dosya Genel\'e düşüyor');
+    denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-hafta[data-hafta]').length === 1 + izlenceler['101'].haftalar.length), 'yetkiliye bütün haftalar bırakma yeri olarak görünüyor');
+    // Satırı sürükleyip 4. haftanın başlığına bırak
+    const tasi = await pg.evaluateHandle(() => new DataTransfer());
+    const satir = pg.locator('#dk-kaynak li.dk-dosya', { hasText: 'Makale – Öğrenme.pdf' });
+    await satir.dispatchEvent('dragstart', { dataTransfer: tasi });
+    for (const ev of ['dragenter', 'dragover', 'drop']) await pg.dispatchEvent('#dk-hafta-4', ev, { dataTransfer: tasi });
+    await satir.dispatchEvent('dragend', { dataTransfer: tasi }).catch(() => {});
+    await pg.waitForFunction(() => { const h = document.getElementById('dk-hafta-4'); return h && /Makale/.test(h.nextElementSibling ? h.nextElementSibling.textContent : ''); }, null, { timeout: 5000 }).catch(() => {});
+    denetle(await altinda(4, 'Makale – Öğrenme.pdf'), 'sürüklenen dosya 4. haftaya taşındı');
     denetle(await pg.evaluate(() => !!document.querySelectorAll('.hafta-table tbody tr')[3].querySelector('.dk-ek')), 'konu tablosunda 4. haftaya ataş geldi');
+    // Bilgisayardan dosyayı doğrudan 3. haftanın başlığına bırak
+    const dosyaDT = await pg.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['%PDF hafta3'], 'Hafta3 notu.pdf', { type: 'application/pdf' })); return d; });
+    for (const ev of ['dragenter', 'dragover', 'drop']) await pg.dispatchEvent('#dk-hafta-3', ev, { dataTransfer: dosyaDT });
+    await pg.waitForFunction(() => { const h = document.getElementById('dk-hafta-3'); return h && /Hafta3 notu/.test(h.nextElementSibling ? h.nextElementSibling.textContent : ''); }, null, { timeout: 5000 }).catch(() => {});
+    denetle(await altinda(3, 'Hafta3 notu.pdf'), 'haftanın başlığına bırakılan dosya o haftaya yükleniyor');
     const href = await pg.evaluate(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya a')].find((a) => /Makale/.test(a.textContent)).getAttribute('href'));
     const acilis = await pg.evaluate(async (h) => { const r = await fetch(h); return r.status + ' ' + r.headers.get('content-type') + ' ' + (await r.text()); }, href);
     denetle(acilis === '200 application/pdf %PDF-1.4 makale', 'yüklenen dosya açılıyor');
-    const once = adlar.length;
+    const once = (await kaynaklar(pg)).length;
     await pg.click('#dk-kaynak .dk-sil >> nth=0');
     await pg.click('#dk-kaynak .dk-sil.dk-emin');
     await pg.waitForFunction((n) => document.querySelectorAll('#dk-kaynak .dk-dosya').length === n - 1, once, { timeout: 5000 }).catch(() => {});
