@@ -208,7 +208,11 @@ async function sekmeler(pg, mobil) {
     denetle(!(await pg.evaluate(() => window.__xss)), 'dosya adındaki HTML çalışmıyor (kaçışlı)');
     denetle(!(await pg.isVisible('#dk-kaynak .dk-yukle')) && !(await pg.isVisible('#dk-kaynak .dk-sil')), 'öğrenci yükleme/silme düğmesi görmüyor');
     denetle(await pg.evaluate(() => !document.querySelector('#modal a[href*="drive.google.com"]')), 'ders penceresinde Drive bağlantısı yok');
-    denetle(await pg.evaluate(() => [...document.querySelectorAll('#content-izlence details.dp-hakkinda summary span')].some((x) => x.textContent === 'İzlencedeki Kitaplar')), 'kitap listesi "İzlencedeki Kitaplar" olarak katlanmış');
+    denetle(await pg.evaluate(() => {
+      const d = [...document.querySelectorAll('#content-izlence details.dp-hakkinda')].find((x) => /Ders hakkında/.test(x.querySelector('summary').textContent));
+      const son = d && [...d.querySelectorAll(':scope > .dp-alt')].pop();
+      return !!son && son.querySelector('h3').textContent.trim() === 'Önerilen Kaynaklar' && son.querySelectorAll('li').length > 0;
+    }), 'izlencenin kaynak listesi "Ders hakkında"nın en altında');
     denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-sekme').length === 2), 'Kaynaklar iki sekmeli');
     denetle(await pg.evaluate(() => (document.querySelector('#dk-kaynak .dk-hafta') || {}).textContent === '2. hafta'), 'materyal listesinde hafta çizgisi var');
     const ek = await pg.evaluate(() => [...document.querySelectorAll('.hafta-table tbody tr')].map((tr) => !!tr.querySelector('.dk-ek')));
