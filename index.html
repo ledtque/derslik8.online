@@ -15292,7 +15292,7 @@ window.d8DersGunuKaydir=function(yumusak){
       '</div>';
   }
 
-  /* Haftalık konu tablosu: materyali olan haftanın konusunun yanında küçük ataş ve sayı */
+  /* Haftalık konu tablosu: materyali olan haftanın numarası ve "işlendi" işaretinin yanında mavi ataş (ve sayı) */
   function isaretle(kod) {
     var kap = document.getElementById('content-izlence');
     var tablo = kap && kap.querySelector('.hafta-table');
@@ -15300,7 +15300,7 @@ window.d8DersGunuKaydir=function(yumusak){
     [].forEach.call(tablo.querySelectorAll('.dk-ek'), function (x) { x.remove(); });
     var say = haftaSayaci(kod);
     [].forEach.call(tablo.querySelectorAll('tbody tr'), function (tr, i) {
-      var n = say[i + 1], hucre = tr.children[1];
+      var n = say[i + 1], hucre = tr.children[0];
       if (!n || !hucre) return;
       var b = document.createElement('button');
       b.type = 'button';

@@ -1408,10 +1408,10 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .modal-section ul.dk-liste li.dk-hafta.dk-vurgu{animation:dkHafta 1.6s ease}
 @keyframes dkHafta{0%,50%{color:var(--accent)}100%{color:var(--muted)}}
 .dk-hafta-sec{min-width:0;max-width:100%;flex:0 1 auto;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--white);color:var(--text);font:600 12px Sora,system-ui,sans-serif}
-/* Konu tablosundaki ataş: metnin ardında, soluk */
-.dk-ek{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:1px 4px;border:none;background:none;border-radius:6px;color:var(--muted);font:600 11px Sora,system-ui,sans-serif;vertical-align:middle;cursor:pointer;opacity:.75}
-.dk-ek .d8-si{width:13px;height:13px}
-.dk-ek:hover,.dk-ek:focus-visible{opacity:1;color:var(--navy);background:color-mix(in srgb,var(--navy) 8%,transparent)}
+/* Konu tablosundaki ataş: hafta numarası ve işlendi işaretinin yanında, mavi */
+.dk-ek{display:inline-flex;align-items:center;gap:1px;margin-left:4px;padding:1px 3px;border:none;background:none;border-radius:6px;color:var(--navy);font:700 10.5px Sora,system-ui,sans-serif;vertical-align:middle;cursor:pointer}
+.dk-ek .d8-si{width:14px;height:14px;margin:0}
+.dk-ek:hover,.dk-ek:focus-visible{background:color-mix(in srgb,var(--navy) 10%,transparent)}
 .dk-kaynak{scroll-margin-top:12px;border-radius:12px;transition:box-shadow .3s}
 .dk-kaynak h3{display:flex;align-items:center;gap:6px}
 .dk-kaynak h3 .d8-si{width:14px;height:14px}

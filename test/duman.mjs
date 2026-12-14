@@ -223,6 +223,7 @@ async function sekmeler(pg, mobil) {
     denetle(await pg.evaluate(() => (document.querySelector('#dk-kaynak .dk-hafta') || {}).textContent === '2. hafta'), 'materyal listesinde hafta çizgisi var');
     const ek = await pg.evaluate(() => [...document.querySelectorAll('.hafta-table tbody tr')].map((tr) => !!tr.querySelector('.dk-ek')));
     denetle(ek[1] === true && ek.filter(Boolean).length === 1, 'konu tablosunda yalnız 2. haftada ataş var');
+    denetle(await pg.evaluate(() => !!document.querySelectorAll('.hafta-table tbody tr')[1].children[0].querySelector('.dk-ek')), 'ataş hafta numarasının yanında');
     // Sınıfa özel okuma: kodsuz dokununca kod formu, doğru kodla imzalı adresten açılır
     await pg.click('#dk-kaynak .dk-sekme[data-sekme=okuma]');
     denetle(await pg.isVisible('#dk-kaynak .dk-kilitli .dk-kilitli-isaret'), 'kilitli okuma kilit simgesiyle listeleniyor');
