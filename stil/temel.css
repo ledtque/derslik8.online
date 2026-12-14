@@ -396,8 +396,6 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
   #modal.dp-sade .dp-baglar .dp-bag{width:auto;height:28px;padding:0 10px;gap:6px;border-radius:999px;font-size:12px;font-weight:600}
   #modal.dp-sade .dp-bag-ad{display:inline}
 }
-.dp-bag .dp-drive{width:15px;height:15px}
-.dp-bag.dp-yok .dp-drive{filter:grayscale(1)}
 /* Telefon programı: devam eden ders belirgin, biten dersler soluk */
 #mobile-schedule .mob-lesson-card.mob-current,[id^="mobile-schedule-"] .mob-lesson-card.mob-current{outline:0;box-shadow:none!important;background:color-mix(in srgb,var(--navy) 6%,var(--white))!important;position:relative;border-bottom-color:transparent!important}
 [id^="mobile-schedule-"] .mob-lesson-card.mob-current::after{display:none!important}

@@ -7,6 +7,8 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
+import worker from '../src/worker.js';
+import { SahteR2, jeton } from './kaynak-taklit.mjs';
 
 const KOK = 'dist';
 const TUR = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
@@ -82,13 +84,14 @@ const PROGRAM = {
   notlar: { s1: [{ id: 'n1', metin: 'Not ' + YUK, t: 1, u: 1, g: 1, i: 0 }] }, gunler: {}, guncel: 1,
 };
 
-async function sayfaAc(ad, secenek, veri) {
+async function sayfaAc(ad, secenek, veri, hazirla) {
   const ctx = await tarayici.newContext({ locale: 'tr-TR', timezoneId: 'Europe/Istanbul', ...secenek });
   // Dış adresler (Firebase, yazı tipleri) kapalı: site bunlarsız da açılmalı
   await ctx.route('**/*', (r) => (r.request().url().startsWith(URL_) ? r.continue() : r.abort()));
   await ctx.addInitScript((v) => {
     try { if (!sessionStorage.__t) { for (const k in v) localStorage.setItem(k, v[k]); sessionStorage.__t = 1; } } catch (e) {}
   }, { d8KisayolKart: JSON.stringify({ v: surum, d: 'eklendi', t: 0 }), ...veri });
+  if (hazirla) await hazirla(ctx);
   const pg = await ctx.newPage();
   const hatalar = [];
   pg.on('pageerror', (e) => hatalar.push(String(e).slice(0, 200)));
@@ -171,6 +174,66 @@ async function sekmeler(pg, mobil) {
   denetle(!/onmouseover/.test(duyuru), 'duyurudaki bağlantı yeni öznitelik açamıyor');
   denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
   await ctx.close();
+}
+
+// Ders kaynakları: /api ve /dosya istekleri gerçek Worker koduna (src/worker.js),
+// Worker da bellekteki taklit R2'ye bağlanır. Giriş, test içinde imzalanan jetonla taklit edilir.
+{
+  const env = { KAYNAK: new SahteR2(), FIREBASE_PROJE: 'derslik8-online', KAYNAK_SAHIP_OZET: '72b65a12ae47b05c918343452be5ff0f43f01e13dfbb6ffe7b7552ed5528967e' /* sahip@ornek.com */ };
+  await env.KAYNAK.put('ders/101/sunum/aaaaaaaa1111', new TextEncoder().encode('%PDF-1.4'), {
+    httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('1. Hafta <img src=x onerror="window.__xss=1">.pdf'), tarih: new Date().toISOString() } });
+  const sahip = await jeton('sahip@ornek.com');
+  const apiyeBagla = (girisli) => async (ctx) => {
+    await ctx.route(/\/(api|dosya)\//, async (r) => { try {
+      const q = r.request(), u = new URL(q.url()), govde = q.postDataBuffer();
+      const h = await q.allHeaders();
+      if (govde) h['content-length'] = String(govde.length);
+      const y = await worker.fetch(new Request('https://derslik8.online' + u.pathname + u.search,
+        { method: q.method(), headers: h, body: govde && q.method() !== 'GET' ? govde : undefined }), env, {});
+      await r.fulfill({ status: y.status, headers: Object.fromEntries(y.headers), body: Buffer.from(await y.arrayBuffer()) });
+    } catch (e) { kotu('API taklidi: ' + e.message); await r.abort(); } });
+    if (girisli) await ctx.addInitScript((j) => { window.d8KimlikJetonu = () => Promise.resolve(j); }, sahip);
+  };
+  const kaynaklar = (pg) => pg.evaluate(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].map((x) => x.textContent));
+
+  {
+    const { ctx, pg, hatalar } = await sayfaAc('Ders kaynakları (öğrenci)', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, {}, apiyeBagla(false));
+    await pg.evaluate(() => window.d8KaynaklaraGit('101'));
+    await pg.waitForSelector('#dk-kaynak .dk-dosya', { timeout: 5000 }).catch(() => {});
+    const adlar = await kaynaklar(pg);
+    denetle(adlar.length === 1 && /^1\. Hafta/.test(adlar[0]), 'ders penceresinde Kaynaklar bölümü dosyayı listeliyor');
+    denetle(!(await pg.evaluate(() => window.__xss)), 'dosya adındaki HTML çalışmıyor (kaçışlı)');
+    denetle(!(await pg.isVisible('#dk-kaynak .dk-yukle')) && !(await pg.isVisible('#dk-kaynak .dk-sil')), 'öğrenci yükleme/silme düğmesi görmüyor');
+    denetle(await pg.evaluate(() => !document.querySelector('#modal a[href*="drive.google.com"]')), 'ders penceresinde Drive bağlantısı yok');
+    denetle(await pg.evaluate(() => ![...document.querySelectorAll('#content-izlence h3')].some((h) => h.textContent.trim() === 'Önerilen Kaynaklar')), 'kitap listesi Kaynaklar bölümüne alınmış');
+    denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
+    await ctx.close();
+  }
+  {
+    const { ctx, pg, hatalar } = await sayfaAc('Ders kaynakları (site sahibi)', { viewport: { width: 1366, height: 900 } }, {}, apiyeBagla(true));
+    await pg.evaluate(() => window.dispatchEvent(new Event('d8-oturum')));
+    await pg.evaluate(() => window.d8KaynaklaraGit('101'));
+    await pg.waitForSelector('#dk-kaynak .dk-yukle', { timeout: 5000 }).catch(() => {});
+    denetle(await pg.isVisible('#dk-kaynak .dk-yukle'), 'sahip yükleme alanını görüyor');
+    await pg.click('#dk-kaynak .dk-tur[data-tur=okuma]');
+    const [secim] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dk-kaynak .dk-sec')]);
+    // Seçim penceresi açıkken liste yeniden çizilse de seçim kaybolmamalı
+    await pg.evaluate(() => window.renderIzlenceContent('101'));
+    await secim.setFiles([{ name: 'Makale – Öğrenme.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 makale') }]);
+    await pg.waitForFunction(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].some((x) => x.textContent === 'Makale – Öğrenme.pdf'), null, { timeout: 5000 }).catch(() => {});
+    const adlar = await kaynaklar(pg);
+    denetle(adlar.includes('Makale – Öğrenme.pdf'), 'yüklenen dosya listeye eklendi');
+    const href = await pg.evaluate(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya a')].find((a) => /Makale/.test(a.textContent)).getAttribute('href'));
+    const acilis = await pg.evaluate(async (h) => { const r = await fetch(h); return r.status + ' ' + r.headers.get('content-type') + ' ' + (await r.text()); }, href);
+    denetle(acilis === '200 application/pdf %PDF-1.4 makale', 'yüklenen dosya açılıyor');
+    const once = adlar.length;
+    await pg.click('#dk-kaynak .dk-sil >> nth=0');
+    await pg.click('#dk-kaynak .dk-sil.dk-emin');
+    await pg.waitForFunction((n) => document.querySelectorAll('#dk-kaynak .dk-dosya').length === n - 1, once, { timeout: 5000 }).catch(() => {});
+    denetle((await kaynaklar(pg)).length === once - 1, 'iki dokunuşla dosya silindi');
+    denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
+    await ctx.close();
+  }
 }
 
 await tarayici.close();
