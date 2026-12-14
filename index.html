@@ -14811,7 +14811,7 @@ window.d8DersGunuKaydir=function(yumusak){
         if (cb) {
           var sar = document.createElement('span'); sar.className = 'dp-skutu';
           kutu.insertBefore(sar, cb); sar.appendChild(b); sar.appendChild(cb);
-          var th = tablo.querySelector('thead th:last-child'); if (th) { th.style.width = '84px'; th.textContent = 'Sınav · İşlendi'; th.classList.add('dp-sth'); }
+          var th = tablo.querySelector('thead th:last-child'); if (th) { th.style.width = '62px'; th.textContent = 'Sınav · ✓'; th.title = 'Sınav konusu · işlendi'; th.classList.add('dp-sth'); }
         } else konuH.appendChild(b);
       } else {
         /* Öğrenci: konu metninin altına satır eklemek yerine sağda sabit genişlikte rozet; satırlar eşit kalır */
@@ -15284,7 +15284,7 @@ window.d8DersGunuKaydir=function(yumusak){
       '<button type="button" class="dk-sec">' + ikon('yukle') + '<span>' + (sekme === 'okuma' ? 'Okuma ekle' : 'Materyal ekle') + '</span></button>' +
       '<div class="dk-ipucu">' + (sekme === 'okuma'
         ? 'ya da dosyaları buraya sürükle · ' + (kilitSecili ? 'yalnız sınıf koduyla açılır' : 'herkes görebilir')
-        : 'ya da dosyaları sürükle: bir haftanın başlığına bırakırsan o haftaya, başka yere bırakırsan Genel\'e düşer') + '</div>' +
+        : 'ya da dosyaları sürükle; bir haftanın başlığına bırakırsan o haftaya yerleşir') + '</div>' +
       (y.length ? '<ul class="dk-surec">' + y.map(function (u) {
         return '<li class="' + (u.hata ? 'dk-hata' : '') + '"><span class="dk-ad">' + esc(u.ad) + '</span>' +
           (u.hata ? '<span class="dk-bilgi">' + esc(u.hata) + '</span>' : '<span class="dk-cubuk"><i style="width:' + u.yuzde + '%"></i></span>') + '</li>';
@@ -15521,12 +15521,14 @@ window.d8DersGunuKaydir=function(yumusak){
     var li = e.target.closest && e.target.closest('#dk-kaynak li.dk-dosya[draggable="true"]');
     if (!li) return;
     tasinan = li.getAttribute('data-anahtar');
+    var bolum = document.getElementById('dk-kaynak'); if (bolum) bolum.classList.add('dk-surukleniyor');
     e.dataTransfer.setData(TASI, tasinan);
     e.dataTransfer.effectAllowed = 'move';
     li.classList.add('dk-tasiniyor');
   });
   document.addEventListener('dragend', function () {
     tasinan = null; hedefTemizle();
+    var bolum = document.getElementById('dk-kaynak'); if (bolum) bolum.classList.remove('dk-surukleniyor');
     [].forEach.call(document.querySelectorAll('#dk-kaynak .dk-tasiniyor'), function (x) { x.classList.remove('dk-tasiniyor'); });
   });
   function baglaSurukle(b) {
@@ -15535,6 +15537,7 @@ window.d8DersGunuKaydir=function(yumusak){
     b.addEventListener('dragenter', function (e) {
       if (!uygun(e)) return;
       e.preventDefault(); say++;
+      b.classList.add('dk-surukleniyor');
       if (turler(e).indexOf('Files') > -1) b.classList.add('dk-surukle');
     });
     b.addEventListener('dragover', function (e) {
@@ -15545,10 +15548,10 @@ window.d8DersGunuKaydir=function(yumusak){
       if (hb) hb.classList.add('dk-hedef');
       e.dataTransfer.dropEffect = turler(e).indexOf(TASI) > -1 ? 'move' : 'copy';
     });
-    b.addEventListener('dragleave', function () { if (--say <= 0) { say = 0; b.classList.remove('dk-surukle'); hedefTemizle(); } });
+    b.addEventListener('dragleave', function () { if (--say <= 0) { say = 0; b.classList.remove('dk-surukle'); if (!tasinan) b.classList.remove('dk-surukleniyor'); hedefTemizle(); } });
     b.addEventListener('drop', function (e) {
       if (!uygun(e)) return;
-      e.preventDefault(); say = 0; b.classList.remove('dk-surukle');
+      e.preventDefault(); say = 0; b.classList.remove('dk-surukle'); b.classList.remove('dk-surukleniyor');
       var hb = baslikAltinda(e), kod = window._d8CurrentModalKod;
       hedefTemizle();
       var anahtar = e.dataTransfer.getData(TASI) || (turler(e).indexOf(TASI) > -1 ? tasinan : '');
