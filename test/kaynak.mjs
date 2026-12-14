@@ -213,6 +213,17 @@ denetle(r.status === 200, 'başka adres etkilenmez');
 r = await istek('/api/kaynak?ders=101');
 denetle(r.headers.get('X-Robots-Tag') === 'noindex, nofollow, noarchive', 'API yanıtlarında noindex başlığı var');
 
+console.log('Okuma listesine bağlama');
+r = await istek('/api/kaynak?ders=101&tur=okuma&kilitli=1&kitap=' + encodeURIComponent('  Eğitimde  Program Geliştirme – Özcan Demirel ') + '&ad=demirel.pdf',
+  { method: 'POST', headers: { ...sahip, 'Content-Type': 'application/pdf', 'Content-Length': '4' }, body: 'abcd' });
+b = await r.json();
+denetle(r.status === 201 && b.dosya.kitap === 'Eğitimde Program Geliştirme – Özcan Demirel', 'okuma listedeki maddeye bağlanır (boşluklar düzeltilir)');
+r = await istek('/api/kaynak?ders=101');
+denetle((await r.json()).dosyalar.find((d) => d.anahtar === b.dosya.anahtar).kitap === 'Eğitimde Program Geliştirme – Özcan Demirel', 'bağlantı listede döner');
+r = await istek('/api/kaynak?anahtar=' + encodeURIComponent(b.dosya.anahtar) + '&kitap=', { method: 'PATCH', headers: sahip });
+denetle((await r.json()).dosya.kitap === '', 'bağlantı kaldırılabilir');
+await istek('/api/kaynak?anahtar=' + encodeURIComponent(b.dosya.anahtar), { method: 'DELETE', headers: sahip });
+
 console.log('Depo sınırı');
 {
   const k = await istek('/api/kaynak/kullanim', { headers: sahip });

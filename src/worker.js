@@ -170,6 +170,8 @@ function dosyaBilgisi(o) {
     boyut: o.size,
     tur_mime: (o.httpMetadata && o.httpMetadata.contentType) || '',
     kilitli: m.kilitli === '1',
+    // Okumanın izlencedeki karşılığı (önerilen okumalar listesindeki madde metni)
+    kitap: cozAd(m.kitap),
     hafta: haftaOku(m.hafta),
     tarih: m.tarih || (o.uploaded ? new Date(o.uploaded).toISOString() : ''),
     url: '/dosya/' + ders + '/' + tur + '/' + kimlik + '/' + encodeURIComponent(ad),
@@ -201,6 +203,7 @@ async function yukle(istek, env, url) {
   if (!/^\d{1,2}$/.test(haftaYazi) || Number(haftaYazi) > EN_COK_HAFTA) throw new Hata(400, 'Geçersiz hafta');
   const hafta = String(Number(haftaYazi));
   const kilitli = url.searchParams.get('kilitli') === '1' ? '1' : '0';
+  const kitap = temizKitap(url.searchParams.get('kitap'));
   if (!istek.body) throw new Hata(400, 'Dosya boş');
   const uzunluk = Number(istek.headers.get('Content-Length') || '0');
   if (!uzunluk) throw new Hata(411, 'Dosya boyutu bilinmiyor');
@@ -216,9 +219,9 @@ async function yukle(istek, env, url) {
   const tarih = new Date().toISOString();
   const o = await env.KAYNAK.put(anahtar, istek.body, {
     httpMetadata: { contentType: mime || 'application/octet-stream' },
-    customMetadata: { ad: encodeURIComponent(ad), yukleyen: k.eposta, tarih, hafta, kilitli },
+    customMetadata: { ad: encodeURIComponent(ad), yukleyen: k.eposta, tarih, hafta, kilitli, kitap },
   });
-  return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: { ad: encodeURIComponent(ad), tarih, hafta, kilitli }, httpMetadata: { contentType: mime } }) }, 201);
+  return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: { ad: encodeURIComponent(ad), tarih, hafta, kilitli, kitap }, httpMetadata: { contentType: mime } }) }, 201);
 }
 
 async function sil(istek, env, url) {
@@ -248,6 +251,7 @@ async function guncelle(istek, env, url) {
   const m = { ...(o.customMetadata || {}) };
   const kilit = url.searchParams.get('kilitli');
   if (kilit != null) m.kilitli = kilit === '1' ? '1' : '0';
+  if (url.searchParams.has('kitap')) m.kitap = temizKitap(url.searchParams.get('kitap'));
   const hafta = url.searchParams.get('hafta');
   if (hafta != null) {
     if (!/^\d{1,2}$/.test(hafta) || Number(hafta) > EN_COK_HAFTA) throw new Hata(400, 'Geçersiz hafta');
@@ -520,6 +524,10 @@ async function jetonDogrula(jeton, env) {
 
 function temizAd(ad) {
   return String(ad).normalize('NFC').replace(/[\u0000-\u001f\u007f/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, AD_UZUNLUK);
+}
+function temizKitap(k) {
+  const t = String(k || '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return t ? encodeURIComponent(t) : '';
 }
 function haftaOku(s) {
   const n = Number(s);
