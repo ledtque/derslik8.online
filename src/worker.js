@@ -5,11 +5,17 @@
 // Dosyalar R2'de (KAYNAK bağlaması) şu anahtarlarla durur:
 //   ders/<ders kodu>/<tür>/<kimlik>     tür: okuma | sunum | materyal
 //   ayar/yetkililer.json                yükleme izni verilen e-postalar
+//   ayar/sinif-kodu.json                kilitli dosyaları açan sınıf kodu ve sürümü
+//   ayar/gizli.json                     imzalar için rastgele anahtar (ilk gerekişte üretilir)
 //
 // Okuma herkese açıktır. Yükleme ve silme, sitedeki Google girişinin verdiği
 // Firebase kimlik jetonu (ID token) ile yapılır; jeton burada Google'ın açık
 // anahtarlarıyla doğrulanır ve e-posta, site sahibi ya da yetkililer
 // listesinde olmalıdır. Yetkililer listesini yalnız site sahibi değiştirir.
+//
+// Kilitli dosyalar (ör. telifli okumalar) listede görünür ama yalnız imzalı,
+// kısa ömürlü bir adresle açılır. İmzayı sınıf kodunu girmiş (sınıf jetonu
+// taşıyan) ziyaretçi ya da yetkili hesap alır. Kod değişince eski jetonlar düşer.
 
 const TURLER = ['okuma', 'sunum', 'materyal'];
 const DERS_KODU = /^[0-9A-Za-z_-]{1,16}$/;
@@ -17,6 +23,12 @@ const KIMLIK = /^[0-9a-z]{8,40}$/;
 const YETKILI_ANAHTAR = 'ayar/yetkililer.json';
 const AD_UZUNLUK = 200;
 const EN_COK_HAFTA = 30;   // hafta 0 = belirli bir haftaya ait değil (genel)
+const KOD_ANAHTAR = 'ayar/sinif-kodu.json';
+const GIZLI_ANAHTAR = 'ayar/gizli.json';
+const IMZA_OMRU = 10 * 60;              // kilitli dosya bağlantısı: 10 dakika
+const JETON_OMRU = 180 * 24 * 3600;     // sınıf jetonu: 180 gün (kod değişene dek)
+const DENEME_SINIRI = 8;                // 15 dakikada bir adresten en çok yanlış kod
+const DENEME_PENCERE = 15 * 60;
 
 // Tarayıcıda doğrudan açılmasında sakınca olmayan türler; geri kalan her şey
 // indirme olarak verilir (yüklenen bir HTML/SVG sitenin adresinde çalışamaz).
@@ -33,6 +45,8 @@ const GUVENLIK = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
+  // Bağlantı başka bir yerde paylaşılsa bile arama motorları dizine eklemesin
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
 };
 
 export default {
@@ -71,6 +85,27 @@ async function api(istek, env, url) {
   if (yol === '' && yontem === 'GET') return listele(env, url.searchParams.get('ders'));
   if (yol === '' && yontem === 'POST') return yukle(istek, env, url);
   if (yol === '' && yontem === 'DELETE') return sil(istek, env, url);
+  if (yol === '' && yontem === 'PATCH') return guncelle(istek, env, url);
+  if (yol === 'sinif-giris' && yontem === 'POST') return sinifGiris(istek, env);
+  if (yol === 'imza' && yontem === 'GET') return imzaVer(istek, env, url);
+  if (yol === 'sinif-kodu' && yontem === 'GET') {
+    await sahipGerekli(istek, env);
+    const k = await sinifKodu(env);
+    return json({ kod: k ? k.kod : null });
+  }
+  if (yol === 'sinif-kodu' && yontem === 'PUT') {
+    await sahipGerekli(istek, env);
+    let govde;
+    try { govde = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
+    const kod = govde && govde.kod != null ? String(govde.kod).trim() : '';
+    if (!kod) { await env.KAYNAK.delete(KOD_ANAHTAR); return json({ kod: null }); }
+    if (kod.length < 6 || kod.length > 64) throw new Hata(400, 'Kod 6–64 karakter olmalı');
+    // Yeni sürüm: eski kodla alınmış bütün sınıf jetonları geçersiz olur
+    await env.KAYNAK.put(KOD_ANAHTAR, JSON.stringify({ kod, surum: Date.now().toString(36) + rastgele(6) }), {
+      httpMetadata: { contentType: 'application/json' },
+    });
+    return json({ kod });
+  }
   if (yol === 'ben' && yontem === 'GET') {
     const k = await kullanici(istek, env, false);
     if (!k) return json({ giris: false, yukleyebilir: false, sahip: false });
@@ -125,6 +160,7 @@ function dosyaBilgisi(o) {
     ad,
     boyut: o.size,
     tur_mime: (o.httpMetadata && o.httpMetadata.contentType) || '',
+    kilitli: m.kilitli === '1',
     hafta: haftaOku(m.hafta),
     tarih: m.tarih || (o.uploaded ? new Date(o.uploaded).toISOString() : ''),
     url: '/dosya/' + ders + '/' + tur + '/' + kimlik + '/' + encodeURIComponent(ad),
@@ -155,6 +191,7 @@ async function yukle(istek, env, url) {
   const haftaYazi = url.searchParams.get('hafta') || '0';
   if (!/^\d{1,2}$/.test(haftaYazi) || Number(haftaYazi) > EN_COK_HAFTA) throw new Hata(400, 'Geçersiz hafta');
   const hafta = String(Number(haftaYazi));
+  const kilitli = url.searchParams.get('kilitli') === '1' ? '1' : '0';
   if (!istek.body) throw new Hata(400, 'Dosya boş');
   const uzunluk = Number(istek.headers.get('Content-Length') || '0');
   if (!uzunluk) throw new Hata(411, 'Dosya boyutu bilinmiyor');
@@ -165,21 +202,141 @@ async function yukle(istek, env, url) {
   const tarih = new Date().toISOString();
   const o = await env.KAYNAK.put(anahtar, istek.body, {
     httpMetadata: { contentType: mime || 'application/octet-stream' },
-    customMetadata: { ad: encodeURIComponent(ad), yukleyen: k.eposta, tarih, hafta },
+    customMetadata: { ad: encodeURIComponent(ad), yukleyen: k.eposta, tarih, hafta, kilitli },
   });
-  return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: { ad: encodeURIComponent(ad), tarih, hafta }, httpMetadata: { contentType: mime } }) }, 201);
+  return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: { ad: encodeURIComponent(ad), tarih, hafta, kilitli }, httpMetadata: { contentType: mime } }) }, 201);
 }
 
 async function sil(istek, env, url) {
   const k = await kullanici(istek, env, true);
   if (!(await yetkiliMi(env, k.eposta))) throw new Hata(403, 'Bu hesabın dosya silme izni yok');
-  const anahtar = url.searchParams.get('anahtar') || '';
-  const p = anahtar.split('/');
+  const anahtar = dosyaAnahtari(url.searchParams.get('anahtar'));
+  await env.KAYNAK.delete(anahtar);
+  return json({ silindi: anahtar });
+}
+
+function dosyaAnahtari(anahtar) {
+  const p = String(anahtar || '').split('/');
   if (p.length !== 4 || p[0] !== 'ders' || !DERS_KODU.test(p[1]) || !TURLER.includes(p[2]) || !KIMLIK.test(p[3])) {
     throw new Hata(400, 'Geçersiz dosya');
   }
-  await env.KAYNAK.delete(anahtar);
-  return json({ silindi: anahtar });
+  return p.join('/');
+}
+
+// Kilit ya da hafta değişikliği. R2'de üst veri yerinde değişmediği için nesne
+// aynı anahtarla, gövdesi sunucu içinde aktarılarak yeniden yazılır.
+async function guncelle(istek, env, url) {
+  const k = await kullanici(istek, env, true);
+  if (!(await yetkiliMi(env, k.eposta))) throw new Hata(403, 'Bu hesabın dosya düzenleme izni yok');
+  const anahtar = dosyaAnahtari(url.searchParams.get('anahtar'));
+  const o = await env.KAYNAK.get(anahtar);
+  if (!o) throw new Hata(404, 'Dosya bulunamadı');
+  const m = { ...(o.customMetadata || {}) };
+  const kilit = url.searchParams.get('kilitli');
+  if (kilit != null) m.kilitli = kilit === '1' ? '1' : '0';
+  const hafta = url.searchParams.get('hafta');
+  if (hafta != null) {
+    if (!/^\d{1,2}$/.test(hafta) || Number(hafta) > EN_COK_HAFTA) throw new Hata(400, 'Geçersiz hafta');
+    m.hafta = String(Number(hafta));
+  }
+  // R2'ye akışla yazarken uzunluk bilinmeli; Workers'ta FixedLengthStream bunu taşır
+  let govde = o.body;
+  if (typeof FixedLengthStream !== 'undefined') {
+    const { readable, writable } = new FixedLengthStream(o.size);
+    o.body.pipeTo(writable);
+    govde = readable;
+  }
+  const y = await env.KAYNAK.put(anahtar, govde, { httpMetadata: o.httpMetadata, customMetadata: m });
+  return json({ dosya: dosyaBilgisi({ key: anahtar, size: y.size, customMetadata: m, httpMetadata: o.httpMetadata, uploaded: o.uploaded }) });
+}
+
+// ------------------------------------------------- Sınıf kodu ve imzalar
+
+async function sinifKodu(env) {
+  const o = await env.KAYNAK.get(KOD_ANAHTAR);
+  if (!o) return null;
+  try { const v = JSON.parse(await o.text()); return v && v.kod ? v : null; } catch { return null; }
+}
+
+let gizliOnbellek = null;
+async function gizli(env) {
+  if (gizliOnbellek) return gizliOnbellek;
+  let o = await env.KAYNAK.get(GIZLI_ANAHTAR);
+  if (!o) {
+    const b = new Uint8Array(32);
+    crypto.getRandomValues(b);
+    // Yalnız yoksa yaz: aynı anda iki istek gelirse ikisi de aynı anahtarı kullanır
+    await env.KAYNAK.put(GIZLI_ANAHTAR, JSON.stringify({ anahtar: b64urlYaz(b) }), { onlyIf: { etagDoesNotMatch: '*' } });
+    o = await env.KAYNAK.get(GIZLI_ANAHTAR);
+  }
+  const v = JSON.parse(await o.text());
+  gizliOnbellek = await crypto.subtle.importKey('raw', b64url(v.anahtar), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return gizliOnbellek;
+}
+async function imzala(env, metin) {
+  const s = await crypto.subtle.sign('HMAC', await gizli(env), new TextEncoder().encode(metin));
+  return b64urlYaz(new Uint8Array(s));
+}
+function esit(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let f = 0;
+  for (let i = 0; i < a.length; i++) f |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return f === 0;
+}
+const kodBicim = (k) => String(k || '').trim().toLocaleLowerCase('tr-TR');
+
+// Yanlış kod denemelerini adres başına sayar (Cloudflare önbelleğinde; yoksa bellekte)
+const denemeBellek = new Map();
+async function denemeler(ip, artir) {
+  const anahtar = 'https://deneme.derslik8.invalid/' + encodeURIComponent(ip);
+  const onbellek = typeof caches !== 'undefined' && caches.default;
+  let n = 0;
+  if (onbellek) { const r = await onbellek.match(anahtar); n = r ? Number(await r.text()) || 0 : 0; }
+  else { const v = denemeBellek.get(ip); n = v && v.son > Date.now() ? v.n : 0; }
+  if (!artir) return n;
+  n++;
+  if (onbellek) await onbellek.put(anahtar, new Response(String(n), { headers: { 'Cache-Control': 'max-age=' + DENEME_PENCERE } }));
+  else denemeBellek.set(ip, { n, son: Date.now() + DENEME_PENCERE * 1000 });
+  return n;
+}
+
+async function sinifGiris(istek, env) {
+  const ip = istek.headers.get('CF-Connecting-IP') || 'yerel';
+  if ((await denemeler(ip, false)) >= DENEME_SINIRI) throw new Hata(429, 'Çok fazla yanlış deneme. 15 dakika sonra tekrar dene.');
+  let govde;
+  try { govde = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
+  const k = await sinifKodu(env);
+  if (!k) throw new Hata(404, 'Sınıf kodu henüz belirlenmedi');
+  if (!esit(await imzala(env, 'kod|' + kodBicim(govde && govde.kod)), await imzala(env, 'kod|' + kodBicim(k.kod)))) {
+    await denemeler(ip, true);
+    throw new Hata(403, 'Kod yanlış');
+  }
+  const son = Math.floor(Date.now() / 1000) + JETON_OMRU;
+  return json({ jeton: k.surum + '.' + son + '.' + (await imzala(env, 'sinif|' + k.surum + '|' + son)), son });
+}
+
+async function sinifJetonuGecerli(env, jeton) {
+  const p = String(jeton || '').split('.');
+  if (p.length !== 3 || !/^\d+$/.test(p[1]) || Number(p[1]) < Date.now() / 1000) return false;
+  const k = await sinifKodu(env);
+  if (!k || k.surum !== p[0]) return false;
+  return esit(p[2], await imzala(env, 'sinif|' + p[0] + '|' + p[1]));
+}
+
+// Kilitli bir dosya için kısa ömürlü adres: sınıf jetonu ya da yetkili hesap gerekir
+async function imzaVer(istek, env, url) {
+  const anahtar = dosyaAnahtari(url.searchParams.get('anahtar'));
+  let izin = await sinifJetonuGecerli(env, istek.headers.get('X-Sinif-Jetonu'));
+  if (!izin) {
+    const k = await kullanici(istek, env, false);
+    izin = !!(k && (await yetkiliMi(env, k.eposta)));
+  }
+  if (!izin) throw new Hata(401, 'Sınıf kodu gerekli');
+  const o = await env.KAYNAK.head(anahtar);
+  if (!o) throw new Hata(404, 'Dosya bulunamadı');
+  const b = dosyaBilgisi(o);
+  const son = Math.floor(Date.now() / 1000) + IMZA_OMRU;
+  return json({ url: b.url + '?son=' + son + '&imza=' + (await imzala(env, 'dosya|' + anahtar + '|' + son)), son });
 }
 
 // ------------------------------------------------------------ Dosya sunma
@@ -196,6 +353,17 @@ async function dosyaSun(istek, env, url) {
     ? await env.KAYNAK.head(anahtar)
     : await env.KAYNAK.get(anahtar, { range: istek.headers, onlyIf: istek.headers });
   if (!o) return new Response('Dosya bulunamadı ya da silinmiş', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...GUVENLIK } });
+  const kilitli = o.customMetadata && o.customMetadata.kilitli === '1';
+  if (kilitli) {
+    const son = url.searchParams.get('son') || '';
+    const gecerli = /^\d+$/.test(son) && Number(son) >= Date.now() / 1000 &&
+      esit(url.searchParams.get('imza') || '', await imzala(env, 'dosya|' + anahtar + '|' + son));
+    if (!gecerli) {
+      if (o.body) await o.body.cancel();
+      return new Response('Bu dosya sınıfa özel. Derslik 8\'de dersin Kaynaklar bölümünden sınıf koduyla açabilirsin.',
+        { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...GUVENLIK } });
+    }
+  }
 
   const mime = ((o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream').toLowerCase();
   const ad = cozAd(o.customMetadata && o.customMetadata.ad) || p[2];
@@ -203,7 +371,7 @@ async function dosyaSun(istek, env, url) {
   const h = new Headers(GUVENLIK);
   h.set('Content-Type', TEHLIKELI_TUR.test(mime) ? 'application/octet-stream' : mime + (mime === 'text/plain' ? '; charset=utf-8' : ''));
   h.set('Content-Disposition', (yerinde ? 'inline' : 'attachment') + '; ' + dispositionAdi(ad));
-  h.set('Cache-Control', 'public, max-age=86400');
+  h.set('Cache-Control', kilitli ? 'private, max-age=' + IMZA_OMRU : 'public, max-age=86400');
   h.set('ETag', o.httpEtag);
   h.set('Last-Modified', new Date(o.uploaded).toUTCString());
   h.set('Accept-Ranges', 'bytes');
@@ -286,6 +454,12 @@ async function googleAnahtarlari(yenile) {
   const yas = Number((/max-age=(\d+)/.exec(r.headers.get('Cache-Control') || '') || [])[1] || 3600);
   anahtarOnbellek = { bitis: Date.now() + Math.min(yas, 6 * 3600) * 1000, anahtarlar: v.keys || [] };
   return anahtarOnbellek.anahtarlar;
+}
+
+function b64urlYaz(u) {
+  let s = '';
+  for (const x of u) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function b64url(s) {

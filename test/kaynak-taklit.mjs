@@ -17,6 +17,8 @@ export class SahteR2 {
     return o;
   }
   async put(key, body, ops = {}) {
+    // R2 koşullu yazma: etagDoesNotMatch '*' → yalnız nesne yoksa
+    if (ops.onlyIf && ops.onlyIf.etagDoesNotMatch === '*' && this.n.has(key)) return null;
     const veri = new Uint8Array(await new Response(body).arrayBuffer());
     const v = { veri, http: ops.httpMetadata || {}, ozel: ops.customMetadata || {}, tarih: new Date(), etag: 'e' + Math.random().toString(36).slice(2) };
     this.n.set(key, v);
