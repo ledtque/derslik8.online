@@ -268,6 +268,18 @@ async function sekmeler(pg, mobil) {
     await pg.click('#dk-kaynak .dk-kilit.on');
     await pg.waitForFunction(() => !document.querySelector('#dk-kaynak .dk-kilit.on'), null, { timeout: 5000 }).catch(() => {});
     denetle(await pg.evaluate(() => !document.querySelector('#dk-kaynak .dk-kilitli')), 'sahip kilidi tek dokunuşla kaldırıyor');
+    // Depo sınırına yaklaşınca uyarı; sınırı aşan yükleme sunucuda reddedilir
+    let toplam = 0;
+    for await (const o of (async function* () { const r = await env.KAYNAK.list({ prefix: 'ders/' }); yield* r.objects; })()) toplam += o.size;
+    env.KAYNAK_SINIR_BAYT = String(Math.ceil(toplam * 1.02));
+    await pg.evaluate(() => window.dispatchEvent(new Event('d8-oturum')));
+    await pg.waitForSelector('#dk-kaynak .dk-depo-not.dolu', { timeout: 5000 }).catch(() => {});
+    denetle(await pg.isVisible('#dk-kaynak .dk-depo-not.dolu'), 'depo dolmak üzereyken yükleme alanında uyarı var');
+    const [secim2] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dk-kaynak .dk-sec')]);
+    await secim2.setFiles([{ name: 'Buyuk.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(4096) }]);
+    await pg.waitForSelector('#dk-kaynak .dk-surec .dk-hata', { timeout: 5000 }).catch(() => {});
+    denetle(/Depo dolmak üzere/.test(await pg.textContent('#dk-kaynak .dk-surec').catch(() => '')), 'sınırı aşan yükleme reddedilip nedeni gösteriliyor');
+    delete env.KAYNAK_SINIR_BAYT;
     denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
     await ctx.close();
   }

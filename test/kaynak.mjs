@@ -213,5 +213,21 @@ denetle(r.status === 200, 'başka adres etkilenmez');
 r = await istek('/api/kaynak?ders=101');
 denetle(r.headers.get('X-Robots-Tag') === 'noindex, nofollow, noarchive', 'API yanıtlarında noindex başlığı var');
 
+console.log('Depo sınırı');
+{
+  const k = await istek('/api/kaynak/kullanim', { headers: sahip });
+  const v = await k.json();
+  denetle(v.sinir === 9.5e9, 'varsayılan sınır 9,5 GB');
+  env.KAYNAK_SINIR_BAYT = String(v.boyut + 10);
+  r = await yukle(sahip, '101', 'materyal', 'kucuk.pdf', new TextEncoder().encode('12345'), 'application/pdf');
+  denetle(r.status === 201, 'sınırın altındaki dosya yüklenir');
+  r = await yukle(sahip, '101', 'materyal', 'buyuk.pdf', new TextEncoder().encode('123456789'), 'application/pdf');
+  b = await r.json();
+  denetle(r.status === 413 && /Depo dolmak üzere/.test(b.hata), 'sınırı aşacak dosya reddedilir (413)');
+  r = await istek('/api/kaynak/kullanim');
+  denetle(r.status === 401, 'kullanım bilgisi girişsiz görülemez');
+  delete env.KAYNAK_SINIR_BAYT;
+}
+
 console.log(hata ? `\n${hata} denetim başarısız` : '\nHepsi geçti');
 process.exit(hata ? 1 : 0);

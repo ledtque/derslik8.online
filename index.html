@@ -15070,6 +15070,11 @@ window.d8DersGunuKaydir=function(yumusak){
   var ben = { yukleyebilir: false, sahip: false };
   var sekme = 'materyal';
   var seciliHafta = {};    /* kod -> yükleme için seçilen hafta (0 = genel) */
+  var kullanim = null;      /* { boyut, adet, sinir } : yetkililere depo doluluğu */
+  function kullanimGetir() {
+    return istek(API + '/kullanim').then(function (v) { kullanim = v; ciz(window._d8CurrentModalKod); yonetimCiz(); }).catch(function () {});
+  }
+  function doluluk() { return kullanim && kullanim.sinir ? kullanim.boyut / kullanim.sinir : 0; }
   var kilitSecili = true;  /* Önerilen Okumalar'a yüklenen dosya varsayılan olarak sınıfa özel */
   var kodFormu = null;     /* { anahtar, hata } : kilitli dosyaya kodsuz dokunulunca */
   var JETON_YERI = 'd8SinifJetonu';
@@ -15079,11 +15084,12 @@ window.d8DersGunuKaydir=function(yumusak){
   var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var ikon = function (a) { return typeof d8Ikon === 'function' ? d8Ikon(a) : ''; };
   function toast(m) { if (typeof window.d8ShowToast === 'function') window.d8ShowToast(m); }
+  /* Ondalık birimler (1 GB = 1000 MB): Cloudflare'in 10 GB'lık ücretsiz alanıyla aynı hesap */
   function boyut(n) {
-    if (n < 1024) return n + ' B';
-    if (n < 1048576) return Math.max(1, Math.round(n / 1024)) + ' KB';
-    if (n < 1073741824) return (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',') + ' MB';
-    return (n / 1073741824).toFixed(2).replace('.', ',') + ' GB';
+    if (n < 1e3) return n + ' B';
+    if (n < 1e6) return Math.max(1, Math.round(n / 1e3)) + ' KB';
+    if (n < 1e9) return (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace('.', ',') + ' MB';
+    return (n / 1e9).toFixed(2).replace('.', ',') + ' GB';
   }
   function tarih(s) {
     var d = new Date(s); if (isNaN(d)) return '';
@@ -15128,6 +15134,7 @@ window.d8DersGunuKaydir=function(yumusak){
     }).then(function (v) {
       var degisti = v.yukleyebilir !== ben.yukleyebilir || v.sahip !== ben.sahip;
       ben = v;
+      if (ben.yukleyebilir) kullanimGetir();
       if (degisti) { ciz(window._d8CurrentModalKod); yonetimCiz(); }
     });
   }
@@ -15235,7 +15242,10 @@ window.d8DersGunuKaydir=function(yumusak){
     } else {
       secim = '<label class="dk-kilit-sec"><input type="checkbox"' + (kilitSecili ? ' checked' : '') + '>' + ikon('kilit') + 'Sınıfa özel</label>';
     }
-    return '<div class="dk-yukle" data-kod="' + esc(kod) + '">' + secim +
+    var d = doluluk();
+    var not = d >= 0.8 ? '<div class="dk-depo-not' + (d >= 0.95 ? ' dolu' : '') + '">' + ikon('uyari') + 'Depo %' + Math.min(100, Math.round(d * 100)) + ' dolu' +
+      (d >= 0.95 ? ' · yeni dosya için eski dosyaları sil' : '') + '</div>' : '';
+    return '<div class="dk-yukle" data-kod="' + esc(kod) + '">' + not + secim +
       '<button type="button" class="dk-sec">' + ikon('yukle') + '<span>' + (sekme === 'okuma' ? 'Okuma ekle' : 'Materyal ekle') + '</span></button>' +
       '<div class="dk-ipucu">ya da dosyaları buraya sürükle · ' + (sekme === 'okuma' && kilitSecili ? 'yalnız sınıf koduyla açılır' : 'herkes görebilir') + '</div>' +
       (y.length ? '<ul class="dk-surec">' + y.map(function (u) {
@@ -15355,7 +15365,7 @@ window.d8DersGunuKaydir=function(yumusak){
       istek(API + '?anahtar=' + encodeURIComponent(anahtar), { method: 'DELETE' })
         .then(function () {
           var c = liste[kod]; if (c && c.dosyalar) c.dosyalar = c.dosyalar.filter(function (f) { return f.anahtar !== anahtar; });
-          toast('Dosya silindi'); ciz(kod);
+          toast('Dosya silindi'); ciz(kod); kullanimGetir();
         })
         .catch(function (err) { toast('⚠️ Silinemedi: ' + err.message); ciz(kod); });
     }
@@ -15456,6 +15466,7 @@ window.d8DersGunuKaydir=function(yumusak){
       yuklemeler[kod] = kuyruk.filter(function (u) { return u.hata; });
       if (isler.length - hatali) toast((isler.length - hatali) + ' dosya eklendi');
       getir(kod, true);
+      kullanimGetir();
     });
   }
   function tekYukle(kod, tur, hafta, kilitli, f, u) {
@@ -15488,7 +15499,7 @@ window.d8DersGunuKaydir=function(yumusak){
   }
 
   /* ---- Yönetim: yetkili hesaplar ve depo kullanımı (yalnız site sahibi) ---- */
-  var yetkiliListe = null, kullanim = null, sinifKoduDeger = null;
+  var yetkiliListe = null, sinifKoduDeger = null;
   function yonetimCiz() {
     var kok = document.getElementById('d8-admin-controls');
     if (!kok) return;
@@ -15501,12 +15512,12 @@ window.d8DersGunuKaydir=function(yumusak){
       kok.appendChild(b);
       yonetimGetir();
     }
-    var kota = 10 * 1073741824;
+    var oran = doluluk();
     b.innerHTML = '<div class="profil-section-title">' + ikon('klasor') + 'Ders Kaynakları</div>' +
       '<div class="profil-card">' +
       '<div class="profil-card-sublabel">Depo kullanımı</div>' +
-      (kullanim ? '<div class="dk-kota"><i style="width:' + Math.min(100, kullanim.boyut / kota * 100).toFixed(1) + '%"></i></div>' +
-        '<div class="dk-kota-yazi">' + esc(boyut(kullanim.boyut)) + ' / 10 GB ücretsiz alan · ' + kullanim.adet + ' dosya</div>'
+      (kullanim ? '<div class="dk-kota' + (oran >= 0.95 ? ' dolu' : oran >= 0.8 ? ' uyari' : '') + '"><i style="width:' + Math.min(100, oran * 100).toFixed(1) + '%"></i></div>' +
+        '<div class="dk-kota-yazi">' + esc(boyut(kullanim.boyut)) + ' / ' + esc(boyut(kullanim.sinir)) + ' · ' + kullanim.adet + ' dosya · sınır, ücretsiz 10 GB\'ın altında</div>'
         : '<div class="dk-kota-yazi">Hesaplanıyor…</div>') +
       '<div class="profil-card-sublabel" style="margin-top:14px">Dosya ekleyip silebilen hesaplar</div>' +
       '<ul class="dk-yetkili">' +
@@ -15526,7 +15537,7 @@ window.d8DersGunuKaydir=function(yumusak){
   }
   function yonetimGetir() {
     istek(API + '/yetkililer').then(function (v) { yetkiliListe = v.epostalar || []; yonetimCiz(); }).catch(function (e) { toast('⚠️ Yetkililer alınamadı: ' + e.message); });
-    istek(API + '/kullanim').then(function (v) { kullanim = v; yonetimCiz(); }).catch(function () {});
+    kullanimGetir();
     istek(API + '/sinif-kodu').then(function (v) { sinifKoduDeger = v.kod || ''; yonetimCiz(); }).catch(function () {});
   }
   function yetkiliKaydet(yeni) {

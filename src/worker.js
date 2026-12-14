@@ -29,6 +29,10 @@ const IMZA_OMRU = 10 * 60;              // kilitli dosya bağlantısı: 10 dakik
 const JETON_OMRU = 180 * 24 * 3600;     // sınıf jetonu: 180 gün (kod değişene dek)
 const DENEME_SINIRI = 8;                // 15 dakikada bir adresten en çok yanlış kod
 const DENEME_PENCERE = 15 * 60;
+// R2'nin ücretsiz 10 GB'ının altında kalmak için yükleme sınırı (ondalık bayt);
+// yarım GB pay ölçüm ve eşzamanlı yükleme farkları için. Testte env ile küçültülür.
+const VARSAYILAN_SINIR = 9.5e9;
+const sinir = (env) => Number(env.KAYNAK_SINIR_BAYT) || VARSAYILAN_SINIR;
 
 // Tarayıcıda doğrudan açılmasında sakınca olmayan türler; geri kalan her şey
 // indirme olarak verilir (yüklenen bir HTML/SVG sitenin adresinde çalışamaz).
@@ -132,12 +136,17 @@ async function api(istek, env, url) {
     return json({ epostalar: temiz });
   }
   if (yol === 'kullanim' && yontem === 'GET') {
-    await sahipGerekli(istek, env);
-    let boyut = 0, adet = 0;
-    for await (const o of hepsiniListele(env, 'ders/')) { boyut += o.size; adet++; }
-    return json({ boyut, adet });
+    const k = await kullanici(istek, env, true);
+    if (!(await yetkiliMi(env, k.eposta))) throw new Hata(403, 'Bu bilgi yalnız yetkililere açık');
+    return json({ ...(await kullanim(env)), sinir: sinir(env) });
   }
   throw new Hata(404, 'Bulunamadı');
+}
+
+async function kullanim(env) {
+  let boyut = 0, adet = 0;
+  for await (const o of hepsiniListele(env, 'ders/')) { boyut += o.size; adet++; }
+  return { boyut, adet };
 }
 
 async function* hepsiniListele(env, onek, ekler) {
@@ -195,6 +204,11 @@ async function yukle(istek, env, url) {
   if (!istek.body) throw new Hata(400, 'Dosya boş');
   const uzunluk = Number(istek.headers.get('Content-Length') || '0');
   if (!uzunluk) throw new Hata(411, 'Dosya boyutu bilinmiyor');
+  const { boyut } = await kullanim(env);
+  if (boyut + uzunluk > sinir(env)) {
+    const bos = Math.max(0, sinir(env) - boyut);
+    throw new Hata(413, 'Depo dolmak üzere (' + (bos / 1e9).toFixed(2).replace('.', ',') + ' GB boş yer kaldı). Yer açmak için eski dosyaları sil.');
+  }
 
   const kimlik = Date.now().toString(36) + rastgele(8);
   const anahtar = 'ders/' + ders + '/' + tur + '/' + kimlik;
