@@ -1549,3 +1549,7 @@ a.dk-indir{text-decoration:none}
 .dk-kod-ac{width:100%;border:none;border-radius:10px;background:var(--navy);color:var(--white);font:700 14px Sora,system-ui,sans-serif;padding:11px 16px;cursor:pointer}
 .dk-kod-ac:disabled{opacity:.6}
 @media (prefers-reduced-motion:reduce){.dk-kod{animation:none}}
+/* Kaynaklar öğelerinde simge aralığı kapsayıcının gap'iyle verilir; genel .d8-si sağ boşluğu
+   tek başına duran simgeleri (kilit dairesi, indirme/kilit/silme düğmeleri) sola kaydırıyordu */
+[class^="dk-"] .d8-si,[class*=" dk-"] .d8-si{margin:0}
+.dk-kaynak .dk-sekmeler>.d8-si{margin:0 -6px 7px 0}
