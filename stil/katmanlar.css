@@ -1466,3 +1466,25 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dp-kaynak-btn{cursor:pointer;font:inherit}
 @media (max-width:600px){.dk-bilgi{font-size:11px}.dk-ipucu{display:none}.dk-dosya .dk-ad{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}}
 @media (prefers-reduced-motion:reduce){.dk-kaynak.dk-vurgu,.dk-liste .dk-hafta.dk-vurgu{animation:none}.dk-cubuk i{transition:none}}
+/* Sınıfa özel (kilitli) dosyalar */
+.dk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dk-kilitli-isaret{flex:none;display:inline-flex;color:var(--muted)}
+.dk-kilitli-isaret .d8-si{width:13px;height:13px}
+.dk-kilit{flex:none;border:none;background:transparent;color:var(--muted);border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.45}
+.dk-kilit .d8-si{width:15px;height:15px}
+.dk-kilit.on{opacity:1;color:var(--navy)}
+.dk-kilit:hover{background:var(--bg);opacity:1}
+.dk-kilit-sec{display:inline-flex;align-items:center;gap:6px;font:600 12px Sora,system-ui,sans-serif;color:var(--text);cursor:pointer;padding:6px 8px;border:1px solid var(--border);border-radius:9px;background:var(--white)}
+.dk-kilit-sec input{accent-color:var(--navy);width:15px;height:15px;margin:0}
+.dk-kilit-sec .d8-si{width:14px;height:14px;color:var(--navy)}
+.dk-kod{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin:4px 0 8px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.dk-kod>.d8-si{width:16px;height:16px;color:var(--navy);flex:none}
+.dk-kod-yazi{flex:1 1 200px;font-size:13px;color:var(--text)}
+.dk-kod input{flex:1 1 140px;min-width:0;padding:8px 10px;border-radius:9px;border:1.5px solid var(--border);background:var(--white);color:var(--text);font:13px Sora,system-ui,sans-serif}
+.dk-kod button{border:none;border-radius:9px;background:var(--navy);color:var(--white);font:700 13px Sora,system-ui,sans-serif;padding:8px 16px;cursor:pointer}
+.dk-kod-hata{flex-basis:100%;font-size:12px;color:var(--red)}
+.dk-sk-form{display:flex;gap:6px}
+.dk-sk-form input{flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1.5px solid var(--border);background:var(--white);color:var(--text);font:13px Sora,system-ui,sans-serif}
+.dk-sk-form button{display:inline-flex;align-items:center;gap:4px;border:none;border-radius:9px;background:var(--navy);color:var(--white);font:700 13px Sora,system-ui,sans-serif;padding:0 14px;cursor:pointer}
+.dk-sk-form .d8-si{width:15px;height:15px}
+.dk-sk-kaldir{border:none;background:none;color:var(--red);font:600 12px Sora,system-ui,sans-serif;cursor:pointer;padding:0;text-decoration:underline}

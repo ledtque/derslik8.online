@@ -182,6 +182,9 @@ async function sekmeler(pg, mobil) {
   const env = { KAYNAK: new SahteR2(), FIREBASE_PROJE: 'derslik8-online', KAYNAK_SAHIP_OZET: '72b65a12ae47b05c918343452be5ff0f43f01e13dfbb6ffe7b7552ed5528967e' /* sahip@ornek.com */ };
   await env.KAYNAK.put('ders/101/sunum/aaaaaaaa1111', new TextEncoder().encode('%PDF-1.4'), {
     httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('1. Hafta <img src=x onerror="window.__xss=1">.pdf'), tarih: new Date().toISOString(), hafta: '2' } });
+  await env.KAYNAK.put('ders/101/okuma/kkkkkkkk2222', new TextEncoder().encode('kitap icerigi'), {
+    httpMetadata: { contentType: 'text/plain' }, customMetadata: { ad: encodeURIComponent('Telifli Kitap.txt'), tarih: new Date().toISOString(), hafta: '0', kilitli: '1' } });
+  await env.KAYNAK.put('ayar/sinif-kodu.json', JSON.stringify({ kod: 'Maarif 2026', surum: 'v1' }));
   const sahip = await jeton('sahip@ornek.com');
   const apiyeBagla = (girisli) => async (ctx) => {
     await ctx.route(/\/(api|dosya)\//, async (r) => { try {
@@ -210,6 +213,27 @@ async function sekmeler(pg, mobil) {
     denetle(await pg.evaluate(() => (document.querySelector('#dk-kaynak .dk-hafta') || {}).textContent === '2. hafta'), 'materyal listesinde hafta çizgisi var');
     const ek = await pg.evaluate(() => [...document.querySelectorAll('.hafta-table tbody tr')].map((tr) => !!tr.querySelector('.dk-ek')));
     denetle(ek[1] === true && ek.filter(Boolean).length === 1, 'konu tablosunda yalnız 2. haftada ataş var');
+    // Sınıfa özel okuma: kodsuz dokununca kod formu, doğru kodla imzalı adresten açılır
+    await pg.click('#dk-kaynak .dk-sekme[data-sekme=okuma]');
+    denetle(await pg.isVisible('#dk-kaynak .dk-kilitli .dk-kilitli-isaret'), 'kilitli okuma kilit simgesiyle listeleniyor');
+    await pg.click('#dk-kaynak .dk-kilitli a');
+    denetle(await pg.isVisible('#dk-kaynak .dk-kod input'), 'kodsuz dokununca sınıf kodu soruluyor');
+    const dogrudan = await pg.evaluate(async () => (await fetch(document.querySelector('#dk-kaynak .dk-kilitli a').getAttribute('href'))).status);
+    denetle(dogrudan === 403, 'kilitli dosyanın düz adresi açılmıyor (403)');
+    await pg.fill('#dk-kaynak .dk-kod input', 'yanlis kod');
+    await Promise.all([pg.waitForEvent('popup').catch(() => null), pg.click('#dk-kaynak .dk-kod button')]);
+    await pg.waitForSelector('#dk-kaynak .dk-kod-hata', { timeout: 5000 }).catch(() => {});
+    denetle(/yanlış/i.test(await pg.textContent('#dk-kaynak .dk-kod-hata').catch(() => '')), 'yanlış kod uyarısı gösteriliyor');
+    await pg.fill('#dk-kaynak .dk-kod input', 'maarif 2026');
+    const [sekme] = await Promise.all([pg.waitForEvent('popup'), pg.click('#dk-kaynak .dk-kod button')]);
+    await sekme.waitForURL(/imza=/, { timeout: 5000 }).catch(() => {});
+    denetle(/imza=/.test(sekme.url()) && /kitap icerigi/.test(await sekme.textContent('body').catch(() => '')), 'doğru kodla dosya yeni sekmede açılıyor');
+    await sekme.close();
+    denetle(!!(await pg.evaluate(() => localStorage.getItem('d8SinifJetonu'))), 'cihaz kodu hatırlıyor');
+    const [ikinci] = await Promise.all([pg.waitForEvent('popup'), pg.click('#dk-kaynak .dk-kilitli a')]);
+    await ikinci.waitForURL(/imza=/, { timeout: 5000 }).catch(() => {});
+    denetle(/imza=/.test(ikinci.url()), 'sonraki açılışta kod sorulmuyor');
+    await ikinci.close();
     denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
     await ctx.close();
   }
@@ -237,6 +261,11 @@ async function sekmeler(pg, mobil) {
     await pg.click('#dk-kaynak .dk-sil.dk-emin');
     await pg.waitForFunction((n) => document.querySelectorAll('#dk-kaynak .dk-dosya').length === n - 1, once, { timeout: 5000 }).catch(() => {});
     denetle((await kaynaklar(pg)).length === once - 1, 'iki dokunuşla dosya silindi');
+    await pg.click('#dk-kaynak .dk-sekme[data-sekme=okuma]');
+    denetle(await pg.isChecked('#dk-kaynak .dk-kilit-sec input'), 'okuma yüklemesinde "Sınıfa özel" varsayılan işaretli');
+    await pg.click('#dk-kaynak .dk-kilit.on');
+    await pg.waitForFunction(() => !document.querySelector('#dk-kaynak .dk-kilit.on'), null, { timeout: 5000 }).catch(() => {});
+    denetle(await pg.evaluate(() => !document.querySelector('#dk-kaynak .dk-kilitli')), 'sahip kilidi tek dokunuşla kaldırıyor');
     denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
     await ctx.close();
   }
