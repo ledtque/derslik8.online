@@ -103,7 +103,7 @@ async function api(istek, env, url) {
     try { govde = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
     const kod = govde && govde.kod != null ? String(govde.kod).trim() : '';
     if (!kod) { await env.KAYNAK.delete(KOD_ANAHTAR); return json({ kod: null }); }
-    if (kod.length < 6 || kod.length > 64) throw new Hata(400, 'Kod 6–64 karakter olmalı');
+    if (kod.length < 4 || kod.length > 64) throw new Hata(400, 'Kod 4–64 karakter olmalı');
     // Yeni sürüm: eski kodla alınmış bütün sınıf jetonları geçersiz olur
     await env.KAYNAK.put(KOD_ANAHTAR, JSON.stringify({ kod, surum: Date.now().toString(36) + rastgele(6) }), {
       httpMetadata: { contentType: 'application/json' },

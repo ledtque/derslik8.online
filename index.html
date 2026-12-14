@@ -15650,7 +15650,7 @@ window.d8DersGunuKaydir=function(yumusak){
       '<form class="dk-yt-ekle"><input type="email" required placeholder="ornek@gmail.com" aria-label="Yetki verilecek Google hesabı"><button type="submit">' + ikon('arti') + 'Ekle</button></form>' +
       '<div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;">Eklediğin hesap Google ile giriş yaptığında her dersin Kaynaklar bölümünde dosya ekleyip silebilir. Listeyi yalnız sen değiştirebilirsin.</div>' +
       '<div class="profil-card-sublabel" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">Sınıf erişim kodu</div>' +
-      '<form class="dk-sk-form"><input type="text" name="kod" minlength="6" maxlength="64" autocomplete="off" spellcheck="false" aria-label="Sınıf erişim kodu" placeholder="En az 6 karakter" value="' + esc(sinifKoduDeger || '') + '">' +
+      '<form class="dk-sk-form"><input type="text" name="kod" minlength="4" maxlength="64" autocomplete="off" spellcheck="false" aria-label="Sınıf erişim kodu" placeholder="En az 4 karakter" value="' + esc(sinifKoduDeger || '') + '">' +
       '<button type="submit">' + ikon('kilit') + 'Kaydet</button></form>' +
       '<div style="font-size:12px;color:var(--muted);margin:6px 0 2px;line-height:1.5;">' +
       (sinifKoduDeger === null ? 'Yükleniyor…' : sinifKoduDeger ? 'Sınıfa özel dosyalar bu kodla açılır; büyük/küçük harf fark etmez. Kodu değiştirirsen herkes yeni kodu girmek zorunda kalır.' : 'Henüz kod yok: sınıfa özel dosyaları şimdilik yalnız yetkili hesaplar açabilir.') +

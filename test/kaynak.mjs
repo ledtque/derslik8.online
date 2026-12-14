@@ -161,8 +161,10 @@ r = await istek('/api/kaynak/sinif-giris', { method: 'POST', body: JSON.stringif
 denetle(r.status === 404, 'kod belirlenmeden giriş yapılamaz');
 r = await istek('/api/kaynak/sinif-kodu', { method: 'PUT', headers: { ...hoca, 'Content-Type': 'application/json' }, body: JSON.stringify({ kod: 'Maarif2026' }) });
 denetle(r.status === 403, 'yetkili hoca sınıf kodunu belirleyemez (yalnız sahip)');
-r = await istek('/api/kaynak/sinif-kodu', { method: 'PUT', headers: { ...sahip, 'Content-Type': 'application/json' }, body: JSON.stringify({ kod: 'kısa' }) });
-denetle(r.status === 400, 'çok kısa kod reddedilir');
+r = await istek('/api/kaynak/sinif-kodu', { method: 'PUT', headers: { ...sahip, 'Content-Type': 'application/json' }, body: JSON.stringify({ kod: 'B8T' }) });
+denetle(r.status === 400, 'çok kısa (3 karakter) kod reddedilir');
+r = await istek('/api/kaynak/sinif-kodu', { method: 'PUT', headers: { ...sahip, 'Content-Type': 'application/json' }, body: JSON.stringify({ kod: 'D8K8' }) });
+denetle(r.status === 200, '4 karakterlik kod kabul edilir');
 r = await istek('/api/kaynak/sinif-kodu', { method: 'PUT', headers: { ...sahip, 'Content-Type': 'application/json' }, body: JSON.stringify({ kod: 'Maarif İzmir' }) });
 denetle(r.status === 200, 'sahip sınıf kodunu belirler');
 r = await istek('/api/kaynak/sinif-kodu', { headers: sahip });
