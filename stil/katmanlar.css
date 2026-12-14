@@ -1395,6 +1395,23 @@ html body table.prog tr.dp-gun-bitti:not(.today-row) td.td-gun{color:var(--muted
 html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .td-gun .dp-tamam{display:block;margin-top:3px;font:700 9.5px/1.2 Sora,system-ui,sans-serif;letter-spacing:.02em;color:var(--muted);text-transform:none}
 /* Ders kaynakları (d8-ders-kaynaklari): ders penceresindeki dosya listesi, yükleme alanı, yönetim kartı */
+/* Sekmeler: ince alt çizgili, sayı soluk */
+.dk-sekmeler{display:flex;gap:18px;border-bottom:1px solid var(--border);margin:2px 0 8px}
+.dk-sekme{border:none;background:none;padding:6px 0 8px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);font:600 13px Sora,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.dk-sekme small{font-weight:600;font-size:11px;color:var(--muted);opacity:.8}
+.dk-sekme.on{color:var(--navy);border-bottom-color:var(--navy)}
+.dk-sekme:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* Hafta çizgisi: soluk küçük yazı + saç teli çizgi */
+.modal-section ul.dk-liste li.dk-hafta{display:flex;align-items:center;gap:8px;padding:10px 2px 2px;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.02em;scroll-margin:40px;border-radius:6px}
+.modal-section ul.dk-liste li.dk-hafta:first-child{padding-top:2px}
+.modal-section ul.dk-liste li.dk-hafta::after{content:'';flex:1;border-top:1px solid var(--border)}
+.modal-section ul.dk-liste li.dk-hafta.dk-vurgu{animation:dkHafta 1.6s ease}
+@keyframes dkHafta{0%,50%{color:var(--accent)}100%{color:var(--muted)}}
+.dk-hafta-sec{min-width:0;max-width:100%;flex:0 1 auto;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--white);color:var(--text);font:600 12px Sora,system-ui,sans-serif}
+/* Konu tablosundaki ataş: metnin ardında, soluk */
+.dk-ek{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:1px 4px;border:none;background:none;border-radius:6px;color:var(--muted);font:600 11px Sora,system-ui,sans-serif;vertical-align:middle;cursor:pointer;opacity:.75}
+.dk-ek .d8-si{width:13px;height:13px}
+.dk-ek:hover,.dk-ek:focus-visible{opacity:1;color:var(--navy);background:color-mix(in srgb,var(--navy) 8%,transparent)}
 .dk-kaynak{scroll-margin-top:12px;border-radius:12px;transition:box-shadow .3s}
 .dk-kaynak h3{display:flex;align-items:center;gap:6px}
 .dk-kaynak h3 .d8-si{width:14px;height:14px}
@@ -1402,11 +1419,6 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dk-kaynak.dk-vurgu{animation:dkVurgu 1.4s ease}
 @keyframes dkVurgu{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 .dk-kaynak.dk-surukle{box-shadow:0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
-.dk-grup{margin-top:10px}
-.dk-grup:first-of-type{margin-top:4px}
-.dk-grup-bas{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px}
-.dk-grup-bas .d8-si{width:15px;height:15px;color:var(--navy)}
-.dk-grup-bas small{font-weight:500;color:var(--muted);font-size:12px}
 .modal-section ul.dk-liste{gap:2px}
 .modal-section ul.dk-liste li{padding:0}
 .modal-section ul.dk-liste li::before{content:none}
@@ -1425,16 +1437,7 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dk-bos{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:10px 2px}
 .dk-bos .d8-si{width:16px;height:16px}
 .dk-tekrar{border:1px solid var(--border);background:var(--white);color:var(--navy);border-radius:8px;padding:4px 10px;font:600 12px Sora,system-ui,sans-serif;cursor:pointer}
-.dk-kitaplar{margin-top:4px;font-size:13px}
-.dk-kitaplar>summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:12px;padding:4px 2px;list-style:none}
-.dk-kitaplar>summary::-webkit-details-marker{display:none}
-.dk-kitaplar>summary::before{content:'›';display:inline-block;margin-right:6px;transition:transform .2s}
-.dk-kitaplar[open]>summary::before{transform:rotate(90deg)}
-.dk-kitaplar>summary small{font-weight:700;margin-left:4px}
 .dk-yukle{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px;margin:4px 0 6px;border:1.5px dashed var(--border);border-radius:12px;background:var(--bg)}
-.dk-turler{display:flex;background:var(--white);border:1px solid var(--border);border-radius:9px;padding:2px}
-.dk-tur{border:none;background:transparent;color:var(--muted);font:600 12px Sora,system-ui,sans-serif;padding:6px 10px;border-radius:7px;cursor:pointer}
-.dk-tur.on{background:var(--navy);color:var(--white)}
 .dk-sec{display:inline-flex;align-items:center;gap:6px;border:none;background:var(--accent);color:#fff;font:700 13px Sora,system-ui,sans-serif;padding:7px 14px;border-radius:9px;cursor:pointer}
 .dk-sec .d8-si{width:16px;height:16px}
 .dk-sec:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
@@ -1462,4 +1465,4 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dk-yt-ekle .d8-si{width:15px;height:15px}
 .dp-kaynak-btn{cursor:pointer;font:inherit}
 @media (max-width:600px){.dk-bilgi{font-size:11px}.dk-ipucu{display:none}.dk-dosya .dk-ad{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}}
-@media (prefers-reduced-motion:reduce){.dk-kaynak.dk-vurgu{animation:none}.dk-cubuk i{transition:none}}
+@media (prefers-reduced-motion:reduce){.dk-kaynak.dk-vurgu,.dk-liste .dk-hafta.dk-vurgu{animation:none}.dk-cubuk i{transition:none}}

@@ -181,7 +181,7 @@ async function sekmeler(pg, mobil) {
 {
   const env = { KAYNAK: new SahteR2(), FIREBASE_PROJE: 'derslik8-online', KAYNAK_SAHIP_OZET: '72b65a12ae47b05c918343452be5ff0f43f01e13dfbb6ffe7b7552ed5528967e' /* sahip@ornek.com */ };
   await env.KAYNAK.put('ders/101/sunum/aaaaaaaa1111', new TextEncoder().encode('%PDF-1.4'), {
-    httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('1. Hafta <img src=x onerror="window.__xss=1">.pdf'), tarih: new Date().toISOString() } });
+    httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('1. Hafta <img src=x onerror="window.__xss=1">.pdf'), tarih: new Date().toISOString(), hafta: '2' } });
   const sahip = await jeton('sahip@ornek.com');
   const apiyeBagla = (girisli) => async (ctx) => {
     await ctx.route(/\/(api|dosya)\//, async (r) => { try {
@@ -205,7 +205,11 @@ async function sekmeler(pg, mobil) {
     denetle(!(await pg.evaluate(() => window.__xss)), 'dosya adındaki HTML çalışmıyor (kaçışlı)');
     denetle(!(await pg.isVisible('#dk-kaynak .dk-yukle')) && !(await pg.isVisible('#dk-kaynak .dk-sil')), 'öğrenci yükleme/silme düğmesi görmüyor');
     denetle(await pg.evaluate(() => !document.querySelector('#modal a[href*="drive.google.com"]')), 'ders penceresinde Drive bağlantısı yok');
-    denetle(await pg.evaluate(() => ![...document.querySelectorAll('#content-izlence h3')].some((h) => h.textContent.trim() === 'Önerilen Kaynaklar')), 'kitap listesi Kaynaklar bölümüne alınmış');
+    denetle(await pg.evaluate(() => [...document.querySelectorAll('#content-izlence details.dp-hakkinda summary span')].some((x) => x.textContent === 'İzlencedeki Kitaplar')), 'kitap listesi "İzlencedeki Kitaplar" olarak katlanmış');
+    denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-sekme').length === 2), 'Kaynaklar iki sekmeli');
+    denetle(await pg.evaluate(() => (document.querySelector('#dk-kaynak .dk-hafta') || {}).textContent === '2. hafta'), 'materyal listesinde hafta çizgisi var');
+    const ek = await pg.evaluate(() => [...document.querySelectorAll('.hafta-table tbody tr')].map((tr) => !!tr.querySelector('.dk-ek')));
+    denetle(ek[1] === true && ek.filter(Boolean).length === 1, 'konu tablosunda yalnız 2. haftada ataş var');
     denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
     await ctx.close();
   }
@@ -215,7 +219,7 @@ async function sekmeler(pg, mobil) {
     await pg.evaluate(() => window.d8KaynaklaraGit('101'));
     await pg.waitForSelector('#dk-kaynak .dk-yukle', { timeout: 5000 }).catch(() => {});
     denetle(await pg.isVisible('#dk-kaynak .dk-yukle'), 'sahip yükleme alanını görüyor');
-    await pg.click('#dk-kaynak .dk-tur[data-tur=okuma]');
+    await pg.selectOption('#dk-kaynak .dk-hafta-sec', '4');
     const [secim] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dk-kaynak .dk-sec')]);
     // Seçim penceresi açıkken liste yeniden çizilse de seçim kaybolmamalı
     await pg.evaluate(() => window.renderIzlenceContent('101'));
@@ -223,6 +227,8 @@ async function sekmeler(pg, mobil) {
     await pg.waitForFunction(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].some((x) => x.textContent === 'Makale – Öğrenme.pdf'), null, { timeout: 5000 }).catch(() => {});
     const adlar = await kaynaklar(pg);
     denetle(adlar.includes('Makale – Öğrenme.pdf'), 'yüklenen dosya listeye eklendi');
+    denetle(await pg.evaluate(() => { const h = document.getElementById('dk-hafta-4'); return !!h && /Makale/.test(h.nextElementSibling.textContent); }), 'seçilen haftanın (4) altında listeleniyor');
+    denetle(await pg.evaluate(() => !!document.querySelectorAll('.hafta-table tbody tr')[3].querySelector('.dk-ek')), 'konu tablosunda 4. haftaya ataş geldi');
     const href = await pg.evaluate(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya a')].find((a) => /Makale/.test(a.textContent)).getAttribute('href'));
     const acilis = await pg.evaluate(async (h) => { const r = await fetch(h); return r.status + ' ' + r.headers.get('content-type') + ' ' + (await r.text()); }, href);
     denetle(acilis === '200 application/pdf %PDF-1.4 makale', 'yüklenen dosya açılıyor');
