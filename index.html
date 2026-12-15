@@ -6315,19 +6315,21 @@ onAuthStateChanged(auth, async function(user){
       hazir: 'Teslime hazır · yazdırıp teslim et',
       teslim: r && durum(r).yazildi ? il.yazi.replace(' yazıldı', '') : 'Teslim edildi'
     }[dk];
-    var btn = { bos: 'Yazmaya başla', taslak: 'Devam et', hazir: 'Aç', teslim: 'Aç' }[dk];
+    var btn = { bos: 'Formu doldur', taslak: 'Doldurmaya devam et', hazir: 'Formu aç', teslim: 'Formu aç' }[dk];
     var h = '<div class="d4g-gorev ' + dk + '">';
     h += '<button type="button" class="d4g-g-ana" onclick="d8D4fHafta(\'' + tur + '\',' + n + ')" aria-label="' + kac(f.ad + ', ' + n + '. hafta: ' + btn) + '">';
     h += '<span class="d4g-g-ikon">' + ikon(dk === 'teslim' ? 'tamam' : f.ikon) + '</span>';
     h += '<span class="d4g-g-m"><span class="d4g-g-ad">' + f.ad + '</span><span class="d4g-g-konu">' + kac(et || hf.konu) + '</span>';
     if (dk === 'taslak' || dk === 'hazir') h += '<span class="d4g-g-bar"><i style="width:' + Math.round(il.oran * 100) + '%"></i></span>';
     h += '<span class="d4g-g-d">' + alt + '</span></span>';
-    h += '<span class="d4g-g-btn">' + btn + ikon('ileri') + '</span></button>';
-    /* Teslim işareti her zaman sayfada: form burada yazılmamış olsa da (elle doldurulup teslim edildiyse) işaretlenebilir */
+    h += '<span class="d4g-g-btn">' + ikon('kalem') + '<span>' + btn + '</span></span></button>';
+    /* Akış soldan sağa okunur: formu doldur (üstte) → MEBAKBİS'e yükle → teslim ettim.
+       Sıradaki adım vurgulanır; teslim işareti her zaman sayfada (elle doldurulup teslim edildiyse de işaretlenebilir) */
     var tes = !!(r && r.teslim);
-    h += '<div class="d4g-teslim-s' + (tes ? ' ok' : '') + '"><label class="d4g-teslim"><input type="checkbox"' + (tes ? ' checked' : '') +
+    h += '<div class="d4g-teslim-s' + (tes ? ' ok' : '') + '">' + (tes ? '' : mebakbisLink('d4g-mebak') + '<span class="d4g-adim-ok" aria-hidden="true">›</span>') +
+         '<label class="d4g-teslim"><input type="checkbox"' + (tes ? ' checked' : '') +
          ' onchange="d8D4fTeslimHafta(\'' + tur + '\',' + n + ',this.checked)">' +
-         '<span>' + (tes ? 'Teslim edildi' : 'Teslim ettim') + '</span></label>' + (tes ? '' : mebakbisLink('d4g-mebak')) + '</div>';
+         '<span>' + (tes ? 'Teslim edildi' : 'Teslim ettim') + '</span></label></div>';
     return h + '</div>';
   }
   var ISARET = { bos: '', taslak: '', hazir: '', teslim: '✓' };
@@ -6346,8 +6348,8 @@ onAuthStateChanged(auth, async function(user){
     h += '<button type="button" class="d4g-ok" onclick="d8D4fHaftaSec(' + (n + 1) + ')"' + (n >= 10 ? ' disabled' : '') + ' aria-label="Sonraki hafta">›</button></div>';
     if (bh === 0) h += '<p class="d4g-bilgi">' + ikon('takvim') + 'Dönem 7 Aralık\'ta başlıyor; istersen şimdiden bakabilirsin.</p>';
     else if (bh <= 10 && n !== bh) h += '<button type="button" class="d4g-don" onclick="d8D4fHaftaSec(' + bh + ')">' + ikon('takvim') + 'Bu haftaya dön (' + bh + '. hafta)</button>';
-    h += gorevSatiri('gozlem', n, g);
     if (hg.maddeler) h += '<div class="d4g-yon"><div class="d4g-yon-b">' + ikon('pusula') + '<span>Bu haftanın yönergesi · <b>' + hg.konu + '</b></span></div>' + maddelerHtml(hg) + '</div>';
+    h += gorevSatiri('gozlem', n, g);
     h += gorevSatiri('kultur', n, g);
     h += '</section>';
 
@@ -6974,7 +6976,7 @@ onAuthStateChanged(auth, async function(user){
       '.d4g-gorev{margin-top:12px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--white)}',
       '.d4g-gorev.taslak{border-color:rgba(217,119,6,.45)}.d4g-gorev.hazir{border-color:rgba(5,150,105,.5)}.d4g-gorev.teslim{border-color:var(--green,#059669);background:rgba(5,150,105,.05)}',
       '.d4g-g-ana{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}',
-      '.d4g-g-ana:hover .d4g-g-btn{filter:brightness(1.08)}',
+      '.d4g-g-ana:hover .d4g-g-btn{background:color-mix(in srgb,var(--navy) 14%,var(--white))}',
       '.d4g-g-ikon{flex-shrink:0;width:42px;height:42px;border-radius:12px;background:var(--bg);color:var(--navy);display:flex;align-items:center;justify-content:center}.d4g-g-ikon svg{width:21px;height:21px}',
       '.d4g-gorev.teslim .d4g-g-ikon{background:var(--green,#059669);color:#fff}',
       '.d4g-g-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
@@ -6983,16 +6985,21 @@ onAuthStateChanged(auth, async function(user){
       '.d4g-g-bar{display:block;height:4px;border-radius:8px;background:var(--border);overflow:hidden;margin:4px 0 1px;max-width:220px}.d4g-g-bar i{display:block;height:100%;background:var(--amber,#D97706)}',
       '.d4g-gorev.hazir .d4g-g-bar i{background:var(--green,#059669)}',
       '.d4g-g-d{font-size:12px;color:var(--muted)}.d4g-gorev.hazir .d4g-g-d,.d4g-gorev.teslim .d4g-g-d{color:var(--green,#059669);font-weight:700}',
-      '.d4g-g-btn{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--navy),var(--navy2));border-radius:12px;padding:10px 12px 10px 14px;white-space:nowrap}',
-      '.d4g-g-btn svg{width:15px;height:15px}',
-      '.d4g-gorev.hazir .d4g-g-btn,.d4g-gorev.teslim .d4g-g-btn{background:var(--bg);color:var(--navy)}',
+      /* Formu açan düğme: yazı alanını andıran çerçeveli düğme; sıradaki adım buysa öne çıkar */
+      '.d4g-g-btn{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:700;color:var(--navy);background:color-mix(in srgb,var(--navy) 7%,var(--white));border:1.5px solid var(--navy);border-radius:10px;padding:9px 14px;white-space:nowrap;transition:background .15s}',
+      '.d4g-g-btn svg{width:16px;height:16px}',
+      '.d4g-gorev.hazir .d4g-g-btn,.d4g-gorev.teslim .d4g-g-btn{background:transparent;border-color:var(--border);color:var(--muted);font-weight:600}',
       '.d4g-teslim-s{display:flex;align-items:stretch;border-top:1px solid var(--border);background:var(--bg)}',
+      '.d4g-adim-ok{display:flex;align-items:center;font-size:18px;line-height:1;color:var(--muted);opacity:.6;padding:0 2px}',
       '.d4g-teslim-s.ok{background:rgba(5,150,105,.08)}',
-      '.d4g-teslim{flex:1;white-space:nowrap;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;font-size:13px;font-weight:700;color:var(--text);cursor:pointer;user-select:none}',
+      '.d4g-teslim{flex:1;white-space:nowrap;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;user-select:none}',
+      '.d4g-gorev.hazir .d4g-teslim,.d4g-teslim-s.ok .d4g-teslim{font-weight:700;color:var(--text)}',
       '.d4g-mebak,.d4f-mebak{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--navy);text-decoration:none;white-space:nowrap}',
       '.d4g-mebak .k,.d4f-mebak .k{display:none}',
       '@media(max-width:600px){.d4g-mebak .u{display:none}.d4g-mebak .k{display:inline}.d4g-mebak{padding:0 12px}}',
-      '.d4g-mebak{padding:0 14px;border-left:1px solid var(--border)}.d4g-mebak:hover,.d4f-mebak:hover{text-decoration:underline}',
+      '.d4g-mebak{padding:0 10px 0 14px;font-weight:600;color:var(--muted)}.d4g-mebak:hover,.d4f-mebak:hover{text-decoration:underline}',
+      /* Form doldurulduysa sıradaki adım yükleme: bağlantı düğmeye dönüşür */
+      '.d4g-gorev.hazir .d4g-mebak{margin:7px 0 7px 10px;padding:0 12px;font-weight:700;color:var(--navy);background:color-mix(in srgb,var(--navy) 7%,var(--white));border:1.5px solid var(--navy);border-radius:10px}',
       '.d4g-mebak svg,.d4f-mebak svg{width:14px;height:14px;flex-shrink:0}.d4g-mebak svg:last-child,.d4f-mebak svg:last-child{width:12px;height:12px;opacity:.7}',
       '.d4f-teslim-k{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:10px 12px;background:var(--bg);border-radius:12px}.d4f-teslim-k .d4f-teslim-b{padding:0;background:none}',
       '.d4f-sonra .d4f-mebak{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:8px 12px}',
@@ -7040,11 +7047,10 @@ onAuthStateChanged(auth, async function(user){
       '.d4f-govde .d4f-btn-sil{margin-top:12px;border-style:dashed}',
       '.d4f-kayit{display:inline-flex;align-items:center;gap:5px}.d4f-kayit svg{width:14px;height:14px;color:var(--green,#059669)}',
       '@media(max-width:600px){.d4g-iz-ad{width:74px;font-size:11px}.d4g-n{height:24px}.d4g-n i{width:9px;height:9px}}',
-      /* Telefonda görev satırı sıkışmasın: eylem düğmesi yalnız ok simgesi, başlık tüm genişliği kullanır
-         (satırın tamamı zaten formu açan düğme; "Devam et" bilgisi alt satırda durum yazısında) */
-      '@media(max-width:600px){.d4g .d4g-g-btn{font-size:0;gap:0;width:36px;height:36px;padding:0;border-radius:50%;justify-content:center}.d4g-g-btn svg{width:18px;height:18px}.d4g-g-konu{font-size:14.5px}.d4g-g-ana{gap:10px}}',
+      /* Telefonda "Formu doldur" yazısı kaybolmasın: düğme başlığın altına, tam genişliğe iner */
+      '@media(max-width:600px){.d4g-g-ana{flex-wrap:wrap;gap:10px}.d4g .d4g-g-btn{flex:1 1 100%;padding:10px 14px}.d4g-g-konu{font-size:14.5px}}',
       '@media(max-width:600px){.d4g-n.sec i{transform:scale(1.2)}.d4g-iz{padding:10px 12px;border:1px solid var(--border);border-radius:14px;background:var(--white)}.d4g-iz-ad{width:76px}.d4g-iz-n{flex:1;justify-content:space-between}.d4g-n{width:auto;flex:1}}',
-      '@media(max-width:600px){.d4g-kart{padding:14px}.d4g-g-ana{gap:10px;padding:12px}.d4g-g-ikon{width:36px;height:36px}.d4g-g-btn{padding:9px 10px 9px 12px;font-size:12px}' +
+      '@media(max-width:600px){.d4g-kart{padding:14px}.d4g-g-ana{gap:10px;padding:12px}.d4g-g-ikon{width:36px;height:36px}' +
           '.d4f-alt{gap:6px}.d4f-alt .d4f-btn2 span{display:none}.d4f-alt .d4f-btn2{padding:9px 11px}.d4f-alt .d4f-btn{flex:1}.d4f-kayit{flex-basis:auto!important;order:0!important;flex:1 1 100%}' +
         '.d4f-sekme{padding:8px 12px}.d4f-govde{padding:14px}}',
       '@media(max-width:600px){.d4f{grid-template-columns:1fr}.d4f-kunye{grid-template-columns:1fr}.d4f-ov{padding:0;align-items:stretch}.d4f-kutu{max-height:none;height:100%;border-radius:0}.d4f-btn-sil{margin-right:auto}.d4f-kayit{flex-basis:100%;order:-1}}',
