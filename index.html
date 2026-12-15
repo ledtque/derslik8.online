@@ -6047,7 +6047,7 @@ onAuthStateChanged(auth, async function(user){
       ders: '408', kilavuz: true, hedef: 10, ilkHafta: 1,
       ad: 'Kültür ve Sanat', formAd: 'Kültür ve Sanat Uygulamaları Yansıtıcı Günlük Formu', ikon: 'palet',
       aciklama: 'Her etkinlik için en az 700 karakter uzunluğunda yansıtıcı günlük yazılması zorunludur; günlük MEBAKBİS\'te tek kutuya girilir.',
-      /* Resmî kapaktaki sırayla. Varsayılanlar: etkinlik adı izlencedeki haftanın konusu,
+      /* Resmî kapaktaki sırayla. Varsayılanlar: etkinlik adı haftanın `etkinlik` adı (yoksa izlencedeki konusu),
          eğitim personeli dersin öğretim elemanı, tarih o haftanın Salı günü (dersin günü) */
       personelDersten: true, tarihGunu: 2,
       kunye: [
@@ -6074,7 +6074,7 @@ onAuthStateChanged(auth, async function(user){
       },
       haftalar: [
         { konu: 'Kuramsal Çerçeve: Kültür, Sanat ve Eğitim İlişkisi' },
-        { konu: 'Öğretmen Tecrübe Paylaşımı' },
+        { konu: 'Öğretmen Tecrübe Paylaşımı', etkinlik: 'Kültürel Müzik Mirasımızın Çağımıza Yansımaları' },
         { konu: 'Eğitimde İyi Örnekler' },
         { konu: 'Türk Müziği' },
         { konu: 'Yönetici Buluşmaları' },
@@ -6228,7 +6228,7 @@ onAuthStateChanged(auth, async function(user){
     if (a.k === 'merkez') return MERKEZ;
     if (a.k === 'personel' && f.personelDersten) return dersOgretmeni(f.ders);
     if (a.k === 'hafta') return hf ? hn + '. Hafta' : '';
-    if (a.k === 'etkinlik' && hf) return hf.konu;
+    if (a.k === 'etkinlik' && hf) return hf.etkinlik || hf.konu;
     if (a.tip === 'date' && hn && f.tarihGunu) { var d = haftaPzt(hn); d.setDate(d.getDate() + f.tarihGunu - 1); return isoGun(d); }
     return '';
   }
@@ -6237,6 +6237,11 @@ onAuthStateChanged(auth, async function(user){
     var al = r.alan || {}, hn = Number(al.hafta) || 0;
     if (!al.tarih || al.tarihElle || !hn || !D4F[r.tur].tarihGunu) return false;
     return al.tarih === isoGun(haftaPzt(hn)) || (r.olusturma && al.tarih === isoGun(new Date(r.olusturma)));
+  }
+  /** Etkinlik adı eskiden varsayılan olan izlence konusuyla aynıysa elle girilmiş sayılmaz: haftanın gerçek etkinlik adı gelir */
+  function eskiEtkinlik(r) {
+    var hn = Number((r.alan || {}).hafta) || 0, hf = hn ? (D4F[r.tur].haftalar || [])[hn - 1] : null;
+    return !!(hf && hf.etkinlik && String((r.alan || {}).etkinlik || '').trim() === hf.konu);
   }
   function kunyeDegeri(r, a, g) {
     var al = r.alan || {};
@@ -6250,7 +6255,7 @@ onAuthStateChanged(auth, async function(user){
       }
       return varsayilan(r, a);
     }
-    if (al[a.k] != null && !(a.tip === 'date' && otomatikTarih(r))) return al[a.k];
+    if (al[a.k] != null && !(a.tip === 'date' && otomatikTarih(r)) && !(a.k === 'etkinlik' && eskiEtkinlik(r))) return al[a.k];
     return varsayilan(r, a);
   }
   /** Kaydın bölümleri: yapılandırmadakiler + (varsa) artık yapılandırmada olmayan eski bölümler */
@@ -6320,7 +6325,7 @@ onAuthStateChanged(auth, async function(user){
   }
   function gorevSatiri(tur, n, g) {
     var f = D4F[tur], hf = f.haftalar[n - 1], r = haftaKaydi(tur, n, g), dk = durumKodu(r), il = ilerleme(r, f);
-    var et = r && tur === 'kultur' ? String((r.alan || {}).etkinlik || '').trim() : '';
+    var et = tur === 'kultur' ? (r && !eskiEtkinlik(r) ? String((r.alan || {}).etkinlik || '').trim() : '') || hf.etkinlik || '' : '';
     var alt = {
       bos: tur === 'gozlem' ? 'En az 300 kelime · uygulamadan sonra yaz' : 'En az 700 karakter · etkinlikten sonra yaz',
       taslak: 'Taslak · ' + il.yazi,
