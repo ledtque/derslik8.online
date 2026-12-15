@@ -6173,9 +6173,9 @@ onAuthStateChanged(auth, async function(user){
   /* ------------------------------------------------------ 3. Yardımcılar */
   function kac(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function kelime(s) { return (String(s || '').match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu) || []).length; }
-  /** Bölümün ölçüsü: MEBAKBİS karakter sayar (Kültür-Sanat), günlük kelimeyle ölçülür */
+  /** Bölümün ölçüsü: Kültür-Sanat karakterle (MEBAKBİS gibi boşluk ve satır sonları dahil), günlük kelimeyle ölçülür */
   function birim(b) { return b && b.birim === 'karakter' ? 'karakter' : 'kelime'; }
-  function olc(b, s) { return birim(b) === 'karakter' ? Array.from(String(s || '').trim()).length : kelime(s); }
+  function olc(b, s) { return birim(b) === 'karakter' ? String(s || '').length : kelime(s); }
   function ikon(ad) { try { return window.d8Ikon(ad); } catch (e) { return ''; } }
   function bugunIso() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function tarihYaz(iso) {
@@ -6227,7 +6227,7 @@ onAuthStateChanged(auth, async function(user){
     if (a.k === 'ad') return hesapAdi();
     if (a.k === 'merkez') return MERKEZ;
     if (a.k === 'personel' && f.personelDersten) return dersOgretmeni(f.ders);
-    if (a.k === 'hafta') return hf ? hn + '. Hafta (' + hf.konu + ')' : '';
+    if (a.k === 'hafta') return hf ? hn + '. Hafta' : '';
     if (a.k === 'etkinlik' && hf) return hf.konu;
     if (a.tip === 'date' && hn && f.tarihGunu) { var d = haftaPzt(hn); d.setDate(d.getDate() + f.tarihGunu - 1); return isoGun(d); }
     return '';
