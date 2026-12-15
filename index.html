@@ -5976,9 +5976,11 @@ onAuthStateChanged(auth, async function(user){
                gösterilir.
      kultur  — Akademide Kültür ve Sanat Uygulamaları III (408): her hafta
                (1–10) Öğretmen Adayı Kültür ve Sanat Uygulamaları Yansıtıcı
-               Günlük Formu; beş soru, a/b ile altı kutu.
-   İki form da resmî sayfalarına (formlar/i*.svg, formlar/k*.svg) basılır;
-   koordinatlar her türün `resmi` alanında.
+               Günlük Formu; MEBAKBİS'teki gibi tek kutu, en az 700 karakter.
+               Beş soruluk eski sürümün cevapları okunurken bu kutuya taşınır.
+   Günlük resmî sayfasına (formlar/i*.svg) basılır; Kültür-Sanat'ta yalnız
+   kapak resmîdir (formlar/k1.svg), metin düzenli sayfalara yazılır.
+   Koordinatlar her türün `resmi` alanında.
    Her haftanın tek kaydı vardır (kimlik: <tur>-h<hafta>). Hafta numarası
    olmayan eski kayıtlar "Diğer formlar" altında kalır, bir haftaya
    taşınabilir. Bölüm anahtarı değişirse eski metin "Önceki bölüm" olarak
@@ -6044,7 +6046,7 @@ onAuthStateChanged(auth, async function(user){
     kultur: {
       ders: '408', kilavuz: true, hedef: 10, ilkHafta: 1,
       ad: 'Kültür ve Sanat', formAd: 'Kültür ve Sanat Uygulamaları Yansıtıcı Günlük Formu', ikon: 'palet',
-      aciklama: 'Her hafta etkinlikten sonra yansıtıcı günlük formu doldurulur. Formda beş soru var; her sorunun puana katkısı eşit.',
+      aciklama: 'Her etkinlik için en az 700 karakter uzunluğunda yansıtıcı günlük yazılması zorunludur; günlük MEBAKBİS\'te tek kutuya girilir.',
       /* Resmî kapaktaki sırayla. Varsayılanlar: etkinlik adı izlencedeki haftanın konusu,
          eğitim personeli dersin öğretim elemanı, tarih o haftanın Salı günü (dersin günü) */
       personelDersten: true, tarihGunu: 2,
@@ -6056,26 +6058,19 @@ onAuthStateChanged(auth, async function(user){
         { k: 'merkez', ad: 'Eğitim ve uygulama merkezi', ortak: true },
         { k: 'tarih', ad: 'Tarih', tip: 'date' }
       ],
+      /* MEBAKBİS'teki form: bilgi metni + tek açık uçlu kutu, en az 700 karakter */
       bolumler: [
-        { k: 'amac', ad: '1a. Etkinliğin Amacı', soru: 'Etkinlik deneyiminizi betimlemek amacıyla: a) Etkinliğin amacını açıklayınız.' },
-        { k: 'icerik', ad: '1b. Etkinliğin İçeriği', soru: 'b) Etkinliğin içeriğini açıklayınız.' },
-        { k: 'baglam', ad: '2. Eğitimdeki Yeri ve Önemi', soru: 'Etkinlikte ele alınan konuların eğitim bağlamındaki yeri ve önemini değerlendiriniz.' },
-        { k: 'ogrenme', ad: '3. En Önemli Öğrenmen', soru: 'Etkinlik sürecinde en önemli öğrenmeniz ne oldu?' },
-        { k: 'katki', ad: '4. Mesleğe Katkısı', soru: 'Etkinlikte edindiğiniz bilgi, beceri ve deneyimlerin öğretmenlik mesleğinize katkılarını açıklayınız.' },
-        { k: 'sinif', ad: '5. Sınıf İçi Uygulamalar', soru: 'Etkinlikte edindiğiniz deneyimleri sınıf içi uygulamalarınıza nasıl yansıtmayı düşünüyorsunuz?' }
+        { k: 'gunluk', ad: 'Yansıtıcı Günlük', min: 700, birim: 'karakter',
+          soru: 'Yansıtıcı günlükte katılınılan kültür ve sanat etkinliğinin amacı ve içeriği, etkinlikte ele alınan konuların eğitim bağlamındaki yeri ve önemi, etkinlik sürecinde edinilen bilgi, beceri ve deneyimlerin mesleki gelişime katkıları ile bu deneyimlerin sınıf içi uygulamalara nasıl aktarılacağı yansıtıcı bir bakış açısıyla ele alınmalıdır.' }
       ],
-      /* Resmî form: "Kültür Sanat Uygulamaları Formları" (6 sayfa) */
+      /* Beş soruluk eski sürümün kutuları: cevaplar bu sırayla tek kutuda birleşir */
+      eskiBolumler: ['amac', 'icerik', 'baglam', 'ogrenme', 'katki', 'sinif'],
+      /* Resmî kapak: "Kültür Sanat Uygulamaları Formları" 1. sayfa; soru sayfaları artık kullanılmıyor */
       resmi: {
         ekBaslik: 'KÜLTÜR VE SANAT UYGULAMALARI YANSITICI GÜNLÜK FORMU', kapak: 'k1', kunyeSol: 209.0, kunyeGenis: 228,
         kunye: { ad: 754.1, hafta: 768.1, etkinlik: 782.1, personel: 796.1, merkez: 810.1, tarih: 824.1 },
         tarih: [[209.0, 267.6], [273.6, 325.8], [332.4, 433.9]],
-        sayfalar: [
-          { svg: 'k2', kutu: { amac: [120.1, 198.2, 552.3, 480.7], icerik: [120.4, 516.4, 552.3, 798.9] } },
-          { svg: 'k3', kutu: { baglam: [108.9, 191.5, 552.3, 798.9] } },
-          { svg: 'k4', kutu: { ogrenme: [108.9, 191.5, 552.3, 798.9] } },
-          { svg: 'k5', kutu: { katki: [108.9, 191.5, 552.3, 798.9] } },
-          { svg: 'k6', kutu: { sinif: [108.9, 191.5, 552.3, 798.9] } }
-        ]
+        sayfalar: []
       },
       haftalar: [
         { konu: 'Kuramsal Çerçeve: Kültür, Sanat ve Eğitim İlişkisi' },
@@ -6105,9 +6100,22 @@ onAuthStateChanged(auth, async function(user){
   function oku() {
     try {
       var v = JSON.parse(localStorage.getItem(ANAHTAR) || 'null');
-      if (v && typeof v === 'object') return { kayit: v.kayit || {}, kunye: v.kunye || {}, kunyeGuncel: Number(v.kunyeGuncel) || 0 };
+      if (v && typeof v === 'object') { var kay = v.kayit || {}; Object.keys(kay).forEach(function (id) { tekKutuyaTasi(kay[id]); }); return { kayit: kay, kunye: v.kunye || {}, kunyeGuncel: Number(v.kunyeGuncel) || 0 }; }
     } catch (e) {}
     return { kayit: {}, kunye: {}, kunyeGuncel: 0 };
+  }
+  /** Form tek kutuya indiyse eski kutulardaki cevapları sırayla o kutuda birleştirir.
+      Kutu zaten doluysa dokunmaz: eski metin "Önceki bölüm" olarak görünmeye devam eder. */
+  function tekKutuyaTasi(r) {
+    var f = r && D4F[r.tur], m = r && r.metin;
+    if (!f || !f.eskiBolumler || !m) return r;
+    var k = f.bolumler[0].k;
+    if (String(m[k] || '').trim()) return r;
+    var parca = f.eskiBolumler.map(function (e) { return String(m[e] || '').trim(); }).filter(Boolean);
+    if (!parca.length) return r;
+    m[k] = parca.join('\n\n');
+    f.eskiBolumler.forEach(function (e) { delete m[e]; });
+    return r;
   }
   function yaz(v) {
     var esik = Date.now() - SILINEN_OMUR;
@@ -6152,6 +6160,7 @@ onAuthStateChanged(auth, async function(user){
   }
   window.d8D4FormBuluttanGeldi = function (bulut) {
     if (!bulut || typeof bulut !== 'object') return;
+    Object.keys(bulut.kayit || {}).forEach(function (id) { tekKutuyaTasi(bulut.kayit[id]); });
     var s = birlestir(oku(), bulut);
     if (s.yerelDegisti) { yaz(s.veri); editoruTazele(); tazele(); }
     if (s.bulutaFark) bulutaGonder(true);
@@ -6164,6 +6173,9 @@ onAuthStateChanged(auth, async function(user){
   /* ------------------------------------------------------ 3. Yardımcılar */
   function kac(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function kelime(s) { return (String(s || '').match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu) || []).length; }
+  /** Bölümün ölçüsü: MEBAKBİS karakter sayar (Kültür-Sanat), günlük kelimeyle ölçülür */
+  function birim(b) { return b && b.birim === 'karakter' ? 'karakter' : 'kelime'; }
+  function olc(b, s) { return birim(b) === 'karakter' ? Array.from(String(s || '').trim()).length : kelime(s); }
   function ikon(ad) { try { return window.d8Ikon(ad); } catch (e) { return ''; } }
   function bugunIso() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function tarihYaz(iso) {
@@ -6251,14 +6263,14 @@ onAuthStateChanged(auth, async function(user){
     return b;
   }
   function durum(r) {
-    var f = D4F[r.tur], toplam = 0, tamam = true, yazildi = false;
+    var f = D4F[r.tur], toplam = 0, tamam = true, yazildi = false, b0 = f.bolumler[0];
     f.bolumler.forEach(function (b) {
-      var n = kelime((r.metin || {})[b.k]);
+      var n = olc(b, (r.metin || {})[b.k]);
       if (b.min ? n < b.min : !n) tamam = false;
     });
     /* Toplam, eski sürümden kalan bölümleri de sayar: o metin de öğrencinin yazdığı */
-    Object.keys(r.metin || {}).forEach(function (k) { var n = kelime(r.metin[k]); toplam += n; if (n) yazildi = true; });
-    return { toplam: toplam, tamam: tamam, yazildi: yazildi };
+    Object.keys(r.metin || {}).forEach(function (k) { var n = olc(b0, r.metin[k]); toplam += n; if (n) yazildi = true; });
+    return { toplam: toplam, tamam: tamam, yazildi: yazildi, birim: birim(b0) };
   }
   /** Bir haftaya bağlı olmayan kayıtlar (ilk sürümde açılmış serbest formlar) */
   function kayitlar(tur, g) {
@@ -6275,9 +6287,9 @@ onAuthStateChanged(auth, async function(user){
   function satirDurum(r, f) {
     if (!r) return { cls: '', yazi: 'Yazılmadı' };
     var d = durum(r);
-    if (r.teslim) return { cls: 'ok', yazi: 'Teslim edildi · ' + d.toplam + ' kelime' };
-    if (d.tamam) return { cls: 'hazir', yazi: d.toplam + ' kelime · teslime hazır' };
-    if (d.yazildi) return { cls: 'taslak', yazi: 'Taslak · ' + d.toplam + (f.bolumler.length === 1 && f.bolumler[0].min ? ' / ' + f.bolumler[0].min : '') + ' kelime' };
+    if (r.teslim) return { cls: 'ok', yazi: 'Teslim edildi · ' + d.toplam + ' ' + d.birim };
+    if (d.tamam) return { cls: 'hazir', yazi: d.toplam + ' ' + d.birim + ' · teslime hazır' };
+    if (d.yazildi) return { cls: 'taslak', yazi: 'Taslak · ' + d.toplam + (f.bolumler.length === 1 && f.bolumler[0].min ? ' / ' + f.bolumler[0].min : '') + ' ' + d.birim };
     return { cls: '', yazi: 'Yazılmadı' };
   }
   function maddelerHtml(h) {
@@ -6294,8 +6306,8 @@ onAuthStateChanged(auth, async function(user){
   function ilerleme(r, f) {
     if (!r) return { oran: 0, yazi: '' };
     if (f.bolumler.length === 1 && f.bolumler[0].min) {
-      var n = kelime((r.metin || {})[f.bolumler[0].k]), m = f.bolumler[0].min;
-      return { oran: Math.min(1, n / m), yazi: n + ' / ' + m + ' kelime' };
+      var b0 = f.bolumler[0], n = olc(b0, (r.metin || {})[b0.k]), m = b0.min;
+      return { oran: Math.min(1, n / m), yazi: n + ' / ' + m + ' ' + birim(b0) };
     }
     var dolu = f.bolumler.filter(function (b) { return kelime((r.metin || {})[b.k]) > 0; }).length;
     return { oran: dolu / f.bolumler.length, yazi: dolu + ' / ' + f.bolumler.length + ' soru yazıldı' };
@@ -6310,7 +6322,7 @@ onAuthStateChanged(auth, async function(user){
     var f = D4F[tur], hf = f.haftalar[n - 1], r = haftaKaydi(tur, n, g), dk = durumKodu(r), il = ilerleme(r, f);
     var et = r && tur === 'kultur' ? String((r.alan || {}).etkinlik || '').trim() : '';
     var alt = {
-      bos: tur === 'gozlem' ? 'En az 300 kelime · uygulamadan sonra yaz' : 'Beş soru · etkinlikten sonra doldur',
+      bos: tur === 'gozlem' ? 'En az 300 kelime · uygulamadan sonra yaz' : 'En az 700 karakter · etkinlikten sonra yaz',
       taslak: 'Taslak · ' + il.yazi,
       hazir: 'Teslime hazır · yazdırıp teslim et',
       teslim: r && durum(r).yazildi ? il.yazi.replace(' yazıldı', '') : 'Teslim edildi'
@@ -6486,10 +6498,10 @@ onAuthStateChanged(auth, async function(user){
     });
     h += '</div>';
     bolumler(r).forEach(function (b) {
-      var n = kelime(metin[b.k]);
-      h += '<section class="d4f-bol' + (b.eski ? ' eski' : '') + '" data-k="' + b.k + '" data-min="' + (b.min || 0) + '">';
-      h += '<div class="d4f-bb"><h4>' + b.ad + '</h4><span class="d4f-say' + (b.min && n >= b.min ? ' ok' : '') + '">' + sayYazi(n, b.min) + '</span></div>';
-      h += '<p class="d4f-soru">' + b.soru + (b.min ? ' <em>(En az ' + b.min + ' kelime)</em>' : '') + '</p>';
+      var n = olc(b, metin[b.k]);
+      h += '<section class="d4f-bol' + (b.eski ? ' eski' : '') + '" data-k="' + b.k + '" data-min="' + (b.min || 0) + '" data-birim="' + birim(b) + '">';
+      h += '<div class="d4f-bb"><h4>' + b.ad + '</h4><span class="d4f-say' + (b.min && n >= b.min ? ' ok' : '') + '">' + sayYazi(n, b.min, birim(b)) + '</span></div>';
+      h += '<p class="d4f-soru">' + b.soru + (b.min ? ' <em>(En az ' + b.min + ' ' + birim(b) + ')</em>' : '') + '</p>';
       if (b.ipucu) h += '<ul class="d4f-ipucu">' + b.ipucu.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>';
       if (b.min) h += '<div class="d4f-bbar"><i style="width:' + Math.min(100, Math.round(n / b.min * 100)) + '%"></i></div>';
       h += '<textarea rows="' + (b.min >= 300 ? 12 : 5) + '" data-min-h="' + (b.min >= 300 ? 260 : 120) + '" aria-label="' + kac(b.ad) + '" oninput="d8D4fYaz(\'' + b.k + '\',this)">' + kac(metin[b.k] || '') + '</textarea>';
@@ -6520,7 +6532,7 @@ onAuthStateChanged(auth, async function(user){
     tazele();
     bildir('Form ' + n + '. haftaya taşındı');
   };
-  function sayYazi(n, min) { return min ? n + ' / ' + min + ' kelime' : n + ' kelime'; }
+  function sayYazi(n, min, br) { br = br || 'kelime'; return min ? n + ' / ' + min + ' ' + br : n + ' ' + br; }
 
   function kayitBildir(ok) {
     var el = document.getElementById('d4f-kayit'); if (!el) return;
@@ -6529,8 +6541,9 @@ onAuthStateChanged(auth, async function(user){
   }
 
   function sayacGuncelle(ta) {
-    var sec = ta.closest('.d4f-bol'), min = Number(sec.getAttribute('data-min')) || 0, n = kelime(ta.value);
-    var say = sec.querySelector('.d4f-say'); say.textContent = sayYazi(n, min); say.classList.toggle('ok', !!min && n >= min);
+    var sec = ta.closest('.d4f-bol'), min = Number(sec.getAttribute('data-min')) || 0, br = sec.getAttribute('data-birim') || 'kelime';
+    var n = olc({ birim: br }, ta.value);
+    var say = sec.querySelector('.d4f-say'); say.textContent = sayYazi(n, min, br); say.classList.toggle('ok', !!min && n >= min);
     var bar = sec.querySelector('.d4f-bbar i'); if (bar) bar.style.width = Math.min(100, Math.round(n / min * 100)) + '%';
   }
   window.d8D4fYaz = function (k, ta) {
@@ -6642,7 +6655,7 @@ onAuthStateChanged(auth, async function(user){
     });
     var b = bolumler(r).map(function (x) {
       var el = ov && ov.querySelector('.d4f-bol[data-k="' + x.k + '"] textarea');
-      return { k: x.k, ad: x.ad, soru: x.soru, min: x.min || 0, eski: !!x.eski, metin: el ? el.value : ((r.metin || {})[x.k] || '') };
+      return { k: x.k, ad: x.ad, soru: x.soru, min: x.min || 0, birim: x.birim, eski: !!x.eski, metin: el ? el.value : ((r.metin || {})[x.k] || '') };
     });
     var hn = Number((r.alan || {}).hafta) || 0;
     if (hn && f.haftalar[hn - 1] && !f.kunye.some(function (x) { return x.k === 'hafta'; })) k.push({ ad: 'Hafta', v: hn + '. Hafta (' + f.haftalar[hn - 1].konu + ')', k: 'hafta' });
@@ -6754,7 +6767,7 @@ onAuthStateChanged(auth, async function(user){
       h += '<div class="ek"><div class="ek-bas">' + R.ekBaslik + '<span>' + (c.hafta ? c.hafta + '. Hafta' : '') + (kv.ad ? ' · ' + kac(kv.ad) : '') + (kv.tarih ? ' · ' + kac(kv.tarih) : '') + '</span></div>';
       c.bolumler.forEach(function (b) {
         if (!String(b.metin || '').trim() && b.eski) return;
-        h += '<h2>' + kac(b.ad.toLocaleUpperCase('tr-TR')) + '</h2>' + (b.eski ? '' : '<p class="soru">' + kac(b.soru + (b.min ? ' (En az ' + b.min + ' kelime)' : '')) + '</p>') +
+        h += '<h2>' + kac(b.ad.toLocaleUpperCase('tr-TR')) + '</h2>' + (b.eski ? '' : '<p class="soru">' + kac(b.soru + (b.min ? ' (En az ' + b.min + ' ' + birim(b) + ')' : '')) + '</p>') +
              '<div class="ek-m">' + kac(String(b.metin || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim()) + '</div>';
       });
       return h + '</div></body></html>';
@@ -6808,6 +6821,8 @@ onAuthStateChanged(auth, async function(user){
   window.d8D4fYazdir = function () {
     var c = icerik(); if (!c) return;
     if (!c.f.resmi) { iframeYazdir(duzHtml(c, dosyaAdi(c)), dosyaAdi(c)); return; }
+    /* Kutulu resmî sayfası olmayan form (Kültür-Sanat): seçim sormadan resmî kapak + düzenli sayfalar */
+    if (!c.f.resmi.sayfalar.length) { iframeYazdir(resmiHtml(c, dosyaAdi(c), 'kapak'), dosyaAdi(c)); return; }
     var y = yerlesim(c), tasan = tasanlar(c, y);
     var kucuk = !tasan.length && Object.keys(y).some(function (k) { return y[k].metin && y[k].fs < 6.5; });
     var rozet = Object.keys(y).map(function (k) {
@@ -6817,8 +6832,8 @@ onAuthStateChanged(auth, async function(user){
       return '<span class="' + (r.fs < 6.5 ? 'az' : '') + '">' + a + ': <b>' + String(r.fs).replace('.', ',') + ' pt</b></span>';
     }).join('');
     var kelimeler = c.bolumler.filter(function (b) { return !b.eski; }).map(function (b) {
-      var n = kelime(b.metin), a = kac(bolumAdi(c, b.k).replace(/^(\d+[ab]?)\..*$/, '$1'));
-      return '<span class="' + ((b.min ? n < b.min : !n) ? 'az' : '') + '">' + a + ': <b>' + n + (b.min ? ' / ' + b.min : '') + ' kelime</b></span>';
+      var n = olc(b, b.metin), a = kac(bolumAdi(c, b.k).replace(/^(\d+[ab]?)\..*$/, '$1'));
+      return '<span class="' + ((b.min ? n < b.min : !n) ? 'az' : '') + '">' + a + ': <b>' + n + (b.min ? ' / ' + b.min : '') + ' ' + birim(b) + '</b></span>';
     }).join('');
     var ov = document.createElement('div');
     ov.id = 'd4f-ysec'; ov.className = 'd4f-ov'; ov.style.zIndex = '10001';
