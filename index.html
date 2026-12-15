@@ -6318,7 +6318,8 @@ onAuthStateChanged(auth, async function(user){
     var btn = { bos: 'Formu doldur', taslak: 'Doldurmaya devam et', hazir: 'Formu aç', teslim: 'Formu aç' }[dk];
     var h = '<div class="d4g-gorev ' + dk + '">';
     h += '<button type="button" class="d4g-g-ana" onclick="d8D4fHafta(\'' + tur + '\',' + n + ')" aria-label="' + kac(f.ad + ', ' + n + '. hafta: ' + btn) + '">';
-    h += '<span class="d4g-g-ikon">' + ikon(dk === 'teslim' ? 'tamam' : f.ikon) + '</span>';
+    /* Teslimde yeşil kutuda kalın, tek parça tik: ince daireli "tamam" simgesi küçük boyda dağınık görünüyor */
+    h += '<span class="d4g-g-ikon">' + (dk === 'teslim' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2 8.8-9.2"/></svg>' : ikon(f.ikon)) + '</span>';
     h += '<span class="d4g-g-m"><span class="d4g-g-ad">' + f.ad + '</span><span class="d4g-g-konu">' + kac(et || hf.konu) + '</span>';
     if (dk === 'taslak' || dk === 'hazir') h += '<span class="d4g-g-bar"><i style="width:' + Math.round(il.oran * 100) + '%"></i></span>';
     h += '<span class="d4g-g-d">' + alt + '</span></span>';
