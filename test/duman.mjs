@@ -332,25 +332,31 @@ async function sekmeler(pg, mobil) {
     await ctx.close();
   }
   {
-    // Dosya havuzu: kodsuz cihaz kod ister; telefondan atılan dosya tahtadaki açık listeye düşer
+    // Dosya havuzu: kodsuz açılır; 24 saat kuralı görünür; telefondan atılan dosya tahtadaki listeye düşer
     const { ctx, pg, hatalar } = await sayfaAc('Dosya havuzu (telefon)', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, {}, apiyeBagla(false));
     await pg.evaluate(() => window.d8HavuzAc());
-    await pg.waitForSelector('.dh-kod input', { timeout: 4000 }).catch(() => {});
-    denetle(await pg.isVisible('.dh-kod input'), 'kodsuz cihazda havuz sınıf kodu istiyor');
-    await pg.fill('.dh-kod input', 'maarif 2026');
-    await pg.click('.dh-kod button');
     await pg.waitForSelector('.dh-sec', { timeout: 4000 }).catch(() => {});
-    denetle(await pg.isVisible('.dh-sec') && await pg.isVisible('.dh-kam'), 'kod girilince dosya seçme ve fotoğraf çekme düğmeleri açılıyor');
+    denetle(await pg.isVisible('.dh-sec') && await pg.isVisible('.dh-kam'), 'havuz kod istemeden açılıyor; dosya seçme ve fotoğraf çekme düğmeleri var');
+    denetle(/24 saat sonra kendiliğinden silinir/.test(await pg.textContent('.dh-sure').catch(() => '')), 'silinme kuralı pencerenin başında yazıyor');
     const [sec] = await Promise.all([pg.waitForEvent('filechooser'), pg.tap('.dh-sec')]);
     const adi = 'Ünite 4 <img src=x onerror="window.__xssH=1">.pdf';
     await sec.setFiles([{ name: adi, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-havuz') }]);
     await pg.waitForSelector('.dh-liste .dh-ad', { timeout: 5000 }).catch(() => {});
     denetle((await pg.textContent('.dh-liste .dh-ad').catch(() => '')) === adi && !(await pg.evaluate(() => window.__xssH)), 'atılan dosya listede adıyla görünüyor, addaki HTML çalışmıyor');
+    denetle(/2[34] saat sonra silinecek/.test(await pg.textContent('.dh-liste .dh-kalan').catch(() => '')), 'her satırda silinmeye kalan süre yazıyor');
+    denetle(await pg.isVisible('.dh-liste .dh-sil'), 'atan cihaz kendi dosyasında silme düğmesini görüyor');
+    const baska = await tarayici.newContext({ locale: 'tr-TR' });
+    await apiyeBagla(false)(baska);
+    const bp = await baska.newPage();
+    await bp.goto(URL_ + '?havuz=1');
+    await bp.waitForSelector('.dh-liste .dh-ad', { timeout: 6000 }).catch(() => {});
+    denetle(await bp.isVisible('.dh-liste .dh-ad') && !(await bp.isVisible('.dh-liste .dh-sil')), '?havuz adresi başka cihazda kodsuz açılıyor; başkasının dosyasında silme düğmesi yok');
+    await baska.close();
     const tahta = await ctx.newPage();
     tahta.on('pageerror', (e) => hatalar.push(String(e).slice(0, 200)));
     await tahta.goto(URL_ + '?havuz=1');
     await tahta.waitForSelector('.dh-liste .dh-ad', { timeout: 6000 }).catch(() => {});
-    denetle(await tahta.isVisible('.dh-liste .dh-ad'), '?havuz adresi havuzu açıyor; aynı sınıf jetonuyla liste görünüyor');
+    denetle(await tahta.isVisible('.dh-liste .dh-ad'), 'aynı cihazın başka sekmesinde de liste ve silme anahtarı geçerli');
     const href = await tahta.getAttribute('.dh-liste a.dh-dosya', 'href');
     denetle(await tahta.evaluate(async (h) => (await fetch(h)).status === 200, href), 'listedeki bağlantı dosyayı açıyor');
     await tahta.click('.dh-liste .dh-sil'); await tahta.click('.dh-liste .dh-sil');
