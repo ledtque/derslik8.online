@@ -1589,3 +1589,5 @@ ul.d8-sol>li:nth-child(5){animation-delay:140ms}ul.d8-sol>li:nth-child(6){animat
 .dk-iskelet .d8-sk-satir+.d8-sk-satir{border-top:1px solid var(--border)}
 /* Dokunmatik ekranda (telefon, akıllı tahta) küçük simge düğmeleri en az 40 px: parmakla rahat basılsın */
 @media(pointer:coarse){.dk-sil,.dk-indir,.dk-kilit,.dk-yt-sil,.dk-kod-kapat{min-width:40px;width:40px;height:40px}}
+/* Başlıklar satırlara dengeli bölünsün (tek kelime alt satırda kalmasın) */
+h1,h2,h3,.ip-title,.profil-section-title,.gv-bos-baslik,.staj-bos-baslik,.dh-bos b{text-wrap:balance}
