@@ -247,5 +247,85 @@ console.log('Depo sınırı');
   delete env.KAYNAK_SINIR_BAYT;
 }
 
+console.log('Dosya havuzu');
+{
+  // Geçerli kod bu noktada 'Yeni Kod 2027'
+  r = await giris('Yeni Kod 2027', '3.3.3.3');
+  const hj = { 'X-Sinif-Jetonu': (await r.json()).jeton };
+  const at = (h, ad, govde, tip = 'application/pdf') => istek('/api/havuz?ad=' + encodeURIComponent(ad),
+    { method: 'POST', headers: { ...h, 'Content-Type': tip, 'Content-Length': String(govde.length) }, body: govde });
+  r = await istek('/api/havuz');
+  denetle(r.status === 401, 'kodsuz cihaz havuzu göremez (401)');
+  r = await at({}, 'x.pdf', new TextEncoder().encode('abc'));
+  denetle(r.status === 401, 'kodsuz cihaz havuza dosya atamaz (401)');
+  r = await istek('/api/havuz', { headers: { 'X-Sinif-Jetonu': jet } });
+  denetle(r.status === 401, 'eski kodun jetonu havuza giremez');
+  r = await istek('/api/havuz', { headers: await yetki('ogrenci@ornek.com') });
+  denetle(r.status === 401, 'yetkisiz Google hesabı kodsuz giremez');
+  r = await istek('/api/havuz', { headers: hj });
+  b = await r.json();
+  denetle(r.status === 200 && b.dosyalar.length === 0 && b.sinir === 1e9, 'sınıf jetonuyla boş havuz ve 1 GB sınır döner');
+  r = await at(hj, 'Ünite 4 sunum.pdf', new TextEncoder().encode('%PDF-havuz'));
+  b = await r.json();
+  const hd = b.dosya;
+  denetle(r.status === 201 && hd.ad === 'Ünite 4 sunum.pdf' && hd.boyut === 10, 'jetonla dosya atılır, adı korunur');
+  const kalan = Date.parse(hd.son) - Date.now();
+  denetle(kalan > 23.9 * 3600e3 && kalan <= 24 * 3600e3, 'dosyanın ömrü 1 gün');
+  r = await istek('/api/havuz', { headers: sahip });
+  denetle(r.status === 200 && (await r.json()).dosyalar.some((d) => d.kimlik === hd.kimlik), 'yetkili hesap kodsuz da havuzu görür');
+  r = await istek(hd.url);
+  denetle(r.status === 200 && (await r.text()) === '%PDF-havuz' && /^inline/.test(r.headers.get('Content-Disposition')), 'imzalı adresle dosya tarayıcıda açılır');
+  r = await istek(hd.url + '&indir=1');
+  denetle(/^attachment/.test(r.headers.get('Content-Disposition')) && r.headers.get('Content-Disposition').includes(encodeURIComponent('Ünite 4 sunum.pdf')), 'indir=1 dosyayı kendi adıyla indirir');
+  r = await istek(hd.url.split('?')[0]);
+  denetle(r.status === 403, 'imzasız havuz adresi açılmaz');
+  r = await istek(hd.url.replace(/imza=[^&]+/, 'imza=AAAA'));
+  denetle(r.status === 403, 'imzası bozuk adres açılmaz');
+  r = await at(hj, 'zararli.html', new TextEncoder().encode('<script>1</script>'), 'text/html');
+  const zh = (await r.json()).dosya;
+  r = await istek(zh.url);
+  denetle(r.headers.get('Content-Type') === 'application/octet-stream' && /^attachment/.test(r.headers.get('Content-Disposition')), 'HTML dosyası sitede çalışmaz, indirme olarak verilir');
+  await istek('/api/havuz?kimlik=' + zh.kimlik, { method: 'DELETE', headers: hj });
+  // Sınırlar
+  r = await istek('/api/havuz?ad=buyuk.mp4', { method: 'POST', headers: { ...hj, 'Content-Type': 'video/mp4', 'Content-Length': String(96e6) }, body: 'x' });
+  denetle(r.status === 413 && /95 MB/.test((await r.json()).hata), '95 MB üstü dosya reddedilir');
+  env.HAVUZ_SINIR_BAYT = '15';
+  r = await at(hj, 'fazla.txt', new TextEncoder().encode('123456'), 'text/plain');
+  denetle(r.status === 413 && /Havuz dolu/.test((await r.json()).hata), 'havuz dolunca yeni dosya reddedilir');
+  delete env.HAVUZ_SINIR_BAYT;
+  {
+    const k = await istek('/api/kaynak/kullanim', { headers: sahip });
+    const v = await k.json();
+    denetle(v.adet >= 1 && v.boyut >= 10, 'genel depo kullanımı havuzu da sayar');
+    env.KAYNAK_SINIR_BAYT = String(v.boyut + 3);
+    r = await at(hj, 'genel.txt', new TextEncoder().encode('123456'), 'text/plain');
+    denetle(r.status === 413 && /deposu dolu/.test((await r.json()).hata), 'sitenin genel sınırı havuz için de geçerli');
+    delete env.KAYNAK_SINIR_BAYT;
+  }
+  // Süre dolumu
+  const eski = env.KAYNAK.n.get('havuz/' + hd.kimlik);
+  eski.ozel = { ...eski.ozel, son: new Date(Date.now() - 1000).toISOString() };
+  r = await istek(hd.url);
+  denetle(r.status === 404, 'süresi dolan dosya imzası geçerli olsa da sunulmaz');
+  r = await at(hj, 'yeni.txt', new TextEncoder().encode('yeni'), 'text/plain');
+  const yeni = (await r.json()).dosya;
+  r = await istek('/api/havuz', { headers: hj });
+  b = await r.json();
+  denetle(b.dosyalar.length === 1 && b.dosyalar[0].kimlik === yeni.kimlik && !env.KAYNAK.n.has('havuz/' + hd.kimlik), 'listeleme süresi dolanı siler, kalanı gösterir');
+  const eski2 = await at(hj, 'eski2.txt', new TextEncoder().encode('e'), 'text/plain').then((x) => x.json());
+  const n2 = env.KAYNAK.n.get('havuz/' + eski2.dosya.kimlik);
+  n2.ozel = { ...n2.ozel, son: new Date(Date.now() - 1).toISOString() };
+  let bekleyen = [];
+  await worker.scheduled({}, env, { waitUntil: (p) => bekleyen.push(p) });
+  await Promise.all(bekleyen);
+  denetle(!env.KAYNAK.n.has('havuz/' + eski2.dosya.kimlik) && env.KAYNAK.n.has('havuz/' + yeni.kimlik), 'saatlik görev yalnız süresi dolanları siler');
+  r = await istek('/api/havuz?kimlik=' + yeni.kimlik, { method: 'DELETE' });
+  denetle(r.status === 401, 'kodsuz silme 401');
+  r = await istek('/api/havuz?kimlik=' + yeni.kimlik, { method: 'DELETE', headers: hj });
+  denetle(r.status === 200 && !env.KAYNAK.n.has('havuz/' + yeni.kimlik), 'kodu bilen herkes dosyayı silebilir');
+  r = await istek('/api/havuz?kimlik=../ders', { method: 'DELETE', headers: hj });
+  denetle(r.status === 400, 'havuz dışına silme isteği reddedilir');
+}
+
 console.log(hata ? `\n${hata} denetim başarısız` : '\nHepsi geçti');
 process.exit(hata ? 1 : 0);

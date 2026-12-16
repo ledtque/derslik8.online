@@ -7,6 +7,7 @@
 //   ayar/yetkililer.json                yükleme izni verilen e-postalar
 //   ayar/sinif-kodu.json                kilitli dosyaları açan sınıf kodu ve sürümü
 //   ayar/gizli.json                     imzalar için rastgele anahtar (ilk gerekişte üretilir)
+//   havuz/<kimlik>                      geçici dosya havuzu (1 gün sonra silinir)
 //
 // Okuma herkese açıktır. Yükleme ve silme, sitedeki Google girişinin verdiği
 // Firebase kimlik jetonu (ID token) ile yapılır; jeton burada Google'ın açık
@@ -16,6 +17,12 @@
 // Kilitli dosyalar (ör. telifli okumalar) listede görünür ama yalnız imzalı,
 // kısa ömürlü bir adresle açılır. İmzayı sınıf kodunu girmiş (sınıf jetonu
 // taşıyan) ziyaretçi ya da yetkili hesap alır. Kod değişince eski jetonlar düşer.
+//
+// Dosya havuzu (/api/havuz): telefondan, bilgisayardan ya da akıllı tahtadan
+// atılan dosyaların bir gün durduğu ortak klasör. Listeleme, yükleme ve silme
+// sınıf jetonu ya da yetkili hesapla yapılır; dosyalar imzalı adresle açılır.
+// Süresi dolan dosyalar saatlik zamanlanmış görevle (wrangler.jsonc: triggers)
+// ve listeleme sırasında silinir; o arada açılmak istenirse sunulmaz.
 
 const TURLER = ['okuma', 'sunum', 'materyal'];
 const DERS_KODU = /^[0-9A-Za-z_-]{1,16}$/;
@@ -33,6 +40,13 @@ const DENEME_PENCERE = 15 * 60;
 // yarım GB pay ölçüm ve eşzamanlı yükleme farkları için. Testte env ile küçültülür.
 const VARSAYILAN_SINIR = 9.5e9;
 const sinir = (env) => Number(env.KAYNAK_SINIR_BAYT) || VARSAYILAN_SINIR;
+// Havuz: dosya başına üst sınır (Cloudflare ücretsiz planında istek gövdesi en çok
+// 100 MB) ve havuzun toplamı. Havuz yukarıdaki genel sınırın içinde sayılır.
+const HAVUZ_DOSYA_SINIRI = 95e6;
+const HAVUZ_VARSAYILAN_SINIR = 1e9;
+const havuzSinir = (env) => Number(env.HAVUZ_SINIR_BAYT) || HAVUZ_VARSAYILAN_SINIR;
+const HAVUZ_OMRU = 24 * 3600 * 1000;    // dosya 1 gün sonra silinir
+const HAVUZ_KIMLIK = /^[0-9a-z]{8,40}$/;
 
 // Tarayıcıda doğrudan açılmasında sakınca olmayan türler; geri kalan her şey
 // indirme olarak verilir (yüklenen bir HTML/SVG sitenin adresinde çalışamaz).
@@ -59,6 +73,7 @@ export default {
     try {
       if (url.pathname.startsWith('/dosya/')) return await dosyaSun(istek, env, url);
       if (url.pathname === '/api/kaynak' || url.pathname.startsWith('/api/kaynak/')) return await api(istek, env, url);
+      if (url.pathname === '/api/havuz') return await havuzApi(istek, env, url, ctx);
     } catch (e) {
       if (e instanceof Hata) return json({ hata: e.message }, e.durum);
       console.error('kaynak api', e && e.stack || e);
@@ -66,6 +81,10 @@ export default {
     }
     if (env.ASSETS) return env.ASSETS.fetch(istek);
     return new Response('Bulunamadı', { status: 404 });
+  },
+  // Saatlik: süresi dolan havuz dosyalarını siler
+  async scheduled(olay, env, ctx) {
+    ctx.waitUntil(havuzTemizle(env));
   },
 };
 
@@ -143,9 +162,12 @@ async function api(istek, env, url) {
   throw new Hata(404, 'Bulunamadı');
 }
 
+// Genel sınır ders kaynaklarıyla havuzu birlikte sayar (ikisi aynı R2 deposunda)
 async function kullanim(env) {
   let boyut = 0, adet = 0;
-  for await (const o of hepsiniListele(env, 'ders/')) { boyut += o.size; adet++; }
+  for (const onek of ['ders/', 'havuz/']) {
+    for await (const o of hepsiniListele(env, onek)) { boyut += o.size; adet++; }
+  }
   return { boyut, adet };
 }
 
@@ -364,6 +386,7 @@ async function dosyaSun(istek, env, url) {
   if (istek.method !== 'GET' && istek.method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', ...GUVENLIK } });
   // /dosya/<ders>/<tür>/<kimlik>/<ad>  (sondaki ad yalnız okunaklı adres için)
   const p = url.pathname.split('/').slice(2);
+  if (p[0] === 'havuz') return havuzSun(istek, env, url, p);
   if (p.length < 3 || !DERS_KODU.test(p[0]) || !TURLER.includes(p[1]) || !KIMLIK.test(p[2])) {
     return new Response('Bulunamadı', { status: 404, headers: GUVENLIK });
   }
@@ -386,13 +409,18 @@ async function dosyaSun(istek, env, url) {
 
   const mime = ((o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream').toLowerCase();
   const ad = indirmeAdi(o.customMetadata || {}, p[2]);
+  return govdeYaniti(istek, url, o, mime, ad, kilitli ? 'private, max-age=' + IMZA_OMRU : 'public, max-age=86400');
+}
+
+// Nesneyi indirme ya da tarayıcıda açma yanıtına çevirir (aralık ve koşullu istekler dahil)
+function govdeYaniti(istek, url, o, mime, ad, onbellek) {
   const yerinde = YERINDE_ACILIR.has(mime);
   const h = new Headers(GUVENLIK);
   h.set('Content-Type', TEHLIKELI_TUR.test(mime) ? 'application/octet-stream' : mime + (mime === 'text/plain' ? '; charset=utf-8' : ''));
   // ?indir=1: tarayıcıda açmak yerine indir
   const indir = url.searchParams.get('indir') === '1';
   h.set('Content-Disposition', (yerinde && !indir ? 'inline' : 'attachment') + '; ' + dispositionAdi(ad));
-  h.set('Cache-Control', kilitli ? 'private, max-age=' + IMZA_OMRU : 'public, max-age=86400');
+  h.set('Cache-Control', onbellek);
   h.set('ETag', o.httpEtag);
   h.set('Last-Modified', new Date(o.uploaded).toUTCString());
   h.set('Accept-Ranges', 'bytes');
@@ -423,6 +451,127 @@ async function dosyaSun(istek, env, url) {
 function dispositionAdi(ad) {
   const ascii = ad.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return 'filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(ad);
+}
+
+// ------------------------------------------------------------ Dosya havuzu
+
+async function havuzApi(istek, env, url, ctx) {
+  const y = istek.method;
+  if (y !== 'GET' && y !== 'POST' && y !== 'DELETE') throw new Hata(405, 'Desteklenmeyen istek');
+  await havuzIzni(istek, env);
+  if (y === 'GET') return havuzListele(env, ctx);
+  if (y === 'POST') return havuzYukle(istek, env, url);
+  const kimlik = url.searchParams.get('kimlik') || '';
+  if (!HAVUZ_KIMLIK.test(kimlik)) throw new Hata(400, 'Geçersiz dosya');
+  await env.KAYNAK.delete('havuz/' + kimlik);
+  return json({ silindi: kimlik });
+}
+
+// Havuza sınıf kodunu girmiş cihaz (sınıf jetonu) ya da yetkili hesap girer
+async function havuzIzni(istek, env) {
+  if (await sinifJetonuGecerli(env, istek.headers.get('X-Sinif-Jetonu'))) return;
+  const k = await kullanici(istek, env, false);
+  if (k && (await yetkiliMi(env, k.eposta))) return;
+  throw new Hata(401, 'Sınıf kodu gerekli');
+}
+
+const havuzSon = (o) => {
+  const s = Date.parse((o.customMetadata || {}).son || '');
+  return Number.isFinite(s) ? s : new Date(o.uploaded).getTime() + HAVUZ_OMRU;
+};
+
+async function havuzBilgisi(env, o) {
+  const kimlik = o.key.slice('havuz/'.length);
+  const m = o.customMetadata || {};
+  const ad = cozAd(m.ad) || kimlik;
+  const son = havuzSon(o);
+  const s = Math.floor(son / 1000);
+  const yol = '/dosya/havuz/' + kimlik + '/' + encodeURIComponent(ad);
+  return {
+    kimlik,
+    ad,
+    boyut: o.size,
+    tur_mime: (o.httpMetadata && o.httpMetadata.contentType) || '',
+    tarih: m.tarih || new Date(o.uploaded).toISOString(),
+    son: new Date(son).toISOString(),
+    // İmza dosyanın ömrü kadar geçerli: liste zaten sınıfa açık
+    url: yol + '?son=' + s + '&imza=' + (await imzala(env, 'havuz|' + kimlik + '|' + s)),
+  };
+}
+
+async function havuzListele(env, ctx) {
+  const simdi = Date.now(), dosyalar = [], silinecek = [];
+  let boyut = 0;
+  for await (const o of hepsiniListele(env, 'havuz/', ['customMetadata', 'httpMetadata'])) {
+    if (havuzSon(o) <= simdi) { silinecek.push(o.key); continue; }
+    boyut += o.size;
+    dosyalar.push(await havuzBilgisi(env, o));
+  }
+  if (silinecek.length) {
+    const is = env.KAYNAK.delete(silinecek);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(is); else await is;
+  }
+  dosyalar.sort((a, b) => (a.tarih < b.tarih ? 1 : a.tarih > b.tarih ? -1 : 0));
+  return json({ dosyalar, boyut, sinir: havuzSinir(env), dosyaSiniri: HAVUZ_DOSYA_SINIRI });
+}
+
+async function havuzYukle(istek, env, url) {
+  const ad = temizAd(url.searchParams.get('ad') || '');
+  if (!ad) throw new Hata(400, 'Dosya adı gerekli');
+  if (!istek.body) throw new Hata(400, 'Dosya boş');
+  const uzunluk = Number(istek.headers.get('Content-Length') || '0');
+  if (!uzunluk) throw new Hata(411, 'Dosya boyutu bilinmiyor');
+  if (uzunluk > HAVUZ_DOSYA_SINIRI) throw new Hata(413, 'Dosya çok büyük: havuza en çok ' + Math.round(HAVUZ_DOSYA_SINIRI / 1e6) + ' MB atılabilir');
+  let havuz = 0;
+  const simdi = Date.now();
+  for await (const o of hepsiniListele(env, 'havuz/', ['customMetadata'])) if (havuzSon(o) > simdi) havuz += o.size;
+  if (havuz + uzunluk > havuzSinir(env)) {
+    throw new Hata(413, 'Havuz dolu (' + (Math.max(0, havuzSinir(env) - havuz) / 1e6).toFixed(0) + ' MB boş yer kaldı). Gerekmeyen dosyaları sil ya da süresinin dolmasını bekle.');
+  }
+  const { boyut } = await kullanim(env);
+  if (boyut + uzunluk > sinir(env)) throw new Hata(413, 'Sitenin deposu dolu. Havuza şu an dosya atılamıyor.');
+
+  const kimlik = simdi.toString(36) + rastgele(8);
+  const mime = (istek.headers.get('Content-Type') || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+  const tarih = new Date(simdi).toISOString();
+  const son = new Date(simdi + HAVUZ_OMRU).toISOString();
+  const m = { ad: encodeURIComponent(ad), tarih, son };
+  const o = await env.KAYNAK.put('havuz/' + kimlik, istek.body, {
+    httpMetadata: { contentType: mime || 'application/octet-stream' },
+    customMetadata: m,
+  });
+  return json({ dosya: await havuzBilgisi(env, { key: 'havuz/' + kimlik, size: o.size, customMetadata: m, httpMetadata: { contentType: mime }, uploaded: new Date(simdi) }) }, 201);
+}
+
+async function havuzTemizle(env) {
+  const simdi = Date.now(), sil = [];
+  for await (const o of hepsiniListele(env, 'havuz/', ['customMetadata'])) if (havuzSon(o) <= simdi) sil.push(o.key);
+  // R2 tek çağrıda en çok 1000 anahtar siler
+  for (let i = 0; i < sil.length; i += 1000) await env.KAYNAK.delete(sil.slice(i, i + 1000));
+  return sil.length;
+}
+
+// /dosya/havuz/<kimlik>/<ad>?son=&imza=
+async function havuzSun(istek, env, url, p) {
+  const kimlik = p[1] || '';
+  const son = url.searchParams.get('son') || '';
+  const yok = () => new Response('Dosya bulunamadı ya da süresi dolup silinmiş', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...GUVENLIK } });
+  if (!HAVUZ_KIMLIK.test(kimlik)) return yok();
+  const gecerli = /^\d+$/.test(son) && Number(son) * 1000 > Date.now() &&
+    esit(url.searchParams.get('imza') || '', await imzala(env, 'havuz|' + kimlik + '|' + son));
+  if (!gecerli) {
+    return new Response('Bu dosya sınıfın dosya havuzunda. Derslik 8\'de Dosya havuzundan açabilirsin.',
+      { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...GUVENLIK } });
+  }
+  const anahtar = 'havuz/' + kimlik;
+  const o = istek.method === 'HEAD'
+    ? await env.KAYNAK.head(anahtar)
+    : await env.KAYNAK.get(anahtar, { range: istek.headers, onlyIf: istek.headers });
+  if (!o) return yok();
+  if (havuzSon(o) <= Date.now()) { if (o.body) await o.body.cancel(); return yok(); }
+  const mime = ((o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream').toLowerCase();
+  const ad = cozAd((o.customMetadata || {}).ad) || kimlik;
+  return govdeYaniti(istek, url, o, mime, ad, 'private, max-age=600');
 }
 
 // ----------------------------------------------------------- Kimlik/izin

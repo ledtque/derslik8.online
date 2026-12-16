@@ -31,6 +31,10 @@
     // SHA-256 özeti (onaltılık), birden çoksa virgülle ayrılır
     "KAYNAK_SAHIP_OZET": "cdcf29c35e88c242caf485905ef1ec7f89498c832288f2c8b0d744f43c746fba"
   },
+  // Saatlik: dosya havuzunda süresi dolanları siler (src/worker.js: scheduled)
+  "triggers": {
+    "crons": ["17 * * * *"]
+  },
   "compatibility_flags": [
     "nodejs_compat"
   ]

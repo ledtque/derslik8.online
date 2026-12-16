@@ -37,7 +37,7 @@ export class SahteR2 {
     }
     return this.nesne(key, v, { veri: v.veri, range: { offset: 0, length: v.veri.length } });
   }
-  async delete(key) { this.n.delete(key); }
+  async delete(key) { for (const k of [].concat(key)) this.n.delete(k); }
   async list({ prefix = '', cursor, limit = 1000 } = {}) {
     const hepsi = [...this.n.keys()].filter((k) => k.startsWith(prefix)).sort();
     const bas = cursor ? +cursor : 0;
