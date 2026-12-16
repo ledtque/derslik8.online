@@ -15788,7 +15788,8 @@ window.d8DersGunuKaydir=function(yumusak){
   'use strict';
   var API = '/api/havuz', ANAHTAR_YERI = 'd8HavuzSil', YENILEME = 5000;
   var d = { dosyalar: [], boyut: 0, sinir: 1e9, dosyaSiniri: 95e6, omur: 864e5, yonetici: false, durum: 'bekliyor', hata: '' };
-  var yuklemeler = [];      /* [{ ad, yuzde, hata }] */
+  var yuklemeler = [];      /* [{ ad, yuzde, durum: sirada|gidiyor|kaydediliyor|bitti, hata }] : tek yükleme kuyruğu */
+  var zincir = Promise.resolve(), basarili = 0;
   var silOnay = '', silZaman = null, yZaman = null, ov = null, sonOdak = null;
 
   var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -15948,9 +15949,13 @@ window.d8DersGunuKaydir=function(yumusak){
       ' · en çok ' + Math.round(d.dosyaSiniri / 1e6) + ' MB · 24 saat durur</small></span></button>' +
       (dokunmatik ? '<button type="button" class="dh-btn2 dh-kam" onclick="d8HavuzSec(true)">' + ikon('kamera') + 'Fotoğraf çek</button>' : '') + '</div>';
     if (yuklemeler.length) {
-      h += '<ul class="dh-yuk">' + yuklemeler.map(function (u) {
-        return '<li class="' + (u.hata ? 'hata' : '') + '"><span class="dh-yuk-ad">' + esc(u.ad) + '</span>' +
-          (u.hata ? '<span class="dh-yuk-h">' + esc(u.hata) + '</span>' : '<span class="dh-cubuk"><i style="width:' + u.yuzde + '%"></i></span><span class="dh-yuzde">%' + u.yuzde + '</span>') + '</li>';
+      var biten = yuklemeler.filter(function (u) { return u.durum === 'bitti'; }).length;
+      var gecerli = yuklemeler.filter(function (u) { return !u.hata; }).length;
+      h += '<ul class="dh-yuk">' + (gecerli > 1 && biten < gecerli ? '<li class="dh-yuk-ust">' + biten + ' / ' + gecerli + ' dosya yüklendi</li>' : '') + yuklemeler.map(function (u) {
+        if (u.hata) return '<li class="hata"><span class="dh-yuk-ad">' + esc(u.ad) + '</span><span class="dh-yuk-h">' + esc(u.hata) + '</span></li>';
+        var yazi = u.durum === 'sirada' ? 'Sırada' : u.durum === 'kaydediliyor' ? 'Kaydediliyor…' : u.durum === 'bitti' ? 'Eklendi' : '%' + u.yuzde;
+        var w = u.durum === 'bitti' || u.durum === 'kaydediliyor' ? 100 : u.durum === 'sirada' ? 0 : u.yuzde;
+        return '<li class="dh-' + u.durum + '"><span class="dh-yuk-ad">' + esc(u.ad) + '</span><span class="dh-cubuk"><i style="width:' + w + '%"></i></span><span class="dh-yuzde">' + yazi + '</span></li>';
       }).join('') + '</ul>';
     }
     if (!d.dosyalar.length) {
@@ -15990,42 +15995,45 @@ window.d8DersGunuKaydir=function(yumusak){
   /* Sırayla yükler; ilerleme için XMLHttpRequest (fetch yükleme ilerlemesi vermez) */
   function yukle(dosyalar) {
     if (!dosyalar.length || d.durum !== 'hazir') return;
-    yuklemeler = yuklemeler.filter(function (u) { return !u.hata && u.yuzde < 100; });
-    var isler = dosyalar.map(function (f) {
-      var u = { ad: f.name || 'dosya', yuzde: 0 };
+    /* Önceki turun hataları ve bitmişleri temizlenir; süren yüklemeler listede kalır,
+       yeni dosyalar onların arkasına eklenir */
+    yuklemeler = yuklemeler.filter(function (u) { return !u.hata && u.durum !== 'bitti'; });
+    dosyalar.forEach(function (f) {
+      var u = { ad: f.name || 'dosya', yuzde: 0, durum: 'sirada' };
       if (f.size > d.dosyaSiniri) u.hata = 'Çok büyük (' + boyut(f.size) + '): en çok ' + Math.round(d.dosyaSiniri / 1e6) + ' MB';
       else if (!f.size) u.hata = 'Dosya boş';
       yuklemeler.push(u);
-      return { f: f, u: u };
+      if (!u.hata) zincir = zincir.then(function () { return tekYukle(f, u); }).then(function (ok) { if (ok) basarili++; turBitti(); });
     });
     ciz();
-    var sira = Promise.resolve(), basarili = 0;
-    isler.forEach(function (is) {
-      if (is.u.hata) return;
-      sira = sira.then(function () { return tekYukle(is.f, is.u).then(function (ok) { if (ok) basarili++; }); });
-    });
-    sira.then(function () {
-      yuklemeler = yuklemeler.filter(function (u) { return u.hata; });
-      if (basarili) toast((basarili === 1 ? 'Dosya havuza eklendi' : basarili + ' dosya havuza eklendi') + ' · 24 saat sonra silinecek');
-      ciz(); getir();
-    });
+  }
+  /* Kuyrukta bekleyen kalmadıysa özet bildirim; hatalar görünür kalır */
+  function turBitti() {
+    if (yuklemeler.some(function (u) { return !u.hata && u.durum !== 'bitti'; })) return;
+    yuklemeler = yuklemeler.filter(function (u) { return u.hata; });
+    if (basarili) toast((basarili === 1 ? 'Dosya havuza eklendi' : basarili + ' dosya havuza eklendi') + ' · 24 saat sonra silinecek');
+    basarili = 0;
+    ciz(); getir();
   }
   function tekYukle(f, u) {
     return basliklar().then(function (h) {
       return new Promise(function (tamam) {
+        u.durum = 'gidiyor'; ciz();
         var x = new XMLHttpRequest(), son = 0;
         x.open('POST', API + '?ad=' + encodeURIComponent(f.name || 'dosya'));
         Object.keys(h).forEach(function (k) { x.setRequestHeader(k, h[k]); });
         x.setRequestHeader('Content-Type', f.type || 'application/octet-stream');
         x.upload.onprogress = function (e) {
           if (!e.lengthComputable) return;
-          u.yuzde = Math.min(99, Math.round(e.loaded / e.total * 100));
+          u.yuzde = Math.round(e.loaded / e.total * 100);
+          /* Gövde gitti, sunucu depoya yazıyor: %100'de takılı görünmesin */
+          if (e.loaded >= e.total) { u.durum = 'kaydediliyor'; ciz(); return; }
           if (Date.now() - son > 200) { son = Date.now(); ciz(); }
         };
         x.onload = function () {
           var v = {}; try { v = JSON.parse(x.responseText); } catch (e) {}
           if (x.status === 201 && v.dosya) {
-            u.yuzde = 100;
+            u.yuzde = 100; u.durum = 'bitti';
             if (v.silAnahtari) { var a = anahtarlar(); a[v.dosya.kimlik] = v.silAnahtari; anahtarlarYaz(a); }
             d.dosyalar = [v.dosya].concat(d.dosyalar); ciz(); return tamam(true);
           }
@@ -16085,7 +16093,13 @@ window.d8DersGunuKaydir=function(yumusak){
       '.dh-yuk li{display:flex;align-items:center;gap:10px;font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--bg)}',
       '.dh-yuk-ad{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
       '.dh-cubuk{width:90px;height:6px;border-radius:3px;background:var(--border);overflow:hidden}.dh-cubuk i{display:block;height:100%;background:var(--navy);transition:width .2s}',
-      '.dh-yuzde{width:36px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}',
+      '.dh-yuzde{width:96px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}',
+      '.dh-yuk li.dh-yuk-ust{background:none;padding:0 2px;color:var(--muted);font-weight:700}',
+      '.dh-yuk li.dh-sirada .dh-yuk-ad{color:var(--muted);font-weight:500}',
+      '.dh-yuk li.dh-kaydediliyor .dh-cubuk i{animation:dhNabiz 1s ease-in-out infinite alternate}',
+      '.dh-yuk li.dh-bitti .dh-cubuk i{background:var(--green,#16A34A)}.dh-yuk li.dh-bitti .dh-yuzde{color:var(--green,#16A34A);font-weight:700}',
+      '@keyframes dhNabiz{from{opacity:1}to{opacity:.45}}',
+      '@media(prefers-reduced-motion:reduce){.dh-yuk li.dh-kaydediliyor .dh-cubuk i,.dh-don{animation:none}}',
       '.dh-yuk li.hata{background:color-mix(in srgb,var(--red,#DC2626) 9%,var(--white))}.dh-yuk-h{color:var(--red,#DC2626);font-weight:600;text-align:right}',
       '.dh-liste{list-style:none;margin:14px 0 0;padding:0;border:1px solid var(--border);border-radius:14px;overflow:hidden}',
       '.dh-liste li{display:flex;align-items:center;gap:4px;padding:4px 6px 4px 4px}',
