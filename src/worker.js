@@ -21,7 +21,7 @@
 // Dosya havuzu (/api/havuz): telefondan, bilgisayardan ya da akıllı tahtadan
 // atılan dosyaların bir gün durduğu ortak klasör. Listeleme ve yükleme herkese
 // açık (havuzun toplamı sınırlı); bir dosyayı yalnız onu atan cihaz (yüklemede
-// verilen silme anahtarıyla) ya da yetkili hesap siler. Dosyalar imzalı adresle açılır.
+// verilen silme anahtarıyla) ya da site sahibi (admin) siler. Dosyalar imzalı adresle açılır.
 // Süresi dolan dosyalar saatlik zamanlanmış görevle (wrangler.jsonc: triggers)
 // ve listeleme sırasında silinir; o arada açılmak istenirse sunulmaz.
 
@@ -465,15 +465,16 @@ async function havuzApi(istek, env, url, ctx) {
   if (!HAVUZ_KIMLIK.test(kimlik)) throw new Hata(400, 'Geçersiz dosya');
   const anahtar = url.searchParams.get('anahtar') || '';
   const sahibi = anahtar && esit(anahtar, await havuzSilAnahtari(env, kimlik));
-  if (!sahibi && !(await havuzYonetici(istek, env))) throw new Hata(403, 'Bu dosyayı yalnız onu atan cihaz ya da site yöneticisi silebilir');
+  if (!sahibi && !(await havuzYonetici(istek, env))) throw new Hata(403, 'Bu dosyayı yalnız onu atan cihaz ya da site yöneticisi (admin) silebilir');
   await env.KAYNAK.delete('havuz/' + kimlik);
   return json({ silindi: kimlik });
 }
 
-// Yetkili hesap (site sahibi ve izin verdikleri) havuzdaki her dosyayı silebilir
+// Havuzdaki her dosyayı yalnız site sahibi (admin) silebilir; ders kaynağı
+// yükleme izni olan yetkililer de havuzda ancak kendi attıklarını siler
 async function havuzYonetici(istek, env) {
   const k = await kullanici(istek, env, false).catch(() => null);
-  return !!(k && (await yetkiliMi(env, k.eposta)));
+  return !!(k && (await sahipMi(env, k.eposta)));
 }
 // Dosyayı atan cihaza bir kez verilen anahtar: sunucuda saklanmaz, imzadan yeniden üretilir
 const havuzSilAnahtari = (env, kimlik) => imzala(env, 'havuz-sil|' + kimlik);

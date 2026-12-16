@@ -15758,7 +15758,7 @@ window.d8DersGunuKaydir=function(yumusak){
    bir gün durduğu ortak klasör (sunucu: src/worker.js, /api/havuz). Kod ya da giriş
    gerekmez; her dosya atıldıktan 24 saat sonra kendiliğinden silinir ve bu, pencerenin
    başında ve her satırda açıkça yazar. Bir dosyayı yalnız onu atan cihaz (yüklemede
-   verilen silme anahtarı bu cihazda saklanır) ya da yetkili hesap siler.
+   verilen silme anahtarı bu cihazda saklanır) ya da site sahibi (admin) siler.
    Masaüstünde üst şeritteki "Dosya havuzu" düğmesinden, telefonda
    Menü > Sınıf araçları'ndan, doğrudan da ?havuz adresiyle açılır.
    Pencere açıkken liste birkaç saniyede bir yenilenir: telefondan atılan dosya
@@ -15777,7 +15777,7 @@ window.d8DersGunuKaydir=function(yumusak){
   function anahtarlar() { try { return JSON.parse(localStorage.getItem(ANAHTAR_YERI) || '{}') || {}; } catch (e) { return {}; } }
   function anahtarlarYaz(o) { try { localStorage.setItem(ANAHTAR_YERI, JSON.stringify(o)); } catch (e) {} }
   function kimlikJetonu() { try { return window.d8KimlikJetonu ? window.d8KimlikJetonu().catch(function () { return null; }) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } }
-  /* Google girişi varsa gönderilir: yetkili hesap havuzdaki her dosyayı silebilir */
+  /* Google girişi varsa gönderilir: site sahibi (admin) havuzdaki her dosyayı silebilir */
   function basliklar() {
     return kimlikJetonu().then(function (j) { return j ? { Authorization: 'Bearer ' + j } : {}; });
   }

@@ -262,9 +262,13 @@ console.log('Dosya havuzu');
   denetle(kalan > 23.9 * 3600e3 && kalan <= 24 * 3600e3, 'dosyanın ömrü 1 gün');
   r = await istek('/api/havuz', { headers: sahip });
   b = await r.json();
-  denetle(b.yonetici === true && b.dosyalar.some((d) => d.kimlik === hd.kimlik), 'yetkili hesap yönetici olarak tanınır');
+  denetle(b.yonetici === true && b.dosyalar.some((d) => d.kimlik === hd.kimlik), 'site sahibi admin olarak tanınır');
   r = await istek('/api/havuz', { headers: await yetki('ogrenci@ornek.com') });
   denetle((await r.json()).yonetici === false, 'yetkisiz Google hesabı yönetici sayılmaz');
+  // Ders kaynağı yükleme yetkisi olan hesap havuzda admin sayılmaz
+  await istek('/api/kaynak/yetkililer', { method: 'PUT', headers: { ...sahip, 'Content-Type': 'application/json' }, body: JSON.stringify({ epostalar: ['hoca@ornek.com'] }) });
+  r = await istek('/api/havuz', { headers: await yetki('hoca@ornek.com') });
+  denetle((await r.json()).yonetici === false, 'ders kaynağı yetkilisi havuzda admin sayılmaz');
   r = await istek(hd.url);
   denetle(r.status === 200 && (await r.text()) === '%PDF-havuz' && /^inline/.test(r.headers.get('Content-Disposition')), 'imzalı adresle dosya tarayıcıda açılır');
   r = await istek(hd.url + '&indir=1');
@@ -285,6 +289,8 @@ console.log('Dosya havuzu');
   denetle(r.status === 403, 'başka dosyanın anahtarı işe yaramaz');
   r = await istek('/api/havuz?kimlik=' + zh.kimlik, { method: 'DELETE', headers: await yetki('ogrenci@ornek.com') });
   denetle(r.status === 403, 'yetkisiz Google hesabı da silemez');
+  r = await istek('/api/havuz?kimlik=' + zh.kimlik, { method: 'DELETE', headers: await yetki('hoca@ornek.com') });
+  denetle(r.status === 403 && env.KAYNAK.n.has('havuz/' + zh.kimlik), 'ders kaynağı yetkilisi başkasının dosyasını silemez');
   r = await istek('/api/havuz?kimlik=' + zh.kimlik + '&anahtar=' + encodeURIComponent(b.silAnahtari), { method: 'DELETE' });
   denetle(r.status === 200 && !env.KAYNAK.n.has('havuz/' + zh.kimlik), 'atan cihaz kendi dosyasını siler');
   // Sınırlar
@@ -321,7 +327,7 @@ console.log('Dosya havuzu');
   await Promise.all(bekleyen);
   denetle(!env.KAYNAK.n.has('havuz/' + eski2.dosya.kimlik) && env.KAYNAK.n.has('havuz/' + yeni.kimlik), 'saatlik görev yalnız süresi dolanları siler');
   r = await istek('/api/havuz?kimlik=' + yeni.kimlik, { method: 'DELETE', headers: sahip });
-  denetle(r.status === 200 && !env.KAYNAK.n.has('havuz/' + yeni.kimlik), 'yetkili hesap herkesin dosyasını silebilir');
+  denetle(r.status === 200 && !env.KAYNAK.n.has('havuz/' + yeni.kimlik), 'site sahibi herkesin dosyasını silebilir');
   r = await istek('/api/havuz?kimlik=../ders', { method: 'DELETE', headers: sahip });
   denetle(r.status === 400, 'havuz dışına silme isteği reddedilir');
 }
