@@ -1504,11 +1504,6 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dk-kilit .d8-si{width:15px;height:15px}
 .dk-kilit.on{opacity:1;color:var(--navy)}
 .dk-kilit:hover{background:var(--bg);opacity:1}
-.dk-sk-form{display:flex;gap:6px}
-.dk-sk-form input{flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1.5px solid var(--border);background:var(--white);color:var(--text);font:13px Sora,system-ui,sans-serif}
-.dk-sk-form button{display:inline-flex;align-items:center;gap:4px;border:none;border-radius:9px;background:var(--navy);color:var(--white);font:700 13px Sora,system-ui,sans-serif;padding:0 14px;cursor:pointer}
-.dk-sk-form .d8-si{width:15px;height:15px}
-.dk-sk-kaldir{border:none;background:none;color:var(--red);font:600 12px Sora,system-ui,sans-serif;cursor:pointer;padding:0;text-decoration:underline}
 /* Dosya satırı sağ uç: boyut + indirme */
 a.dk-indir{text-decoration:none}
 .dk-dosya a.dk-indir{flex:none;padding:0;gap:0;width:32px;height:32px;justify-content:center}
@@ -1523,23 +1518,6 @@ a.dk-indir{text-decoration:none}
 .modal-section ul.dk-liste li.dk-hafta.dk-hedef::after{border-top-color:var(--accent)}
 .dk-hafta-tasi{display:none;flex:none;max-width:84px;padding:4px 6px;border-radius:8px;border:1px solid var(--border);background:var(--white);color:var(--text);font:600 11px Sora,system-ui,sans-serif}
 @media (hover:none){.dk-hafta-tasi{display:inline-block}.dk-dosya[draggable="true"]{cursor:auto}}
-/* Sınıf kodu penceresi: ders penceresinin üstünde, ortada */
-.dk-kod-perde{position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(10,20,50,.55)}
-.dk-kod-perde.acik{display:flex}
-.dk-kod{position:relative;width:100%;max-width:360px;background:var(--white);border-radius:16px;padding:24px 22px 20px;box-shadow:0 24px 60px rgba(0,0,0,.28);display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;animation:dkKod .18s ease-out}
-@keyframes dkKod{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
-.dk-kod-kapat{position:absolute;top:10px;right:10px;width:30px;height:30px;border:none;border-radius:8px;background:var(--bg);color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
-.dk-kod-ikon{width:48px;height:48px;border-radius:50%;background:color-mix(in srgb,var(--navy) 12%,transparent);color:var(--navy);display:flex;align-items:center;justify-content:center}
-.dk-kod-ikon .d8-si{width:22px;height:22px}
-.dk-kod-baslik{font-size:16px;font-weight:700;color:var(--text)}
-.dk-kod-dosya{font-size:13px;font-weight:600;color:var(--navy);max-width:100%;overflow-wrap:anywhere}
-.dk-kod-yazi{font-size:13px;color:var(--muted);line-height:1.5;margin:0}
-.dk-kod input{width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font:600 15px Sora,system-ui,sans-serif;text-align:center;letter-spacing:.02em}
-.dk-kod input:focus{outline:none;border-color:var(--navy)}
-.dk-kod-hata{font-size:12px;font-weight:600;color:var(--red)}
-.dk-kod-ac{width:100%;border:none;border-radius:10px;background:var(--navy);color:var(--white);font:700 14px Sora,system-ui,sans-serif;padding:11px 16px;cursor:pointer}
-.dk-kod-ac:disabled{opacity:.6}
-@media (prefers-reduced-motion:reduce){.dk-kod{animation:none}}
 /* Kaynaklar öğelerinde simge aralığı kapsayıcının gap'iyle verilir; genel .d8-si sağ boşluğu
    tek başına duran simgeleri (kilit dairesi, indirme/kilit/silme düğmeleri) sola kaydırıyordu */
 [class^="dk-"] .d8-si,[class*=" dk-"] .d8-si{margin:0}
@@ -1572,6 +1550,6 @@ ul.d8-sol>li:nth-child(5){animation-delay:140ms}ul.d8-sol>li:nth-child(6){animat
 .dk-iskelet{border:1px solid var(--border);border-radius:12px;margin:4px 0}
 .dk-iskelet .d8-sk-satir+.d8-sk-satir{border-top:1px solid var(--border)}
 /* Dokunmatik ekranda (telefon, akıllı tahta) küçük simge düğmeleri en az 40 px: parmakla rahat basılsın */
-@media(pointer:coarse){.dk-sil,.dk-indir,.dk-kilit,.dk-yt-sil,.dk-kod-kapat,.dk-dosya .dk-sil,.dk-dosya .dk-indir,.dk-dosya .dk-kilit{min-width:40px;width:40px;height:40px}}
+@media(pointer:coarse){.dk-sil,.dk-indir,.dk-kilit,.dk-yt-sil,.dk-dosya .dk-sil,.dk-dosya .dk-indir,.dk-dosya .dk-kilit{min-width:40px;width:40px;height:40px}}
 /* Başlıklar satırlara dengeli bölünsün (tek kelime alt satırda kalmasın) */
 h1,h2,h3,.ip-title,.profil-section-title,.gv-bos-baslik,.staj-bos-baslik,.dh-bos b{text-wrap:balance}

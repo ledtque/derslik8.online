@@ -1,11 +1,10 @@
-// Ders kaynakları (sunum, okuma, materyal) için Cloudflare Worker.
+// Ders kaynakları (sunum, materyal) için Cloudflare Worker.
 //
 // Site dist/ klasöründen statik olarak sunulmaya devam eder; bu Worker yalnız
 // /api/* ve /dosya/* isteklerini karşılar (wrangler.jsonc: run_worker_first).
 // Dosyalar R2'de (KAYNAK bağlaması) şu anahtarlarla durur:
-//   ders/<ders kodu>/<tür>/<kimlik>     tür: okuma | sunum | materyal
+//   ders/<ders kodu>/<tür>/<kimlik>     tür: sunum | materyal
 //   ayar/yetkililer.json                yükleme izni verilen e-postalar
-//   ayar/sinif-kodu.json                kilitli dosyaları açan sınıf kodu ve sürümü
 //   ayar/gizli.json                     imzalar için rastgele anahtar (ilk gerekişte üretilir)
 //   havuz/<kimlik>                      geçici dosya havuzu (1 gün sonra silinir)
 //
@@ -14,9 +13,11 @@
 // anahtarlarıyla doğrulanır ve e-posta, site sahibi ya da yetkililer
 // listesinde olmalıdır. Yetkililer listesini yalnız site sahibi değiştirir.
 //
-// Kilitli dosyalar (ör. telifli okumalar) listede görünür ama yalnız imzalı,
-// kısa ömürlü bir adresle açılır. İmzayı sınıf kodunu girmiş (sınıf jetonu
-// taşıyan) ziyaretçi ya da yetkili hesap alır. Kod değişince eski jetonlar düşer.
+// Kilitli dosyalar listede görünür ama yalnız imzalı, kısa ömürlü bir adresle
+// açılır; imzayı yalnız yetkili hesap alır.
+//
+// Kaldırılan "Önerilen Okumalar" (ders/<kod>/okuma/…) ve sınıf kodu
+// (ayar/sinif-kodu.json) depoda kaldıysa saatlik görevde silinir.
 //
 // Dosya havuzu (/api/havuz): telefondan, bilgisayardan ya da akıllı tahtadan
 // atılan dosyaların bir gün durduğu ortak klasör. Listeleme ve yükleme herkese
@@ -25,18 +26,15 @@
 // Süresi dolan dosyalar saatlik zamanlanmış görevle (wrangler.jsonc: triggers)
 // ve listeleme sırasında silinir; o arada açılmak istenirse sunulmaz.
 
-const TURLER = ['okuma', 'sunum', 'materyal'];
+const TURLER = ['sunum', 'materyal'];
 const DERS_KODU = /^[0-9A-Za-z_-]{1,16}$/;
 const KIMLIK = /^[0-9a-z]{8,40}$/;
 const YETKILI_ANAHTAR = 'ayar/yetkililer.json';
 const AD_UZUNLUK = 200;
 const EN_COK_HAFTA = 30;   // hafta 0 = belirli bir haftaya ait değil (genel)
-const KOD_ANAHTAR = 'ayar/sinif-kodu.json';
+const ESKI_KOD_ANAHTAR = 'ayar/sinif-kodu.json';   // kaldırılan sınıf kodu: saatlik görevde silinir
 const GIZLI_ANAHTAR = 'ayar/gizli.json';
 const IMZA_OMRU = 10 * 60;              // kilitli dosya bağlantısı: 10 dakika
-const JETON_OMRU = 180 * 24 * 3600;     // sınıf jetonu: 180 gün (kod değişene dek)
-const DENEME_SINIRI = 8;                // 15 dakikada bir adresten en çok yanlış kod
-const DENEME_PENCERE = 15 * 60;
 // R2'nin ücretsiz 10 GB'ının altında kalmak için yükleme sınırı (ondalık bayt);
 // yarım GB pay ölçüm ve eşzamanlı yükleme farkları için. Testte env ile küçültülür.
 const VARSAYILAN_SINIR = 9.5e9;
@@ -83,9 +81,10 @@ export default {
     if (env.ASSETS) return env.ASSETS.fetch(istek);
     return new Response('Bulunamadı', { status: 404 });
   },
-  // Saatlik: süresi dolan havuz dosyalarını siler
+  // Saatlik: süresi dolan havuz dosyalarını ve kaldırılan özelliklerden kalanları siler
   async scheduled(olay, env, ctx) {
     ctx.waitUntil(havuzTemizle(env));
+    ctx.waitUntil(eskileriTemizle(env));
   },
 };
 
@@ -110,26 +109,7 @@ async function api(istek, env, url) {
   if (yol === '' && yontem === 'POST') return yukle(istek, env, url);
   if (yol === '' && yontem === 'DELETE') return sil(istek, env, url);
   if (yol === '' && yontem === 'PATCH') return guncelle(istek, env, url);
-  if (yol === 'sinif-giris' && yontem === 'POST') return sinifGiris(istek, env);
   if (yol === 'imza' && yontem === 'GET') return imzaVer(istek, env, url);
-  if (yol === 'sinif-kodu' && yontem === 'GET') {
-    await sahipGerekli(istek, env);
-    const k = await sinifKodu(env);
-    return json({ kod: k ? k.kod : null });
-  }
-  if (yol === 'sinif-kodu' && yontem === 'PUT') {
-    await sahipGerekli(istek, env);
-    let govde;
-    try { govde = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
-    const kod = govde && govde.kod != null ? String(govde.kod).trim() : '';
-    if (!kod) { await env.KAYNAK.delete(KOD_ANAHTAR); return json({ kod: null }); }
-    if (kod.length < 4 || kod.length > 64) throw new Hata(400, 'Kod 4–64 karakter olmalı');
-    // Yeni sürüm: eski kodla alınmış bütün sınıf jetonları geçersiz olur
-    await env.KAYNAK.put(KOD_ANAHTAR, JSON.stringify({ kod, surum: Date.now().toString(36) + rastgele(6) }), {
-      httpMetadata: { contentType: 'application/json' },
-    });
-    return json({ kod });
-  }
   if (yol === 'ben' && yontem === 'GET') {
     const k = await kullanici(istek, env, false);
     if (!k) return json({ giris: false, yukleyebilir: false, sahip: false });
@@ -292,13 +272,7 @@ async function guncelle(istek, env, url) {
   return json({ dosya: dosyaBilgisi({ key: anahtar, size: y.size, customMetadata: m, httpMetadata: o.httpMetadata, uploaded: o.uploaded }) });
 }
 
-// ------------------------------------------------- Sınıf kodu ve imzalar
-
-async function sinifKodu(env) {
-  const o = await env.KAYNAK.get(KOD_ANAHTAR);
-  if (!o) return null;
-  try { const v = JSON.parse(await o.text()); return v && v.kod ? v : null; } catch { return null; }
-}
+// ----------------------------------------------------------------- İmzalar
 
 let gizliOnbellek = null;
 async function gizli(env) {
@@ -325,55 +299,11 @@ function esit(a, b) {
   for (let i = 0; i < a.length; i++) f |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return f === 0;
 }
-const kodBicim = (k) => String(k || '').trim().toLocaleLowerCase('tr-TR');
-
-// Yanlış kod denemelerini adres başına sayar (Cloudflare önbelleğinde; yoksa bellekte)
-const denemeBellek = new Map();
-async function denemeler(ip, artir) {
-  const anahtar = 'https://deneme.derslik8.invalid/' + encodeURIComponent(ip);
-  const onbellek = typeof caches !== 'undefined' && caches.default;
-  let n = 0;
-  if (onbellek) { const r = await onbellek.match(anahtar); n = r ? Number(await r.text()) || 0 : 0; }
-  else { const v = denemeBellek.get(ip); n = v && v.son > Date.now() ? v.n : 0; }
-  if (!artir) return n;
-  n++;
-  if (onbellek) await onbellek.put(anahtar, new Response(String(n), { headers: { 'Cache-Control': 'max-age=' + DENEME_PENCERE } }));
-  else denemeBellek.set(ip, { n, son: Date.now() + DENEME_PENCERE * 1000 });
-  return n;
-}
-
-async function sinifGiris(istek, env) {
-  const ip = istek.headers.get('CF-Connecting-IP') || 'yerel';
-  if ((await denemeler(ip, false)) >= DENEME_SINIRI) throw new Hata(429, 'Çok fazla yanlış deneme. 15 dakika sonra tekrar dene.');
-  let govde;
-  try { govde = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
-  const k = await sinifKodu(env);
-  if (!k) throw new Hata(404, 'Sınıf kodu henüz belirlenmedi');
-  if (!esit(await imzala(env, 'kod|' + kodBicim(govde && govde.kod)), await imzala(env, 'kod|' + kodBicim(k.kod)))) {
-    await denemeler(ip, true);
-    throw new Hata(403, 'Kod yanlış');
-  }
-  const son = Math.floor(Date.now() / 1000) + JETON_OMRU;
-  return json({ jeton: k.surum + '.' + son + '.' + (await imzala(env, 'sinif|' + k.surum + '|' + son)), son });
-}
-
-async function sinifJetonuGecerli(env, jeton) {
-  const p = String(jeton || '').split('.');
-  if (p.length !== 3 || !/^\d+$/.test(p[1]) || Number(p[1]) < Date.now() / 1000) return false;
-  const k = await sinifKodu(env);
-  if (!k || k.surum !== p[0]) return false;
-  return esit(p[2], await imzala(env, 'sinif|' + p[0] + '|' + p[1]));
-}
-
-// Kilitli bir dosya için kısa ömürlü adres: sınıf jetonu ya da yetkili hesap gerekir
+// Kilitli bir dosya için kısa ömürlü adres: yalnız yetkili hesap alır
 async function imzaVer(istek, env, url) {
   const anahtar = dosyaAnahtari(url.searchParams.get('anahtar'));
-  let izin = await sinifJetonuGecerli(env, istek.headers.get('X-Sinif-Jetonu'));
-  if (!izin) {
-    const k = await kullanici(istek, env, false);
-    izin = !!(k && (await yetkiliMi(env, k.eposta)));
-  }
-  if (!izin) throw new Hata(401, 'Sınıf kodu gerekli');
+  const k = await kullanici(istek, env, false);
+  if (!(k && (await yetkiliMi(env, k.eposta)))) throw new Hata(401, 'Bu dosya yalnız yetkili hesaplarla açılır');
   const o = await env.KAYNAK.head(anahtar);
   if (!o) throw new Hata(404, 'Dosya bulunamadı');
   const b = dosyaBilgisi(o);
@@ -403,7 +333,7 @@ async function dosyaSun(istek, env, url) {
       esit(url.searchParams.get('imza') || '', await imzala(env, 'dosya|' + anahtar + '|' + son));
     if (!gecerli) {
       if (o.body) await o.body.cancel();
-      return new Response('Bu dosya sınıfa özel. Derslik 8\'de dersin Kaynaklar bölümünden sınıf koduyla açabilirsin.',
+      return new Response('Bu dosya kilitli; yalnız yetkili hesaplarla açılır.',
         { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...GUVENLIK } });
     }
   }
@@ -546,6 +476,15 @@ async function havuzYukle(istek, env, url) {
   });
   const dosya = await havuzBilgisi(env, { key: 'havuz/' + kimlik, size: o.size, customMetadata: m, httpMetadata: { contentType: mime }, uploaded: new Date(simdi) });
   return json({ dosya, silAnahtari: await havuzSilAnahtari(env, kimlik) }, 201);
+}
+
+// Kaldırılan "Önerilen Okumalar" dosyaları ve sınıf kodu: depoda kaldıysa siler (bulamazsa iş yapmaz)
+async function eskileriTemizle(env) {
+  const sil = [];
+  for await (const o of hepsiniListele(env, 'ders/')) if (o.key.split('/')[2] === 'okuma') sil.push(o.key);
+  for (let i = 0; i < sil.length; i += 1000) await env.KAYNAK.delete(sil.slice(i, i + 1000));
+  await env.KAYNAK.delete(ESKI_KOD_ANAHTAR);
+  return sil.length;
 }
 
 async function havuzTemizle(env) {

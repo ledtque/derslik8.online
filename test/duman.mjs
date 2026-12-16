@@ -198,7 +198,6 @@ async function sekmeler(pg, mobil) {
   // Kaldırılan "Önerilen Okumalar"dan kalan eski bir okuma dosyası: sitede listelenmemeli
   await env.KAYNAK.put('ders/101/okuma/oooooooo9999', new TextEncoder().encode('eski okuma'), {
     httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('Eski okuma.pdf'), tarih: new Date().toISOString(), hafta: '0' } });
-  await env.KAYNAK.put('ayar/sinif-kodu.json', JSON.stringify({ kod: 'Maarif 2026', surum: 'v1' }));
   const sahip = await jeton('sahip@ornek.com');
   const apiyeBagla = (girisli) => async (ctx) => {
     await ctx.route(/\/(api|dosya)\//, async (r) => { try {
@@ -245,28 +244,13 @@ async function sekmeler(pg, mobil) {
     const ek = await pg.evaluate(() => [...document.querySelectorAll('.hafta-table tbody tr')].map((tr) => !!tr.querySelector('.dk-ek')));
     denetle(ek[1] === true && ek.filter(Boolean).length === 1, 'konu tablosunda yalnız 2. haftada ataş var');
     denetle(await pg.evaluate(() => !!document.querySelectorAll('.hafta-table tbody tr')[1].children[0].querySelector('.dk-ek')), 'ataş hafta numarasının yanında');
-    // Sınıfa özel materyal: kodsuz dokununca kod formu, doğru kodla imzalı adresten açılır
+    // Kilitli materyal: öğrenci açamaz, kod sorulmaz; düz adres 403
     denetle(await pg.isVisible('#dk-kaynak .dk-kilitli .dk-kilitli-isaret'), 'kilitli dosya kilit simgesiyle listeleniyor');
     await pg.click('#dk-kaynak .dk-kilitli a');
-    denetle(await pg.isVisible('#dk-kod-perde .dk-kod input'), 'kodsuz dokununca ekranın ortasında kod penceresi açılıyor');
+    await pg.waitForTimeout(300);
+    denetle(!(await pg.$('#dk-kod-perde')) && /yetkili/.test(await pg.textContent('body')), 'kilitli dosyaya dokununca kod sorulmuyor, yalnız yetkililerin açabildiği söyleniyor');
     const dogrudan = await pg.evaluate(async () => (await fetch(document.querySelector('#dk-kaynak .dk-kilitli a').getAttribute('href'))).status);
     denetle(dogrudan === 403, 'kilitli dosyanın düz adresi açılmıyor (403)');
-    await pg.fill('#dk-kod-perde .dk-kod input', 'yanlis kod');
-    await Promise.all([pg.waitForEvent('popup').catch(() => null), pg.click('#dk-kod-perde .dk-kod-ac')]);
-    await pg.waitForSelector('#dk-kod-perde .dk-kod-hata', { timeout: 5000 }).catch(() => {});
-    denetle(/yanlış/i.test(await pg.textContent('#dk-kod-perde .dk-kod-hata').catch(() => '')), 'yanlış kod uyarısı gösteriliyor');
-    await pg.fill('#dk-kod-perde .dk-kod input', 'maarif 2026');
-    const [sekme] = await Promise.all([pg.waitForEvent('popup'), pg.click('#dk-kod-perde .dk-kod-ac')]);
-    await sekme.waitForURL(/imza=/, { timeout: 5000 }).catch(() => {});
-    denetle(/imza=/.test(sekme.url()) && /kitap icerigi/.test(await sekme.textContent('body').catch(() => '')), 'doğru kodla dosya yeni sekmede açılıyor');
-    await sekme.close();
-    denetle(!!(await pg.evaluate(() => localStorage.getItem('d8SinifJetonu'))), 'cihaz kodu hatırlıyor');
-    const [ikinci] = await Promise.all([pg.waitForEvent('popup'), pg.click('#dk-kaynak .dk-kilitli a')]);
-    await ikinci.waitForURL(/imza=/, { timeout: 5000 }).catch(() => {});
-    denetle(/imza=/.test(ikinci.url()), 'sonraki açılışta kod sorulmuyor');
-    await ikinci.close();
-    const [indirme] = await Promise.all([pg.waitForEvent('download', { timeout: 5000 }).catch(() => null), pg.click('#dk-kaynak .dk-kilitli .dk-indir')]);
-    denetle(!!indirme && indirme.suggestedFilename() === 'Telifli Kitap.txt', 'kilit açıldıktan sonra indirme düğmesi dosyayı indiriyor');
     denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
     await ctx.close();
   }
