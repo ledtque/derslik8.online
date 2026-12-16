@@ -19,8 +19,9 @@
 // taşıyan) ziyaretçi ya da yetkili hesap alır. Kod değişince eski jetonlar düşer.
 //
 // Dosya havuzu (/api/havuz): telefondan, bilgisayardan ya da akıllı tahtadan
-// atılan dosyaların bir gün durduğu ortak klasör. Listeleme, yükleme ve silme
-// sınıf jetonu ya da yetkili hesapla yapılır; dosyalar imzalı adresle açılır.
+// atılan dosyaların bir gün durduğu ortak klasör. Listeleme ve yükleme herkese
+// açık (havuzun toplamı sınırlı); bir dosyayı yalnız onu atan cihaz (yüklemede
+// verilen silme anahtarıyla) ya da yetkili hesap siler. Dosyalar imzalı adresle açılır.
 // Süresi dolan dosyalar saatlik zamanlanmış görevle (wrangler.jsonc: triggers)
 // ve listeleme sırasında silinir; o arada açılmak istenirse sunulmaz.
 
@@ -457,23 +458,25 @@ function dispositionAdi(ad) {
 
 async function havuzApi(istek, env, url, ctx) {
   const y = istek.method;
-  if (y !== 'GET' && y !== 'POST' && y !== 'DELETE') throw new Hata(405, 'Desteklenmeyen istek');
-  await havuzIzni(istek, env);
-  if (y === 'GET') return havuzListele(env, ctx);
+  if (y === 'GET') return havuzListele(env, ctx, await havuzYonetici(istek, env));
   if (y === 'POST') return havuzYukle(istek, env, url);
+  if (y !== 'DELETE') throw new Hata(405, 'Desteklenmeyen istek');
   const kimlik = url.searchParams.get('kimlik') || '';
   if (!HAVUZ_KIMLIK.test(kimlik)) throw new Hata(400, 'Geçersiz dosya');
+  const anahtar = url.searchParams.get('anahtar') || '';
+  const sahibi = anahtar && esit(anahtar, await havuzSilAnahtari(env, kimlik));
+  if (!sahibi && !(await havuzYonetici(istek, env))) throw new Hata(403, 'Bu dosyayı yalnız onu atan cihaz ya da site yöneticisi silebilir');
   await env.KAYNAK.delete('havuz/' + kimlik);
   return json({ silindi: kimlik });
 }
 
-// Havuza sınıf kodunu girmiş cihaz (sınıf jetonu) ya da yetkili hesap girer
-async function havuzIzni(istek, env) {
-  if (await sinifJetonuGecerli(env, istek.headers.get('X-Sinif-Jetonu'))) return;
-  const k = await kullanici(istek, env, false);
-  if (k && (await yetkiliMi(env, k.eposta))) return;
-  throw new Hata(401, 'Sınıf kodu gerekli');
+// Yetkili hesap (site sahibi ve izin verdikleri) havuzdaki her dosyayı silebilir
+async function havuzYonetici(istek, env) {
+  const k = await kullanici(istek, env, false).catch(() => null);
+  return !!(k && (await yetkiliMi(env, k.eposta)));
 }
+// Dosyayı atan cihaza bir kez verilen anahtar: sunucuda saklanmaz, imzadan yeniden üretilir
+const havuzSilAnahtari = (env, kimlik) => imzala(env, 'havuz-sil|' + kimlik);
 
 const havuzSon = (o) => {
   const s = Date.parse((o.customMetadata || {}).son || '');
@@ -499,7 +502,7 @@ async function havuzBilgisi(env, o) {
   };
 }
 
-async function havuzListele(env, ctx) {
+async function havuzListele(env, ctx, yonetici) {
   const simdi = Date.now(), dosyalar = [], silinecek = [];
   let boyut = 0;
   for await (const o of hepsiniListele(env, 'havuz/', ['customMetadata', 'httpMetadata'])) {
@@ -512,7 +515,7 @@ async function havuzListele(env, ctx) {
     if (ctx && ctx.waitUntil) ctx.waitUntil(is); else await is;
   }
   dosyalar.sort((a, b) => (a.tarih < b.tarih ? 1 : a.tarih > b.tarih ? -1 : 0));
-  return json({ dosyalar, boyut, sinir: havuzSinir(env), dosyaSiniri: HAVUZ_DOSYA_SINIRI });
+  return json({ dosyalar, boyut, sinir: havuzSinir(env), dosyaSiniri: HAVUZ_DOSYA_SINIRI, omur: HAVUZ_OMRU, yonetici: !!yonetici });
 }
 
 async function havuzYukle(istek, env, url) {
@@ -540,7 +543,8 @@ async function havuzYukle(istek, env, url) {
     httpMetadata: { contentType: mime || 'application/octet-stream' },
     customMetadata: m,
   });
-  return json({ dosya: await havuzBilgisi(env, { key: 'havuz/' + kimlik, size: o.size, customMetadata: m, httpMetadata: { contentType: mime }, uploaded: new Date(simdi) }) }, 201);
+  const dosya = await havuzBilgisi(env, { key: 'havuz/' + kimlik, size: o.size, customMetadata: m, httpMetadata: { contentType: mime }, uploaded: new Date(simdi) });
+  return json({ dosya, silAnahtari: await havuzSilAnahtari(env, kimlik) }, 201);
 }
 
 async function havuzTemizle(env) {
@@ -560,7 +564,7 @@ async function havuzSun(istek, env, url, p) {
   const gecerli = /^\d+$/.test(son) && Number(son) * 1000 > Date.now() &&
     esit(url.searchParams.get('imza') || '', await imzala(env, 'havuz|' + kimlik + '|' + son));
   if (!gecerli) {
-    return new Response('Bu dosya sınıfın dosya havuzunda. Derslik 8\'de Dosya havuzundan açabilirsin.',
+    return new Response('Bu bağlantı geçersiz ya da süresi dolmuş. Dosyayı Derslik 8\'de Dosya havuzundan açabilirsin.',
       { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...GUVENLIK } });
   }
   const anahtar = 'havuz/' + kimlik;
