@@ -332,6 +332,33 @@ async function sekmeler(pg, mobil) {
     await ctx.close();
   }
   {
+    // Üst üste iki grup yükleme: ilk grup bitince ikincinin süren yüklemeleri listeden düşmemeli
+    const yavasBagla = async (ctx) => {
+      await apiyeBagla(true)(ctx);
+      await ctx.route(/\/api\/kaynak\?/, async (r) => {
+        if (r.request().method() === 'POST') await new Promise((z) => setTimeout(z, 700));
+        await r.fallback();
+      });
+    };
+    const { ctx, pg, hatalar } = await sayfaAc('Ders kaynakları (üst üste yükleme)', { viewport: { width: 1280, height: 900 } }, {}, yavasBagla);
+    await pg.evaluate(() => window.d8KaynaklaraGit('101'));
+    await pg.waitForSelector('#dk-kaynak .dk-sec', { timeout: 6000 }).catch(() => {});
+    const pdf = (ad) => ({ name: ad, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-' + ad) });
+    let [sec] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dk-kaynak .dk-sec')]);
+    await sec.setFiles([pdf('ust-A1.pdf'), pdf('ust-A2.pdf')]);
+    [sec] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dk-kaynak .dk-sec')]);
+    await sec.setFiles([pdf('ust-B1.pdf')]);
+    const satirlar = () => pg.$$eval('#dk-kaynak .dk-surec li:not(.dk-surec-ust) .dk-ad', (a) => a.map((x) => x.textContent));
+    denetle((await satirlar()).length === 3, 'iki gruptaki üç dosya da kuyrukta görünüyor');
+    await pg.waitForFunction(() => /2 \/ 3/.test((document.querySelector('#dk-kaynak .dk-surec-ust') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    denetle((await satirlar()).length === 3, 'ilk grup bitince ikinci grubun dosyası listeden düşmüyor');
+    await pg.waitForFunction(() => !document.querySelector('#dk-kaynak .dk-surec'), null, { timeout: 8000 }).catch(() => {});
+    const adlar = await pg.$$eval('#dk-kaynak .dk-dosya .dk-ad', (a) => a.map((x) => x.textContent));
+    denetle(['ust-A1.pdf', 'ust-A2.pdf', 'ust-B1.pdf'].every((x) => adlar.includes(x)), 'üç dosyanın hepsi yükleniyor ve listeye düşüyor');
+    denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
+    await ctx.close();
+  }
+  {
     // Dosya havuzu: kodsuz açılır; 24 saat kuralı görünür; telefondan atılan dosya tahtadaki listeye düşer
     const { ctx, pg, hatalar } = await sayfaAc('Dosya havuzu (telefon)', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, {}, apiyeBagla(false));
     await pg.evaluate(() => window.d8HavuzAc());

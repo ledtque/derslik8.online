@@ -15107,7 +15107,8 @@ window.d8DersGunuKaydir=function(yumusak){
   var INDIR = '<svg class="d8-si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 19.5h14"/></svg>';
   var ATAS = '<svg class="d8-si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg>';
   var liste = {};          /* kod -> { dosyalar, zaman, hata } */
-  var yuklemeler = {};     /* kod -> [{ ad, yuzde, hata }] */
+  var yuklemeler = {};     /* kod -> [{ ad, yuzde, durum: sirada|gidiyor|kaydediliyor|bitti, hata }] : dersin tek yükleme kuyruğu */
+  var zincir = {};         /* kod -> Promise : kuyruktaki dosyalar sırayla, gruplar arka arkaya yüklenir */
   var ben = { yukleyebilir: false, sahip: false };
   var sekme = 'materyal';
   var kullanim = null;      /* { boyut, adet, sinir } : yetkililere depo doluluğu */
@@ -15329,11 +15330,23 @@ window.d8DersGunuKaydir=function(yumusak){
       '<div class="dk-ipucu">' + (sekme === 'okuma'
         ? 'ya da dosyaları buraya sürükle · ' + (kilitSecili ? 'yalnız sınıf koduyla açılır' : 'herkes görebilir')
         : 'ya da dosyaları sürükle; bir haftanın başlığına bırakırsan o haftaya yerleşir') + '</div>' +
-      (y.length ? '<ul class="dk-surec">' + y.map(function (u) {
-        return '<li class="' + (u.hata ? 'dk-hata' : '') + '"><span class="dk-ad">' + esc(u.ad) + '</span>' +
-          (u.hata ? '<span class="dk-bilgi">' + esc(u.hata) + '</span>' : '<span class="dk-cubuk"><i style="width:' + u.yuzde + '%"></i></span>') + '</li>';
-      }).join('') + '</ul>' : '') +
+      (y.length ? surecHtml(y) : '') +
       '</div>';
+  }
+
+  /* Yükleme kuyruğu: üstte "2 / 5 dosya yüklendi", her dosyada durum yazısı ve çubuk */
+  function surecHtml(y) {
+    var biten = y.filter(function (u) { return u.durum === 'bitti'; }).length;
+    var hatali = y.filter(function (u) { return u.hata; }).length;
+    var bekleyen = y.length - biten - hatali;
+    var ust = bekleyen ? biten + ' / ' + (y.length - hatali) + ' dosya yüklendi' : (hatali ? hatali + ' dosya yüklenemedi' : '');
+    return '<ul class="dk-surec">' + (ust ? '<li class="dk-surec-ust">' + ust + '</li>' : '') + y.map(function (u) {
+      if (u.hata) return '<li class="dk-hata"><span class="dk-ad">' + esc(u.ad) + '</span><span class="dk-bilgi">' + esc(u.hata) + '</span></li>';
+      var yazi = u.durum === 'sirada' ? 'Sırada' : u.durum === 'kaydediliyor' ? 'Kaydediliyor…' : u.durum === 'bitti' ? 'Eklendi' : '%' + u.yuzde;
+      var w = u.durum === 'bitti' || u.durum === 'kaydediliyor' ? 100 : u.durum === 'sirada' ? 0 : u.yuzde;
+      return '<li class="dk-' + u.durum + '"><span class="dk-ad">' + esc(u.ad) + '</span><span class="dk-cubuk"><i style="width:' + w + '%"></i></span>' +
+        '<span class="dk-durum">' + yazi + '</span></li>';
+    }).join('') + '</ul>';
   }
 
   /* Haftalık konu tablosu: materyali olan haftanın numarası ve "işlendi" işaretinin yanında mavi ataş (ve sayı) */
@@ -15622,25 +15635,31 @@ window.d8DersGunuKaydir=function(yumusak){
     var kilitli = tur === 'okuma' && kilitSecili ? 1 : 0;
     var kitap = tur === 'okuma' ? bekleyenKitap : '';
     bekleyenKitap = '';
-    var kuyruk = yuklemeler[kod] = (yuklemeler[kod] || []).filter(function (u) { return !u.hata && u.yuzde < 100; });
-    var isler = dosyalar.map(function (f) { var u = { ad: f.name, yuzde: 0 }; kuyruk.push(u); return { f: f, u: u }; });
+    /* Önceki turun hataları ve bitmişleri temizlenir; süren yüklemeler listede kalır,
+       yeni dosyalar onların arkasına eklenir */
+    var kuyruk = yuklemeler[kod] = (yuklemeler[kod] || []).filter(function (u) { return !u.hata && u.durum !== 'bitti'; });
+    dosyalar.forEach(function (f) {
+      var u = { ad: f.name, yuzde: 0, durum: 'sirada' };
+      kuyruk.push(u);
+      zincir[kod] = (zincir[kod] || Promise.resolve()).then(function () { return tekYukle(kod, tur, hafta, kilitli, kitap, f, u); }).then(function () { turBitti(kod); });
+    });
     ciz(kod);
-    var sira = Promise.resolve();
-    isler.forEach(function (is) {
-      sira = sira.then(function () { return tekYukle(kod, tur, hafta, kilitli, kitap, is.f, is.u); });
-    });
-    sira.then(function () {
-      var hatali = kuyruk.filter(function (u) { return u.hata; }).length;
-      yuklemeler[kod] = kuyruk.filter(function (u) { return u.hata; });
-      if (isler.length - hatali) toast((isler.length - hatali) + ' dosya eklendi');
-      getir(kod, true);
-      kullanimGetir();
-    });
+  }
+  /* Kuyrukta bekleyen kalmadıysa: özet bildirim, liste ve depo yenilenir; hatalar görünür kalır */
+  function turBitti(kod) {
+    var y = yuklemeler[kod] || [];
+    if (y.some(function (u) { return !u.hata && u.durum !== 'bitti'; })) return;
+    var biten = y.filter(function (u) { return u.durum === 'bitti'; }).length;
+    yuklemeler[kod] = y.filter(function (u) { return u.hata; });
+    if (biten) toast(biten + ' dosya eklendi');
+    getir(kod, true);
+    kullanimGetir();
   }
   function tekYukle(kod, tur, hafta, kilitli, kitap, f, u) {
     return jeton().then(function (j) {
       return new Promise(function (tamam) {
         if (!j) { u.hata = 'Önce Google ile giriş yap'; ciz(kod); return tamam(); }
+        u.durum = 'gidiyor'; ciz(kod);
         var x = new XMLHttpRequest();
         x.open('POST', API + '?ders=' + encodeURIComponent(kod) + '&tur=' + tur + '&hafta=' + hafta + '&kilitli=' + kilitli + (kitap ? '&kitap=' + encodeURIComponent(kitap) : '') + '&ad=' + encodeURIComponent(f.name));
         x.setRequestHeader('Authorization', 'Bearer ' + j);
@@ -15649,12 +15668,14 @@ window.d8DersGunuKaydir=function(yumusak){
         x.upload.onprogress = function (e) {
           if (!e.lengthComputable) return;
           u.yuzde = Math.round(e.loaded / e.total * 100);
+          /* Gövde gitti, sunucu depoya yazıyor: %100'de takılı görünmesin */
+          if (e.loaded >= e.total) { u.durum = 'kaydediliyor'; ciz(kod); return; }
           if (Date.now() - son > 250) { son = Date.now(); ciz(kod); }
         };
         x.onload = function () {
           var v = {}; try { v = JSON.parse(x.responseText); } catch (e) {}
           if (x.status === 201 && v.dosya) {
-            u.yuzde = 100;
+            u.yuzde = 100; u.durum = 'bitti';
             var c = liste[kod] = liste[kod] || { dosyalar: [], zaman: 0 };
             c.dosyalar = [v.dosya].concat(c.dosyalar || []);
           } else u.hata = v.hata || (x.status === 413 ? 'Dosya çok büyük (en fazla ~100 MB)' : 'Yüklenemedi (' + x.status + ')');
