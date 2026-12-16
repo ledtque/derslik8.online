@@ -84,6 +84,15 @@ const PROGRAM = {
   notlar: { s1: [{ id: 'n1', metin: 'Not ' + YUK, t: 1, u: 1, g: 1, i: 0 }] }, gunler: {}, guncel: 1,
 };
 
+/* Basılı tutarak onaylanan düğme (d8-basili-tut): ~0,9 sn basılı tutar */
+async function basiliTut(pg, sec) {
+  const k = await pg.locator(sec).first().boundingBox();
+  await pg.mouse.move(k.x + k.width / 2, k.y + k.height / 2);
+  await pg.mouse.down();
+  await pg.waitForTimeout(1150);
+  await pg.mouse.up();
+}
+
 async function sayfaAc(ad, secenek, veri, hazirla) {
   const ctx = await tarayici.newContext({ locale: 'tr-TR', timezoneId: 'Europe/Istanbul', ...secenek });
   // Dış adresler (Firebase, yazı tipleri) kapalı: site bunlarsız da açılmalı
@@ -301,9 +310,11 @@ async function sekmeler(pg, mobil) {
     denetle(acilis === '200 application/pdf %PDF-1.4 makale', 'yüklenen dosya açılıyor');
     const once = (await kaynaklar(pg)).length;
     await pg.click('#dk-kaynak .dk-sil >> nth=0');
-    await pg.click('#dk-kaynak .dk-sil.dk-emin');
+    await pg.waitForTimeout(400);
+    denetle((await kaynaklar(pg)).length === once, 'kısa dokunuş dosyayı silmiyor');
+    await basiliTut(pg, '#dk-kaynak .dk-sil >> nth=0');
     await pg.waitForFunction((n) => document.querySelectorAll('#dk-kaynak .dk-dosya').length === n - 1, once, { timeout: 5000 }).catch(() => {});
-    denetle((await kaynaklar(pg)).length === once - 1, 'iki dokunuşla dosya silindi');
+    denetle((await kaynaklar(pg)).length === once - 1, 'basılı tutunca dosya silindi');
     await pg.click('#dk-kaynak .dk-sekme[data-sekme=okuma]');
     denetle(await pg.isChecked('#dk-kaynak .dk-kilit-sec input'), 'okuma yüklemesinde "Sınıfa özel" varsayılan işaretli');
     const madde = await pg.getAttribute('#dk-kaynak .dk-kitap-ekle >> nth=0', 'data-kitap');
@@ -387,8 +398,11 @@ async function sekmeler(pg, mobil) {
     const href = await tahta.getAttribute('.dh-liste a.dh-dosya', 'href');
     denetle(await tahta.evaluate(async (h) => (await fetch(h)).status === 200, href), 'listedeki bağlantı dosyayı açıyor');
     await tahta.click('.dh-liste .dh-sil'); await tahta.click('.dh-liste .dh-sil');
+    await tahta.waitForTimeout(400);
+    denetle(await tahta.isVisible('.dh-liste .dh-ad'), 'iki kısa dokunuş havuzdaki dosyayı silmiyor');
+    await basiliTut(tahta, '.dh-liste .dh-sil');
     await tahta.waitForSelector('.dh-bos-liste', { timeout: 4000 }).catch(() => {});
-    denetle(await tahta.isVisible('.dh-bos-liste'), 'iki dokunuşla silinen dosya listeden kalkıyor');
+    denetle(await tahta.isVisible('.dh-bos-liste'), 'basılı tutularak silinen dosya listeden kalkıyor');
     denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
     await ctx.close();
   }
