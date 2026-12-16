@@ -1874,7 +1874,7 @@ var grid=document.getElementById('cal-days');if(grid){var slideOut=dir>0?'transl
 if(!dragging)return;var resistance=0.45;grid.style.transform='translateX('+(dx*resistance)+'px)';calGrid.classList.toggle('swiping-left',dx<-8);calGrid.classList.toggle('swiping-right',dx>8);var navBtns=document.querySelectorAll('.nav-btn');if(navBtns.length>=2){navBtns[0].style.opacity=dx>0?'1':'0.4';navBtns[1].style.opacity=dx<0?'1':'0.4';navBtns[0].style.transform=dx>20?'scale(1.08)':'';navBtns[1].style.transform=dx<-20?'scale(1.08)':'';}},{passive:true});calGrid.addEventListener('touchend',function(e){if(sx===null)return;var dx=e.changedTouches[0].clientX-sx;var dy=e.changedTouches[0].clientY-sy;var navBtns=document.querySelectorAll('.nav-btn');navBtns.forEach(function(b){b.style.opacity='';b.style.transform='';});calGrid.classList.remove('swiping-left','swiping-right');sx=null;sy=null;if(!dragging||!grid){dragging=false;calGrid.style.overflow='';if(grid){grid.style.contain='';grid=null;}
 return;}
 dragging=false;if(Math.abs(dx)>=THRESH&&Math.abs(dx)>Math.abs(dy)){calGrid.style.overflow='';if(grid){grid.style.contain='';grid=null;}
-changeMonth(dx<0?1:-1);}else{grid.style.transition='transform 0.28s cubic-bezier(0.34,1.1,0.64,1)';grid.style.transform='translateX(0)';setTimeout(function(){if(grid){grid.style.transition='';grid.style.contain='';grid=null;}
+changeMonth(dx<0?1:-1);}else{grid.style.transition='transform 0.26s cubic-bezier(0.22,1,0.36,1)';grid.style.transform='translateX(0)';setTimeout(function(){if(grid){grid.style.transition='';grid.style.contain='';grid=null;}
 calGrid.style.overflow='';},300);}},{passive:true});calGrid.addEventListener('touchcancel',function(){sx=null;sy=null;dragging=false;calGrid.classList.remove('swiping-left','swiping-right');calGrid.style.overflow='';var navBtns=document.querySelectorAll('.nav-btn');navBtns.forEach(function(b){b.style.opacity='';b.style.transform='';});if(grid){grid.style.transition='';grid.style.transform='';grid.style.contain='';grid=null;}},{passive:true});}
 document.addEventListener('DOMContentLoaded',function(){setTimeout(bindCalSwipe,600);});window._bindCalSwipe=bindCalSwipe;})();const schedule=D8.flatSchedule('d2'); /* tek kaynak: D8.PROGRAM */const normalTimes=[[9,20,10,10],[10,20,11,10],[11,20,12,10],[13,10,14,0],[14,10,15,0],[15,10,16,0]];const cumaTimes=[[9,20,10,10],[10,20,11,10],[11,20,12,10],[13,30,14,20],[14,30,15,20],[15,30,16,20]];function toMins(h,m){return h*60+m;}
 /* Görüntülenen dönem şu an sürmüyorsa (henüz başlamadıysa, ör. IV. Dönem önden açıldı; ya da bittiyse,
@@ -16184,7 +16184,14 @@ window.d8DersGunuKaydir=function(yumusak){
     s.textContent = [
       'html.dh-kilit,html.dh-kilit body{overflow:hidden}',
       '.dh-ov{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}',
-      '.dh-ov.acik{display:flex}',
+      '.dh-ov.acik{display:flex;animation:dhOv .2s ease-out both}',
+      /* Açılış: kısa, güçlü ease-out, 0,96 boyutundan; telefonda alttan kayar. Kapanış anında olur. */
+      '.dh-ov.acik .dh-kutu{animation:dhGir .24s cubic-bezier(.22,1,.36,1) both}',
+      '@keyframes dhOv{from{opacity:0}}',
+      '@keyframes dhGir{from{opacity:0;transform:translateY(10px) scale(.96)}}',
+      '@keyframes dhGirAlt{from{transform:translateY(48px)}}',
+      '@media(max-width:600px){.dh-ov.acik .dh-kutu{animation:dhGirAlt .26s cubic-bezier(.22,1,.36,1) both}}',
+      '@media(prefers-reduced-motion:reduce){.dh-ov.acik,.dh-ov.acik .dh-kutu{animation:none}}',
       '.dh-kutu{width:min(680px,100%);max-height:min(760px,calc(100vh - 48px));display:flex;flex-direction:column;background:var(--white);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow-lg);overflow:hidden}',
       '.dh-bas{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px;border-bottom:1px solid var(--border)}',
       '.dh-bas>div{flex:1;min-width:0}',
