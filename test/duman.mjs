@@ -193,8 +193,11 @@ async function sekmeler(pg, mobil) {
     httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('1. Hafta <img src=x onerror="window.__xss=1">.pdf'), tarih: new Date().toISOString(), hafta: '2' } });
   await env.KAYNAK.put('ders/101/materyal/bbbbbbbb3333', new TextEncoder().encode('%PDF-ek'), {
     httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('Hafta 2 ek okuma.pdf'), tarih: new Date(Date.now() - 1000).toISOString(), hafta: '2' } });
-  await env.KAYNAK.put('ders/101/okuma/kkkkkkkk2222', new TextEncoder().encode('kitap icerigi'), {
-    httpMetadata: { contentType: 'text/plain' }, customMetadata: { ad: encodeURIComponent('Telifli Kitap.txt'), tarih: new Date().toISOString(), hafta: '0', kilitli: '1' } });
+  await env.KAYNAK.put('ders/101/materyal/kkkkkkkk2222', new TextEncoder().encode('kitap icerigi'), {
+    httpMetadata: { contentType: 'text/plain' }, customMetadata: { ad: encodeURIComponent('Telifli Kitap.txt'), tarih: new Date().toISOString(), hafta: '2', kilitli: '1' } });
+  // Kaldırılan "Önerilen Okumalar"dan kalan eski bir okuma dosyası: sitede listelenmemeli
+  await env.KAYNAK.put('ders/101/okuma/oooooooo9999', new TextEncoder().encode('eski okuma'), {
+    httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: encodeURIComponent('Eski okuma.pdf'), tarih: new Date().toISOString(), hafta: '0' } });
   await env.KAYNAK.put('ayar/sinif-kodu.json', JSON.stringify({ kod: 'Maarif 2026', surum: 'v1' }));
   const sahip = await jeton('sahip@ornek.com');
   const apiyeBagla = (girisli) => async (ctx) => {
@@ -215,7 +218,8 @@ async function sekmeler(pg, mobil) {
     await pg.evaluate(() => window.d8KaynaklaraGit('101'));
     await pg.waitForSelector('#dk-kaynak .dk-dosya', { timeout: 5000 }).catch(() => {});
     const adlar = await kaynaklar(pg);
-    denetle(adlar.length === 2 && /^1\. Hafta/.test(adlar[0]) && adlar[1] === 'Hafta 2 ek okuma.pdf', 'aynı haftadaki dosyalar kendi adlarıyla listeleniyor');
+    denetle(adlar.length === 3 && /^1\. Hafta/.test(adlar[1]) && adlar[2] === 'Hafta 2 ek okuma.pdf', 'aynı haftadaki dosyalar kendi adlarıyla listeleniyor');
+    denetle(!(await pg.isVisible('#dk-kaynak button.dk-sekme')) && !adlar.includes('Eski okuma.pdf') && !/Okuma/.test(await pg.textContent('#dk-kaynak .dk-sekmeler')), '"Önerilen Okumalar" bölümü yok, eski okuma dosyası listelenmiyor');
     denetle(!(await pg.evaluate(() => window.__xss)), 'dosya adındaki HTML çalışmıyor (kaçışlı)');
     const indirA = await pg.evaluate(() => { const a = document.querySelector('#dk-kaynak .dk-dosya a.dk-indir'); return a ? a.getAttribute('href') : ''; });
     denetle(/\?indir=1$/.test(indirA), 'her dosyada indirme düğmesi var');
@@ -230,7 +234,7 @@ async function sekmeler(pg, mobil) {
       const kaynak = alt.find((x) => x.querySelector('h3') && x.querySelector('h3').textContent.trim() === 'Önerilen Kaynaklar');
       return !!kaynak && kaynak.querySelectorAll('li').length > 0 && alt.indexOf(kaynak) === alt.length - 2;
     }), 'izlencenin kaynak listesi "Ders hakkında"da, Değerlendirme\'den hemen önce');
-    denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-sekme').length === 2), 'Kaynaklar iki sekmeli');
+    denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-sekme').length === 1 && /Ders Materyalleri/.test(document.querySelector('#dk-kaynak .dk-sekmeler').textContent)), 'Kaynaklar yalnız "Ders Materyalleri" başlığını gösteriyor');
     denetle(await pg.evaluate(() => {
       const d = [...document.querySelectorAll('#content-izlence details.dp-hakkinda')].find((x) => x.querySelector('summary span').textContent === 'Ders hakkında');
       const son = d && [...d.querySelectorAll(':scope > .dp-alt')].pop();
@@ -241,17 +245,8 @@ async function sekmeler(pg, mobil) {
     const ek = await pg.evaluate(() => [...document.querySelectorAll('.hafta-table tbody tr')].map((tr) => !!tr.querySelector('.dk-ek')));
     denetle(ek[1] === true && ek.filter(Boolean).length === 1, 'konu tablosunda yalnız 2. haftada ataş var');
     denetle(await pg.evaluate(() => !!document.querySelectorAll('.hafta-table tbody tr')[1].children[0].querySelector('.dk-ek')), 'ataş hafta numarasının yanında');
-    // Sınıfa özel okuma: kodsuz dokununca kod formu, doğru kodla imzalı adresten açılır
-    await pg.click('#dk-kaynak .dk-sekme[data-sekme=okuma]');
-    denetle(await pg.isVisible('#dk-kaynak .dk-kilitli .dk-kilitli-isaret'), 'kilitli okuma kilit simgesiyle listeleniyor');
-    const okuma = await pg.evaluate(() => ({
-      liste: izlenceler['101'].kaynaklar.filter((k) => !/^film\s*:/i.test(k)).length,
-      soluk: document.querySelectorAll('#dk-kaynak .dk-eksik').length,
-      ekle: document.querySelectorAll('#dk-kaynak .dk-kitap-ekle').length,
-      sayac: document.querySelector('#dk-kaynak .dk-sekme[data-sekme=okuma] small').textContent,
-    }));
-    denetle(okuma.liste > 0 && okuma.soluk === okuma.liste && okuma.sayac === '0/' + okuma.liste, 'okuma listesinin tamamı soluk görünüyor (' + okuma.sayac + ')');
-    denetle(okuma.ekle === 0, 'öğrenci soluk okumalarda "Dosya ekle" görmüyor');
+    // Sınıfa özel materyal: kodsuz dokununca kod formu, doğru kodla imzalı adresten açılır
+    denetle(await pg.isVisible('#dk-kaynak .dk-kilitli .dk-kilitli-isaret'), 'kilitli dosya kilit simgesiyle listeleniyor');
     await pg.click('#dk-kaynak .dk-kilitli a');
     denetle(await pg.isVisible('#dk-kod-perde .dk-kod input'), 'kodsuz dokununca ekranın ortasında kod penceresi açılıyor');
     const dogrudan = await pg.evaluate(async () => (await fetch(document.querySelector('#dk-kaynak .dk-kilitli a').getAttribute('href'))).status);
@@ -315,13 +310,6 @@ async function sekmeler(pg, mobil) {
     await basiliTut(pg, '#dk-kaynak .dk-sil >> nth=0');
     await pg.waitForFunction((n) => document.querySelectorAll('#dk-kaynak .dk-dosya').length === n - 1, once, { timeout: 5000 }).catch(() => {});
     denetle((await kaynaklar(pg)).length === once - 1, 'basılı tutunca dosya silindi');
-    await pg.click('#dk-kaynak .dk-sekme[data-sekme=okuma]');
-    denetle(await pg.isChecked('#dk-kaynak .dk-kilit-sec input'), 'okuma yüklemesinde "Sınıfa özel" varsayılan işaretli');
-    const madde = await pg.getAttribute('#dk-kaynak .dk-kitap-ekle >> nth=0', 'data-kitap');
-    const [secim3] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dk-kaynak .dk-kitap-ekle >> nth=0')]);
-    await secim3.setFiles([{ name: 'kitap.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF kitap') }]);
-    await pg.waitForFunction((k) => [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].some((x) => x.textContent === k), madde, { timeout: 5000 }).catch(() => {});
-    denetle(await pg.evaluate((k) => { const x = [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].find((a) => a.textContent === k); return !!x && !!x.closest('.dk-kilitli'); }, madde), 'maddeye yüklenen dosya o maddeyi canlandırıyor (kilitli)');
     const kilitliSay = () => pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-kilitli').length);
     const kilitOnce = await kilitliSay();
     await pg.click('#dk-kaynak .dk-kilit.on >> nth=0');
