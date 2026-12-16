@@ -1573,9 +1573,13 @@ a.dk-indir{text-decoration:none}
 @keyframes d8Sk{50%{opacity:.45}}
 .d8-sk-satir{display:flex;align-items:center;gap:12px;padding:10px 8px}
 .d8-sk-sutun{flex:1;display:flex;flex-direction:column;gap:7px}
-.d8-sol{animation:d8Sol .3s ease-out both}
+.d8-sol:not(ul){animation:d8Sol .3s ease-out both}
+/* Liste satırları art arda belirir (ilk yedi satır, 35 ms arayla; sonrası beklemez) */
+ul.d8-sol>li{animation:d8Sol .28s cubic-bezier(.22,1,.36,1) both}
+ul.d8-sol>li:nth-child(2){animation-delay:35ms}ul.d8-sol>li:nth-child(3){animation-delay:70ms}ul.d8-sol>li:nth-child(4){animation-delay:105ms}
+ul.d8-sol>li:nth-child(5){animation-delay:140ms}ul.d8-sol>li:nth-child(6){animation-delay:175ms}ul.d8-sol>li:nth-child(n+7){animation-delay:210ms}
 @keyframes d8Sol{from{opacity:0;transform:translateY(4px)}}
-@media(prefers-reduced-motion:reduce){.d8-sk,.d8-sol{animation:none}.d8-tut::before{transition:none}}
+@media(prefers-reduced-motion:reduce){.d8-sk,.d8-sol,ul.d8-sol>li{animation:none}.d8-tut::before{transition:none}}
 /* İzlence kaynakları: yükleme sürerken "Materyal ekle" düğmesi ilerleme çubuğuna döner */
 .dk-sec{position:relative;overflow:hidden;isolation:isolate;font-variant-numeric:tabular-nums}
 .dk-sec::before{content:"";position:absolute;inset:0;z-index:-1;width:var(--y,0%);background:color-mix(in srgb,var(--accent) 42%,var(--white));transition:width .3s ease-out}
