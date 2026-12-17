@@ -15247,14 +15247,14 @@ window.d8DersGunuKaydir=function(yumusak){
     if (sekme !== 'materyal' || (!yerlestir && g.every(function (f) { return !f.hafta; }))) {
       return h + '<ul class="dk-liste">' + g.map(function (f) { return dosyaSatiri(f); }).join('') + '</ul>';
     }
-    /* Materyaller: üstte "Genel" (haftaya bağlı olmayanlar; yeni yüklemeler buraya düşer), sonra en yeni
-       haftadan eskiye, araya soluk hafta çizgisi. Yetkiliye boş haftalar da bırakma yeri olarak görünür. */
+    /* Materyaller: üstte "Genel" (haftaya bağlı olmayanlar; yeni yüklemeler buraya düşer), sonra izlencedeki
+       sırayla 1. haftadan sonuncuya, araya soluk hafta çizgisi. Yetkiliye boş haftalar da bırakma yeri olarak görünür. */
     var konular = haftalar(kod);
     var gruplar = {};
     g.forEach(function (f) { (gruplar[f.hafta || 0] = gruplar[f.hafta || 0] || []).push(f); });
     var sira = [0];
-    for (var w0 = haftaSayisi(kod); w0 >= 1; w0--) sira.push(w0);
-    Object.keys(gruplar).map(Number).forEach(function (w) { if (sira.indexOf(w) < 0) sira.splice(1, 0, w); });
+    for (var w0 = 1; w0 <= haftaSayisi(kod); w0++) sira.push(w0);
+    Object.keys(gruplar).map(Number).sort(function (x, y) { return x - y; }).forEach(function (w) { if (sira.indexOf(w) < 0) sira.push(w); });
     h += '<ul class="dk-liste">';
     sira.forEach(function (w) {
       var fs = gruplar[w] || [];

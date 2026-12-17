@@ -258,6 +258,7 @@ async function sekmeler(pg, mobil) {
     await pg.waitForFunction(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].some((x) => x.textContent === 'Makale – Öğrenme.pdf'), null, { timeout: 5000 }).catch(() => {});
     const adlar = await kaynaklar(pg);
     denetle(adlar.includes('Makale – Öğrenme.pdf'), 'yüklenen dosya listeye eklendi');
+    denetle(await pg.evaluate(() => { const w = [...document.querySelectorAll('#dk-kaynak .dk-hafta')].map((x) => Number(x.dataset.hafta)); return w[0] === 0 && w[1] === 1 && w.join() === [...w].sort((a, b) => a - b).join(); }), 'haftalar Genel\'den sonra 1. haftadan sonuncuya sıralanıyor');
     const altinda = (w, ad) => pg.evaluate(([w, ad]) => { let x = document.getElementById('dk-hafta-' + w); while ((x = x && x.nextElementSibling) && !x.classList.contains('dk-hafta')) if (x.textContent.includes(ad)) return true; return false; }, [w, ad]);
     denetle(await altinda(0, 'Makale – Öğrenme.pdf'), 'hafta seçmeden yüklenen dosya Genel\'e düşüyor');
     denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-hafta[data-hafta]').length === 1 + izlenceler['101'].haftalar.length), 'yetkiliye bütün haftalar bırakma yeri olarak görünüyor');
@@ -279,7 +280,7 @@ async function sekmeler(pg, mobil) {
     const acilis = await pg.evaluate(async (h) => { const r = await fetch(h); return r.status + ' ' + r.headers.get('content-type') + ' ' + (await r.text()); }, href);
     denetle(acilis === '200 application/pdf %PDF-1.4 makale', 'yüklenen dosya açılıyor');
     const once = (await kaynaklar(pg)).length;
-    await pg.click('#dk-kaynak .dk-sil >> nth=0');
+    await pg.click('#dk-kaynak .dk-dosya:not(.dk-kilitli) .dk-sil >> nth=0');
     denetle((await kaynaklar(pg)).length === once && await pg.isVisible('#dk-kaynak .dk-sil.dk-emin'), 'ilk dokunuş silmeden "Sil?" diye soruyor');
     await pg.click('#dk-kaynak .dk-sil.dk-emin');
     await pg.waitForFunction((n) => document.querySelectorAll('#dk-kaynak .dk-dosya').length === n - 1, once, { timeout: 5000 }).catch(() => {});
