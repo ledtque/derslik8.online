@@ -115,6 +115,20 @@ const out = await minify(pre, {
 
 await writeFile(`${OUT}/index.html`, out);
 
+// Ders adları (kod → ad): Worker indirilen ders materyalinin adını
+// "Ders adı - 3. hafta - Dosya adı.pdf" diye bununla kurar (src/worker.js).
+// İki kaynak: 1.-2. dönemin izlenceler nesnesi ve sonraki dönemlerin JSON biçimli verisi.
+{
+  const adlar = {};
+  const i = src.indexOf('const izlenceler={');
+  if (i < 0) throw new Error('izlenceler not found for ders-adlari.json');
+  const blok = src.slice(i, src.indexOf('</script>', i));
+  for (const m of blok.matchAll(/[{,]'([0-9A-Za-z_-]{1,16})':\{ad:'((?:[^'\\]|\\.)*)'/g)) adlar[m[1]] = m[2].replace(/\\(.)/g, '$1');
+  for (const m of src.matchAll(/"kod":\s*"([0-9A-Za-z_-]{1,16})"[^{}]*?"ad":\s*"((?:[^"\\]|\\.)*)"/g)) if (!adlar[m[1]]) adlar[m[1]] = JSON.parse('"' + m[2] + '"');
+  if (Object.keys(adlar).length < 10) throw new Error('too few course names for ders-adlari.json');
+  await writeFile(`${OUT}/ders-adlari.json`, JSON.stringify(adlar) + '\n');
+}
+
 // Güvenlik başlıkları (Cloudflare _headers dosyasını okuyup her yanıta ekler):
 // site başka sitelerin çerçevesine gömülemez, tarayıcı dosya türünü tahmin etmez,
 // başka sitelere giden bağlantılarda tam adres paylaşılmaz.

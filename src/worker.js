@@ -360,7 +360,7 @@ async function dosyaSun(istek, env, url) {
   }
 
   const mime = ((o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream').toLowerCase();
-  const ad = indirmeAdi(o.customMetadata || {}, p[2]);
+  const ad = await dersliAd(env, p[0], o.customMetadata || {}, p[2]);
   return govdeYaniti(istek, url, o, mime, ad, kilitli ? 'private, max-age=' + IMZA_OMRU : 'public, max-age=86400');
 }
 
@@ -660,6 +660,29 @@ function indirmeAdi(m, yedek) {
   const uzanti = (/\.[a-z0-9]{1,5}$/i.exec(ad) || [''])[0];
   const temiz = kitap.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
   return temiz ? temiz + uzanti.toLowerCase() : ad;
+}
+
+// İnen dosyanın adı dersin ve haftanın adını da taşır: "Kapsayıcı Eğitim - 3. hafta - Sunum.pdf".
+// Sitede dosya yalnız kendi adıyla görünür (zaten dersin ve haftanın altında durur).
+async function dersliAd(env, ders, m, kimlik) {
+  const ad = indirmeAdi(m, kimlik);
+  const dersAd = (await dersAdlari(env))[ders];
+  if (!dersAd) return ad;
+  const temiz = (s) => String(s).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const hafta = haftaOku(m.hafta);
+  return [temiz(dersAd), hafta ? hafta + '. hafta' : '', ad].filter(Boolean).join(' - ');
+}
+// Ders adları (kod → ad) yayında dist/ders-adlari.json olarak durur (build.mjs yazar);
+// bir saat bellekte tutulur. Alınamazsa dosya yalnız kendi adıyla iner.
+let dersAdlariBellek = null, dersAdlariAn = 0;
+async function dersAdlari(env) {
+  if (dersAdlariBellek && Date.now() - dersAdlariAn < 3600e3) return dersAdlariBellek;
+  try {
+    const r = env.ASSETS && (await env.ASSETS.fetch(new Request('https://derslik8.online/ders-adlari.json')));
+    const v = r && r.ok ? await r.json() : null;
+    if (v && typeof v === 'object') { dersAdlariBellek = v; dersAdlariAn = Date.now(); return v; }
+  } catch {}
+  return dersAdlariBellek || {};
 }
 
 function temizKitap(k) {

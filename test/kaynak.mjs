@@ -217,6 +217,25 @@ console.log('Ad değiştirme');
   await istek('/api/kaynak?anahtar=' + encodeURIComponent(f.anahtar), { method: 'DELETE', headers: sahip });
 }
 
+console.log('İndirme adı: ders ve hafta');
+{
+  const eskiAssets = env.ASSETS;
+  r = await yukle(sahip, '101', 'materyal', 'Sunum.pdf');
+  const genel = (await r.json()).dosya;
+  r = await istek(genel.url + '?indir=1');
+  denetle(r.headers.get('Content-Disposition').endsWith("filename*=UTF-8''Sunum.pdf"), 'ders adları alınamazsa dosya kendi adıyla iner');
+  env.ASSETS = { fetch: async (q) => (new URL(q.url).pathname === '/ders-adlari.json' ? Response.json({ 101: 'Eğitimde Hak / Sorumluluklar' }) : new Response('statik')) };
+  r = await istek(genel.url + '?indir=1');
+  denetle(r.headers.get('Content-Disposition').endsWith("filename*=UTF-8''" + encodeURIComponent('Eğitimde Hak Sorumluluklar - Sunum.pdf')), 'haftasız dosya "Ders adı - Ad" olarak iner (ders adındaki / temizlenir)');
+  r = await istek('/api/kaynak?anahtar=' + encodeURIComponent(genel.anahtar) + '&hafta=3', { method: 'PATCH', headers: sahip });
+  r = await istek(genel.url + '?indir=1');
+  denetle(r.headers.get('Content-Disposition').endsWith("filename*=UTF-8''" + encodeURIComponent('Eğitimde Hak Sorumluluklar - 3. hafta - Sunum.pdf')), 'haftası olan dosya "Ders adı - 3. hafta - Ad" olarak iner');
+  r = await istek('/api/kaynak?ders=101');
+  denetle((await r.json()).dosyalar.find((d) => d.anahtar === genel.anahtar).ad === 'Sunum.pdf', 'sitede dosya yalnız kendi adıyla görünür');
+  env.ASSETS = eskiAssets;
+  await istek('/api/kaynak?anahtar=' + encodeURIComponent(genel.anahtar), { method: 'DELETE', headers: sahip });
+}
+
 console.log('Eski okumalar ve sınıf kodu temizliği');
 {
   await env.KAYNAK.put('ders/101/okuma/eskiokuma111', new TextEncoder().encode('%PDF-eski'), { httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: 'eski.pdf' } });
