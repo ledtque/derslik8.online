@@ -1431,8 +1431,9 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dk-bilgi{flex:none;font-size:12px;color:var(--muted);white-space:nowrap}
 .dk-rozet{flex:none;width:38px;text-align:center;font:700 10px/1 'JetBrains Mono',monospace;padding:6px 0;border-radius:6px;color:#fff;background:#6B7280;letter-spacing:.3px}
 .dk-pdf{background:#DC2626}.dk-ppt{background:#EA580C}.dk-doc{background:#2563EB}.dk-xls{background:#16A34A}.dk-img{background:#9333EA}.dk-med{background:#0891B2}
-.dk-sil{flex:none;border:none;background:transparent;color:var(--muted);border-radius:8px;min-width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;font:700 12px Sora,system-ui,sans-serif}
-.dk-sil .d8-si{width:16px;height:16px}
+.dk-sil,.dk-adla{flex:none;border:none;background:transparent;color:var(--muted);border-radius:8px;min-width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;font:700 12px Sora,system-ui,sans-serif}
+.dk-sil .d8-si,.dk-adla .d8-si{width:16px;height:16px}
+.dk-adla:hover{background:var(--bg);color:var(--navy)}
 .dk-sil:hover{background:var(--bg);color:var(--red)}
 .dk-sil.dk-emin{background:var(--red);color:#fff;padding:0 10px}
 .dk-bos{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:10px 2px}
@@ -1488,7 +1489,7 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dk-dosya .dk-ad{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35;font-size:13px}
 .dk-dosya .dk-bilgi{grid-column:2;display:flex;align-items:center;gap:4px;font-size:11px}
 .dk-dosya .dk-kilitli-isaret .d8-si{width:12px;height:12px}
-.dk-dosya .dk-indir,.dk-dosya .dk-kilit,.dk-dosya .dk-sil{width:30px;height:30px;margin-top:5px}
+.dk-dosya .dk-indir,.dk-dosya .dk-kilit,.dk-dosya .dk-sil,.dk-dosya .dk-adla{width:30px;height:30px;margin-top:5px}
 .dk-dosya:has(.dk-hafta-tasi){flex-wrap:wrap}
 .dk-dosya:has(.dk-hafta-tasi)::after{content:'';order:4;flex-basis:100%;height:0}
 .dk-dosya .dk-hafta-tasi{order:5;margin:-6px 0 6px 44px;max-width:none;width:auto;padding:2px 6px;font-size:11px;border-radius:6px;color:var(--navy);background:color-mix(in srgb,var(--navy) 6%,var(--white))}
@@ -1544,6 +1545,17 @@ ul.d8-sol>li:nth-child(5){animation-delay:140ms}ul.d8-sol>li:nth-child(6){animat
 .dk-iskelet .d8-sk-satir+.d8-sk-satir{border-top:1px solid var(--border)}
 /* Dokunmatik ekranda (telefon, akıllı tahta) küçük simge düğmeleri en az 40 px: parmakla rahat basılsın */
 .dk-dosya .dk-sil.dk-emin{width:auto}
-@media(pointer:coarse){.dk-sil,.dk-indir,.dk-kilit,.dk-yt-sil,.dk-dosya .dk-sil,.dk-dosya .dk-indir,.dk-dosya .dk-kilit{min-width:40px;width:40px;height:40px}}
+@media(pointer:coarse){.dk-sil,.dk-adla,.dk-indir,.dk-kilit,.dk-yt-sil,.dk-dosya .dk-sil,.dk-dosya .dk-adla,.dk-dosya .dk-indir,.dk-dosya .dk-kilit{min-width:40px;width:40px;height:40px}}
 /* Başlıklar satırlara dengeli bölünsün (tek kelime alt satırda kalmasın) */
 h1,h2,h3,.ip-title,.profil-section-title,.gv-bos-baslik,.staj-bos-baslik,.dh-bos b{text-wrap:balance}
+/* Dosya adını değiştirme: satır, ad kutusu + değişmeyen uzantı + kaydet/vazgeç olur */
+.dk-ad-form{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:5px 6px}
+.dk-ad-giris{flex:1;min-width:0;padding:7px 9px;border:1.5px solid var(--navy);border-radius:8px;background:var(--white);color:var(--text);font:600 13px Sora,system-ui,sans-serif}
+.dk-ad-giris:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--navy) 15%,transparent)}
+.dk-uzanti{flex:none;font:600 12px 'JetBrains Mono',monospace;color:var(--muted)}
+.dk-ad-kaydet,.dk-ad-vazgec{flex:none;width:34px;height:34px;border-radius:8px;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;font:700 18px/1 Sora,system-ui,sans-serif}
+.dk-ad-kaydet{background:var(--navy);color:var(--white)}
+.dk-ad-kaydet .d8-si{width:17px;height:17px}
+.dk-ad-vazgec{background:var(--bg);color:var(--muted)}
+.dk-ad-form :disabled{opacity:.6}
+@media(max-width:600px){.dk-ad-form .dk-rozet{display:none}}

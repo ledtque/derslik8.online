@@ -15108,6 +15108,7 @@ window.d8DersGunuKaydir=function(yumusak){
   var liste = {};          /* kod -> { dosyalar, zaman, hata } */
   var yuklemeler = {};     /* kod -> [{ ad, yuzde, durum: sirada|gidiyor|kaydediliyor|bitti, hata }] : dersin tek yükleme kuyruğu */
   var zincir = {};         /* kod -> Promise : kuyruktaki dosyalar sırayla, gruplar arka arkaya yüklenir */
+  var adDuzen = null, adTaslak = null;  /* adı değiştirilen dosyanın anahtarı; yeniden çizimde yazılan korunur */
   var bittiAn = {};        /* kod -> zaman : yükleme bitince düğme kısa süre "Eklendi" der */
   var solacak = {};        /* kod -> true : liste ilk geldiğinde hafifçe belirsin */
   var ben = { yukleyebilir: false, sahip: false };
@@ -15200,7 +15201,23 @@ window.d8DersGunuKaydir=function(yumusak){
     return say;
   }
 
+  /* "Ünite 3.pdf" → { kok: "Ünite 3", uz: ".pdf" } : ad değiştirirken uzantı ayrı gösterilir ve korunur */
+  function adParca(ad) {
+    var m = /^(.*?)(\.[a-z0-9]{1,8})$/i.exec(ad || '');
+    return m && m[1] ? { kok: m[1], uz: m[2] } : { kok: ad || '', uz: '' };
+  }
   function dosyaSatiri(f, gorunen) {
+    if (adDuzen === f.anahtar) {
+      var pa = adParca(f.ad);
+      return '<li class="dk-dosya dk-ad-duzen"><form class="dk-ad-form" data-anahtar="' + esc(f.anahtar) + '">' + rozet(f) +
+        '<input class="dk-ad-giris" type="text" required maxlength="190" autocomplete="off" spellcheck="false" aria-label="Yeni dosya adı" value="' +
+        esc(adTaslak != null ? adTaslak : pa.kok) + '">' + (pa.uz ? '<span class="dk-uzanti">' + esc(pa.uz.toLowerCase()) + '</span>' : '') +
+        '<button type="submit" class="dk-ad-kaydet" title="Kaydet" aria-label="Kaydet">' + ikon('tamam') + '</button>' +
+        '<button type="button" class="dk-ad-vazgec" title="Vazgeç" aria-label="Vazgeç">×</button></form></li>';
+    }
+    var adla = ben.yukleyebilir
+      ? '<button type="button" class="dk-adla" data-anahtar="' + esc(f.anahtar) + '" title="Adını değiştir" aria-label="' + esc(f.ad) + ' adını değiştir">' + ikon('kalem') + '</button>'
+      : '';
     var sil = ben.yukleyebilir
       ? '<button type="button" class="dk-sil" data-anahtar="' + esc(f.anahtar) + '" title="Dosyayı sil" aria-label="' + esc(f.ad) + ' dosyasını sil">' + ikon('cop') + '</button>'
       : '';
@@ -15226,7 +15243,7 @@ window.d8DersGunuKaydir=function(yumusak){
       '><a href="' + esc(f.url) + '" target="_blank" rel="noopener"' + (tasinir ? ' draggable="false"' : '') +
       (f.kilitli ? ' data-kilitli="' + esc(f.anahtar) + '"' : '') + '>' + rozet(f) +
       '<span class="dk-ad"' + (gorunen ? ' title="' + esc(f.ad) + '"' : '') + '>' + esc(gorunen || f.ad) + '</span>' +
-      '<span class="dk-bilgi">' + kilitIsaret + esc(boyut(f.boyut)) + '</span></a>' + haftaSec + indir + kilit + sil + '</li>';
+      '<span class="dk-bilgi">' + kilitIsaret + esc(boyut(f.boyut)) + '</span></a>' + haftaSec + indir + kilit + adla + sil + '</li>';
   }
 
   function icerik(kod) {
@@ -15348,7 +15365,11 @@ window.d8DersGunuKaydir=function(yumusak){
       baglaSurukle(b);
     }
     var say = sekmeDosyalari(kod, 'materyal').length;
+    /* Ad yazılırken liste yeniden çizilirse (ör. yükleme ilerlemesi) yazılan ve imleç korunur */
+    var gi = b.querySelector('.dk-ad-giris'), odakta = gi && document.activeElement === gi, imlec = gi ? [gi.selectionStart, gi.selectionEnd] : null;
+    if (gi) adTaslak = gi.value;
     b.innerHTML = icerik(kod);
+    if (odakta) { var yg = b.querySelector('.dk-ad-giris'); if (yg) { yg.focus(); try { yg.setSelectionRange(imlec[0], imlec[1]); } catch (e) {} } }
     if (solacak[kod] && (liste[kod] || {}).dosyalar) {
       delete solacak[kod];
       [].forEach.call(b.querySelectorAll('.dk-liste'), function (u) { u.classList.add('d8-sol'); });
@@ -15400,6 +15421,12 @@ window.d8DersGunuKaydir=function(yumusak){
     var kod = window._d8CurrentModalKod;
     if (t.classList.contains('dk-tekrar')) { getir(kod, true); return; }
     if (t.classList.contains('dk-sec')) { secici().click(); return; }
+    if (t.classList.contains('dk-adla')) {
+      adDuzen = t.getAttribute('data-anahtar'); adTaslak = null; ciz(kod);
+      var gi = document.querySelector('#dk-kaynak .dk-ad-giris'); if (gi) { gi.focus(); gi.select(); }
+      return;
+    }
+    if (t.classList.contains('dk-ad-vazgec')) { adDuzen = null; adTaslak = null; ciz(kod); return; }
     if (t.classList.contains('dk-indir')) { kilitliAc(t.getAttribute('data-anahtar'), null, true); return; }
     if (t.classList.contains('dk-kilit')) {
       var ka = t.getAttribute('data-anahtar'), yeni = t.classList.contains('on') ? 0 : 1;
@@ -15413,6 +15440,30 @@ window.d8DersGunuKaydir=function(yumusak){
       return;
     }
   });
+  /* Ad değiştirme: Enter ya da ✓ kaydeder, Esc ya da × vazgeçer; indirilen dosya da yeni adla iner */
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f.classList || !f.classList.contains('dk-ad-form')) return;
+    e.preventDefault();
+    var kod = window._d8CurrentModalKod, anahtar = f.getAttribute('data-anahtar'), gi = f.querySelector('.dk-ad-giris');
+    var c = liste[kod], eski = c && c.dosyalar && c.dosyalar.filter(function (x) { return x.anahtar === anahtar; })[0];
+    var yeni = gi.value.replace(/\s+/g, ' ').trim();
+    if (!yeni) { gi.focus(); return; }
+    if (eski && yeni === adParca(eski.ad).kok) { adDuzen = null; adTaslak = null; ciz(kod); return; }
+    [].forEach.call(f.querySelectorAll('input,button'), function (x) { x.disabled = true; });
+    istek(API + '?anahtar=' + encodeURIComponent(anahtar) + '&ad=' + encodeURIComponent(yeni), { method: 'PATCH' })
+      .then(function (v) {
+        if (c && c.dosyalar) c.dosyalar = c.dosyalar.map(function (x) { return x.anahtar === anahtar ? v.dosya : x; });
+        adDuzen = null; adTaslak = null; ciz(kod); toast('Ad değiştirildi');
+      })
+      .catch(function (err) { toast('⚠️ Ad değiştirilemedi: ' + err.message); adTaslak = yeni; ciz(kod); });
+  });
+  /* Esc yalnız ad düzenlemeyi kapatır, ders penceresini değil (pencere dinleyicisinden önce yakalanır) */
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !adDuzen || !(e.target.classList && e.target.classList.contains('dk-ad-giris'))) return;
+    e.stopPropagation(); e.preventDefault();
+    adDuzen = null; adTaslak = null; ciz(window._d8CurrentModalKod);
+  }, true);
   /* Silme: ilk dokunuş "Sil?" diye sorar, 3,5 sn içinde ikinci dokunuş siler */
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('.dk-kaynak .dk-sil');
@@ -15673,6 +15724,7 @@ window.d8DersGunuKaydir=function(yumusak){
   var yuklemeler = [];      /* [{ ad, yuzde, durum: sirada|gidiyor|kaydediliyor|bitti, hata }] : tek yükleme kuyruğu */
   var zincir = Promise.resolve(), basarili = 0;
   var silOnay = '', silZaman = null, yZaman = null, ov = null, sonOdak = null;
+  var adDuzen = '', adTaslak = null;   /* adı değiştirilen dosya; liste 5 sn'de bir yenilenirken yazılan korunur */
   var solsun = false, bittiAn = 0;   /* liste ilk gelince belirsin; yükleme bitince düğme kısa süre "Eklendi" desin */
 
   var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -15748,6 +15800,7 @@ window.d8DersGunuKaydir=function(yumusak){
       '<div class="dh-sure" role="note">' + ikon('saat') + '<span><b>Dosyalar 24 saat sonra kendiliğinden silinir.</b> Saklamak istediğin dosyayı kendi cihazına indir.</span></div>' +
       '<div class="dh-govde" id="dh-govde"></div></div>';
     ov.addEventListener('click', function (e) { if (e.target === ov) window.d8HavuzKapat(); });
+    ov.addEventListener('submit', function (e) { var f = e.target.closest('.dh-ad-form'); if (f) { e.preventDefault(); adKaydet(f); } });
     /* Sürükle-bırak: pencerenin herhangi bir yerine */
     ov.addEventListener('dragover', function (e) { if (d.durum !== 'hazir' || !dosyaSurukleniyor(e)) return; e.preventDefault(); ov.classList.add('dh-surukle'); });
     ov.addEventListener('dragleave', function (e) { if (e.target === ov || !ov.contains(e.relatedTarget)) ov.classList.remove('dh-surukle'); });
@@ -15794,7 +15847,11 @@ window.d8DersGunuKaydir=function(yumusak){
     if (sonOdak && sonOdak.focus) try { sonOdak.focus(); } catch (e) {}
   };
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && ov && ov.classList.contains('acik')) { e.stopPropagation(); window.d8HavuzKapat(); }
+    if (e.key !== 'Escape' || !ov || !ov.classList.contains('acik')) return;
+    e.stopPropagation();
+    /* Ad yazılırken Esc yalnız düzenlemeyi kapatır */
+    if (adDuzen && e.target.classList && e.target.classList.contains('dh-ad-giris')) { e.preventDefault(); adDuzen = ''; adTaslak = null; ciz(); return; }
+    window.d8HavuzKapat();
   }, true);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && ov && ov.classList.contains('acik') && d.durum === 'hazir') getir();
@@ -15877,10 +15934,19 @@ window.d8DersGunuKaydir=function(yumusak){
       var benim = anahtarlar();
       h += '<ul class="dh-liste' + sol + '">' + d.dosyalar.map(function (f) {
         var onay = silOnay === f.kimlik, k = kalan(f.son), mi = !!benim[f.kimlik];
+        if (adDuzen === f.kimlik) {
+          var pa = adParca(f.ad);
+          return '<li><form class="dh-ad-form" data-kimlik="' + esc(f.kimlik) + '">' + rozet(f) +
+            '<input class="dh-ad-giris" type="text" required maxlength="190" autocomplete="off" spellcheck="false" aria-label="Yeni dosya adı" value="' +
+            esc(adTaslak != null ? adTaslak : pa.kok) + '">' + (pa.uz ? '<span class="dh-uzanti">' + esc(pa.uz.toLowerCase()) + '</span>' : '') +
+            '<button type="submit" class="dh-ikon dh-ad-kaydet" title="Kaydet" aria-label="Kaydet">' + ikon('tamam') + '</button>' +
+            '<button type="button" class="dh-ikon" onclick="d8HavuzAdla(\'\')" title="Vazgeç" aria-label="Vazgeç">×</button></form></li>';
+        }
         return '<li><a class="dh-dosya" href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Aç">' + rozet(f) +
           '<span class="dh-bilgi"><span class="dh-ad">' + esc(f.ad) + '</span><span class="dh-meta">' + boyut(f.boyut) + ' · ' + ne(f.tarih) + (mi ? ' · <b class="dh-benim">sen attın</b>' : '') + '</span>' +
           '<span class="dh-kalan' + (k.az ? ' az' : '') + '" title="' + esc(saatYaz(f.son)) + '\'de silinecek">' + ikon('saat') + esc(k.yazi) + '</span></span></a>' +
           '<a class="dh-ikon" href="' + esc(f.url) + '&amp;indir=1" title="İndir" aria-label="' + esc(f.ad) + ' indir">' + ikon('indir') + '</a>' +
+          (mi || d.yonetici ? '<button type="button" class="dh-ikon dh-adla" onclick="d8HavuzAdla(\'' + f.kimlik + '\')" title="Adını değiştir" aria-label="' + esc(f.ad) + ' adını değiştir">' + ikon('kalem') + '</button>' : '') +
           (mi || d.yonetici ? '<button type="button" class="dh-ikon dh-sil' + (onay ? ' onay' : '') + '" onclick="d8HavuzSil(\'' + f.kimlik + '\')" title="' + (onay ? 'Silmek için tekrar dokun' : 'Sil') + '" aria-label="' + esc(f.ad) + ' sil">' +
             (onay ? '<span>Sil?</span>' : ikon('cop')) + '</button>' : '') + '</li>';
       }).join('') + '</ul>';
@@ -15888,7 +15954,37 @@ window.d8DersGunuKaydir=function(yumusak){
     var oran = d.sinir ? Math.min(1, d.boyut / d.sinir) : 0;
     h += '<div class="dh-dip"><span class="dh-dolu' + (oran > 0.85 ? ' cok' : '') + '"><i style="width:' + Math.round(oran * 100) + '%"></i></span>' +
       '<span>' + boyut(d.boyut) + ' / ' + boyut(d.sinir) + ' dolu</span></div>';
+    /* Ad yazılırken yeniden çizimde yazılan ve imleç korunur */
+    var gi = g.querySelector('.dh-ad-giris'), odakta = gi && document.activeElement === gi, imlec = gi ? [gi.selectionStart, gi.selectionEnd] : null;
     g.innerHTML = h;
+    if (odakta) { var yg = g.querySelector('.dh-ad-giris'); if (yg) { yg.focus(); try { yg.setSelectionRange(imlec[0], imlec[1]); } catch (e) {} } }
+  }
+  /* "Ünite 3.pdf" → { kok: "Ünite 3", uz: ".pdf" } : uzantı ayrı gösterilir ve korunur */
+  function adParca(ad) {
+    var m = /^(.*?)(\.[a-z0-9]{1,8})$/i.exec(ad || '');
+    return m && m[1] ? { kok: m[1], uz: m[2] } : { kok: ad || '', uz: '' };
+  }
+  /* Ad değiştirme: kalem simgesi satırı düzenlemeye açar; boş kimlik vazgeçer */
+  window.d8HavuzAdla = function (kimlik) {
+    adDuzen = kimlik || ''; adTaslak = null; silOnay = ''; ciz();
+    var gi = adDuzen && document.querySelector('#dh-govde .dh-ad-giris');
+    if (gi) { gi.focus(); gi.select(); }
+  };
+  function adKaydet(form) {
+    var kimlik = form.getAttribute('data-kimlik'), gi = form.querySelector('.dh-ad-giris');
+    var f = d.dosyalar.filter(function (x) { return x.kimlik === kimlik; })[0];
+    var yeni = gi.value.replace(/\s+/g, ' ').trim();
+    if (!yeni) { gi.focus(); return; }
+    if (f && yeni === adParca(f.ad).kok) { window.d8HavuzAdla(''); return; }
+    adTaslak = yeni;
+    [].forEach.call(form.querySelectorAll('input,button'), function (x) { x.disabled = true; });
+    var a = anahtarlar()[kimlik];
+    istek(API + '?kimlik=' + encodeURIComponent(kimlik) + (a ? '&anahtar=' + encodeURIComponent(a) : '') + '&ad=' + encodeURIComponent(yeni), { method: 'PATCH' })
+      .then(function (v) {
+        d.dosyalar = d.dosyalar.map(function (x) { return x.kimlik === kimlik ? v.dosya : x; });
+        adDuzen = ''; adTaslak = null; ciz(); toast('Ad değiştirildi');
+      })
+      .catch(function (e) { toast('⚠️ Ad değiştirilemedi: ' + e.message); ciz(); });
   }
   window.d8HavuzYenile = function () { d.durum = 'yukleniyor'; ciz(); getir(); };
 
@@ -16035,6 +16131,15 @@ window.d8DersGunuKaydir=function(yumusak){
       '.dh-ikon:hover{background:var(--bg);color:var(--text)}',
       '.dh-sil.onay{background:var(--red,#DC2626);color:#fff}',
       '.dh-sil:hover{color:var(--red,#DC2626)}.dh-sil.onay:hover{color:#fff}',
+      '.dh-adla:hover{color:var(--navy)}',
+      /* Ad değiştirme satırı: ad kutusu + değişmeyen uzantı + kaydet/vazgeç */
+      '.dh-ad-form{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 6px}',
+      '.dh-ad-giris{flex:1;min-width:0;padding:8px 10px;border:1.5px solid var(--navy);border-radius:9px;background:var(--white);color:var(--text);font:600 14px Sora,system-ui,sans-serif}',
+      '.dh-ad-giris:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--navy) 15%,transparent)}',
+      '.dh-uzanti{flex:none;font:600 12px "JetBrains Mono",monospace;color:var(--muted)}',
+      '.dh-ikon.dh-ad-kaydet,.dh-ikon.dh-ad-kaydet:hover{background:var(--navy);color:var(--white)}',
+      '.dh-ad-form :disabled{opacity:.6}',
+      '@media(max-width:600px){.dh-ad-form .dk-rozet{display:none}}',
       /* Yükleme sürerken düğmenin içi soldan dolar */
       '.dh-sec{position:relative;overflow:hidden;isolation:isolate}',
       '.dh-sec::before{content:"";position:absolute;inset:0;z-index:-1;width:var(--y,0%);background:color-mix(in srgb,var(--navy) 17%,var(--white));transition:width .3s ease-out}',

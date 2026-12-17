@@ -261,15 +261,36 @@ async function guncelle(istek, env, url) {
     if (!/^\d{1,2}$/.test(hafta) || Number(hafta) > EN_COK_HAFTA) throw new Hata(400, 'Geçersiz hafta');
     m.hafta = String(Number(hafta));
   }
-  // R2'ye akışla yazarken uzunluk bilinmeli; Workers'ta FixedLengthStream bunu taşır
+  // Yeni ad: indirilen dosya da bu adla iner (uzantı korunur)
+  if (url.searchParams.has('ad')) {
+    m.ad = encodeURIComponent(yeniAd(cozAd(m.ad) || anahtar.split('/')[3], url.searchParams.get('ad')));
+    m.kitap = '';
+  }
+  const y = await yenidenYaz(env, anahtar, o, m);
+  return json({ dosya: dosyaBilgisi({ key: anahtar, size: y.size, customMetadata: m, httpMetadata: o.httpMetadata, uploaded: o.uploaded }) });
+}
+
+// R2'de bilgi (customMetadata) yerinde değişmez: nesne aynı anahtarla yeniden yazılır.
+// Akışla yazarken uzunluk bilinmeli; Workers'ta FixedLengthStream bunu taşır
+async function yenidenYaz(env, anahtar, o, m) {
   let govde = o.body;
   if (typeof FixedLengthStream !== 'undefined') {
     const { readable, writable } = new FixedLengthStream(o.size);
     o.body.pipeTo(writable);
     govde = readable;
   }
-  const y = await env.KAYNAK.put(anahtar, govde, { httpMetadata: o.httpMetadata, customMetadata: m });
-  return json({ dosya: dosyaBilgisi({ key: anahtar, size: y.size, customMetadata: m, httpMetadata: o.httpMetadata, uploaded: o.uploaded }) });
+  return env.KAYNAK.put(anahtar, govde, { httpMetadata: o.httpMetadata, customMetadata: m });
+}
+
+// Ad değiştirme: girilen ad temizlenir, dosyanın uzantısı korunur
+// ("Hafta 3 sunumu" → "Hafta 3 sunumu.pdf"; uzantıyı yazmak da olur, ikinci kez eklenmez)
+function yeniAd(eski, girilen) {
+  const uz = (/\.[a-z0-9]{1,8}$/i.exec(eski) || [''])[0];
+  let ad = temizAd(girilen || '');
+  if (uz && ad.toLowerCase().endsWith(uz.toLowerCase())) ad = ad.slice(0, -uz.length);
+  ad = ad.replace(/[\s.]+$/, '').slice(0, AD_UZUNLUK - uz.length);
+  if (!ad) throw new Hata(400, 'Dosya adı boş olamaz');
+  return ad + uz;
 }
 
 // ----------------------------------------------------------------- İmzalar
@@ -390,14 +411,25 @@ async function havuzApi(istek, env, url, ctx) {
   const y = istek.method;
   if (y === 'GET') return havuzListele(env, ctx, await havuzYonetici(istek, env));
   if (y === 'POST') return havuzYukle(istek, env, url);
-  if (y !== 'DELETE') throw new Hata(405, 'Desteklenmeyen istek');
+  if (y !== 'DELETE' && y !== 'PATCH') throw new Hata(405, 'Desteklenmeyen istek');
+  // Silme ve ad değiştirme: yalnız dosyayı atan cihaz (silme anahtarıyla) ya da admin
   const kimlik = url.searchParams.get('kimlik') || '';
   if (!HAVUZ_KIMLIK.test(kimlik)) throw new Hata(400, 'Geçersiz dosya');
   const anahtar = url.searchParams.get('anahtar') || '';
   const sahibi = anahtar && esit(anahtar, await havuzSilAnahtari(env, kimlik));
-  if (!sahibi && !(await havuzYonetici(istek, env))) throw new Hata(403, 'Bu dosyayı yalnız onu atan cihaz ya da site yöneticisi (admin) silebilir');
-  await env.KAYNAK.delete('havuz/' + kimlik);
-  return json({ silindi: kimlik });
+  if (!sahibi && !(await havuzYonetici(istek, env))) {
+    throw new Hata(403, 'Bu dosyayı yalnız onu atan cihaz ya da site yöneticisi (admin) ' + (y === 'PATCH' ? 'yeniden adlandırabilir' : 'silebilir'));
+  }
+  if (y === 'DELETE') {
+    await env.KAYNAK.delete('havuz/' + kimlik);
+    return json({ silindi: kimlik });
+  }
+  const o = await env.KAYNAK.get('havuz/' + kimlik);
+  if (!o || havuzSon(o) <= Date.now()) { if (o && o.body) await o.body.cancel(); throw new Hata(404, 'Dosya bulunamadı ya da süresi dolup silinmiş'); }
+  const m = { ...(o.customMetadata || {}) };
+  m.ad = encodeURIComponent(yeniAd(cozAd(m.ad) || kimlik, url.searchParams.get('ad')));
+  const yeni = await yenidenYaz(env, 'havuz/' + kimlik, o, m);
+  return json({ dosya: await havuzBilgisi(env, { key: 'havuz/' + kimlik, size: yeni.size, customMetadata: m, httpMetadata: o.httpMetadata, uploaded: o.uploaded }) });
 }
 
 // Havuzdaki her dosyayı yalnız site sahibi (admin) silebilir; ders kaynağı

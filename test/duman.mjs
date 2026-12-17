@@ -285,6 +285,17 @@ async function sekmeler(pg, mobil) {
     await pg.click('#dk-kaynak .dk-sil.dk-emin');
     await pg.waitForFunction((n) => document.querySelectorAll('#dk-kaynak .dk-dosya').length === n - 1, once, { timeout: 5000 }).catch(() => {});
     denetle((await kaynaklar(pg)).length === once - 1, 'iki dokunuşla dosya silindi');
+    // Ad değiştirme: kalem → kutu (uzantısız) → Enter; indirme bağlantısı yeni adla biter
+    await pg.click('#dk-kaynak .dk-dosya:not(.dk-kilitli) .dk-adla >> nth=0');
+    denetle(await pg.isVisible('#dk-kaynak .dk-ad-giris') && !/\.[a-z]{2,4}$/i.test(await pg.inputValue('#dk-kaynak .dk-ad-giris')), 'kalem simgesi ad kutusunu uzantısız açıyor');
+    await pg.keyboard.press('Escape');
+    denetle(!(await pg.isVisible('#dk-kaynak .dk-ad-giris')) && await pg.isVisible('#dk-kaynak'), 'Esc yalnız ad düzenlemeyi kapatıyor, pencere açık kalıyor');
+    await pg.click('#dk-kaynak .dk-dosya:not(.dk-kilitli) .dk-adla >> nth=0');
+    await pg.fill('#dk-kaynak .dk-ad-giris', 'Hafta 3 – Yeni ad');
+    await pg.press('#dk-kaynak .dk-ad-giris', 'Enter');
+    await pg.waitForFunction(() => [...document.querySelectorAll('#dk-kaynak .dk-ad')].some((x) => /^Hafta 3 – Yeni ad\./.test(x.textContent)), null, { timeout: 5000 }).catch(() => {});
+    const yeniAdli = await pg.evaluate(() => { const a = [...document.querySelectorAll('#dk-kaynak .dk-dosya')].find((x) => /Hafta 3 – Yeni ad\./.test(x.textContent)); return a && decodeURIComponent(a.querySelector('a.dk-indir').getAttribute('href')); });
+    denetle(!!yeniAdli && /\/Hafta 3 – Yeni ad\.[a-z0-9]+\?indir=1$/.test(yeniAdli), 'yeni ad listede görünüyor, indirme bağlantısı yeni adla bitiyor');
     const kilitliSay = () => pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-kilitli').length);
     const kilitOnce = await kilitliSay();
     await pg.click('#dk-kaynak .dk-kilit.on >> nth=0');
@@ -360,6 +371,11 @@ async function sekmeler(pg, mobil) {
     denetle(await tahta.isVisible('.dh-liste .dh-ad'), 'aynı cihazın başka sekmesinde de liste ve silme anahtarı geçerli');
     const href = await tahta.getAttribute('.dh-liste a.dh-dosya', 'href');
     denetle(await tahta.evaluate(async (h) => (await fetch(h)).status === 200, href), 'listedeki bağlantı dosyayı açıyor');
+    await tahta.click('.dh-liste .dh-adla');
+    await tahta.fill('.dh-ad-giris', 'Tahtadan yeni ad');
+    await tahta.press('.dh-ad-giris', 'Enter');
+    await tahta.waitForFunction(() => /^Tahtadan yeni ad\./.test((document.querySelector('.dh-liste .dh-ad') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    denetle(/^Tahtadan yeni ad\./.test(await tahta.textContent('.dh-liste .dh-ad')), 'havuzda kendi dosyasının adını değiştiriyor');
     await tahta.click('.dh-liste .dh-sil'); await tahta.click('.dh-liste .dh-sil');
     await tahta.waitForSelector('.dh-bos-liste', { timeout: 4000 }).catch(() => {});
     denetle(await tahta.isVisible('.dh-bos-liste'), 'iki dokunuşla silinen dosya listeden kalkıyor');

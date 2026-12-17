@@ -193,6 +193,30 @@ denetle(r.status === 401, 'girişsiz güncelleme 401');
 r = await istek('/api/kaynak?ders=101');
 denetle(r.headers.get('X-Robots-Tag') === 'noindex, nofollow, noarchive', 'API yanıtlarında noindex başlığı var');
 
+console.log('Ad değiştirme');
+{
+  r = await yukle(sahip, '101', 'materyal', 'IMG_2041.pdf');
+  const f = (await r.json()).dosya;
+  const adla = (ad, h = sahip) => istek('/api/kaynak?anahtar=' + encodeURIComponent(f.anahtar) + '&ad=' + encodeURIComponent(ad), { method: 'PATCH', headers: h });
+  r = await istek('/api/kaynak?anahtar=' + encodeURIComponent(f.anahtar) + '&ad=x', { method: 'PATCH' });
+  denetle(r.status === 401, 'girişsiz ad değiştirilemez');
+  r = await adla('Hafta 3 – Öğrenme kuramları');
+  b = await r.json();
+  denetle(r.status === 200 && b.dosya.ad === 'Hafta 3 – Öğrenme kuramları.pdf', 'yetkili adı değiştirir, uzantı korunur');
+  denetle(decodeURIComponent(b.dosya.url.split('/').pop()) === 'Hafta 3 – Öğrenme kuramları.pdf', 'dosya adresi yeni adla biter');
+  r = await istek(b.dosya.url + '?indir=1');
+  denetle(r.status === 200 && r.headers.get('Content-Disposition').endsWith("filename*=UTF-8''" + encodeURIComponent('Hafta 3 – Öğrenme kuramları.pdf')) && (await r.text()).startsWith('%PDF'), 'indirilen dosya yeni adla ve aynı içerikle iner');
+  r = await adla('Sunum.PDF');
+  denetle((await r.json()).dosya.ad === 'Sunum.pdf', 'uzantı yazılırsa ikinci kez eklenmez');
+  r = await adla('a/b\\c');
+  denetle((await r.json()).dosya.ad === 'a b c.pdf', 'ad içindeki eğik çizgiler temizlenir');
+  r = await adla(' . ');
+  denetle(r.status === 400, 'boş ad reddedilir');
+  r = await istek('/api/kaynak?ders=101');
+  denetle((await r.json()).dosyalar.find((d) => d.anahtar === f.anahtar).ad === 'a b c.pdf', 'listede yeni ad görünür');
+  await istek('/api/kaynak?anahtar=' + encodeURIComponent(f.anahtar), { method: 'DELETE', headers: sahip });
+}
+
 console.log('Eski okumalar ve sınıf kodu temizliği');
 {
   await env.KAYNAK.put('ders/101/okuma/eskiokuma111', new TextEncoder().encode('%PDF-eski'), { httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: 'eski.pdf' } });
@@ -270,6 +294,19 @@ console.log('Dosya havuzu');
   denetle(r.status === 403, 'yetkisiz Google hesabı da silemez');
   r = await istek('/api/havuz?kimlik=' + zh.kimlik, { method: 'DELETE', headers: await yetki('hoca@ornek.com') });
   denetle(r.status === 403 && env.KAYNAK.n.has('havuz/' + zh.kimlik), 'ders kaynağı yetkilisi başkasının dosyasını silemez');
+  // Ad değiştirme: silmeyle aynı izin; uzantı korunur, indirme yeni adla
+  const adla = (k, ad, ops = {}) => istek('/api/havuz?kimlik=' + zh.kimlik + (k ? '&anahtar=' + encodeURIComponent(k) : '') + '&ad=' + encodeURIComponent(ad), { method: 'PATCH', ...ops });
+  r = await adla('', 'baskasi');
+  denetle(r.status === 403, 'anahtarsız başkası havuzdaki dosyanın adını değiştiremez');
+  r = await adla(b.silAnahtari, '  Ders notu  ');
+  const adli = (await r.json()).dosya;
+  denetle(r.status === 200 && adli.ad === 'Ders notu.html', 'atan cihaz adı değiştirir, uzantı korunur');
+  r = await istek(adli.url);
+  denetle(r.status === 200 && /filename="Ders notu\.html"/.test(r.headers.get('Content-Disposition')) && Date.parse(adli.son) === Date.parse(zh.son), 'yeni adla iner, silinme zamanı değişmez');
+  r = await adla('', 'Yönetici adı', { headers: sahip });
+  denetle(r.status === 200 && (await r.json()).dosya.ad === 'Yönetici adı.html', 'admin her dosyanın adını değiştirir');
+  r = await adla(b.silAnahtari, '   ');
+  denetle(r.status === 400, 'boş ad reddedilir');
   r = await istek('/api/havuz?kimlik=' + zh.kimlik + '&anahtar=' + encodeURIComponent(b.silAnahtari), { method: 'DELETE' });
   denetle(r.status === 200 && !env.KAYNAK.n.has('havuz/' + zh.kimlik), 'atan cihaz kendi dosyasını siler');
   // Sınırlar
