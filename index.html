@@ -333,6 +333,21 @@ var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',funct
     });
   };
 
+  /** Sınav gününde verilen aralıkta (dakika) işlenen dersler. Dönem sonu sınav
+      haftasında ders olmadığından boş döner. */
+  D8.sinavGunuDersleri = function (g, basM, bitM, mod) {
+    var d = parseIso(g.dateStr), dow = d.getDay(), m = mod || D8.mod();
+    if (dow < 1 || dow > 5) return [];
+    try { if (!_diDersHaftasi(d)) return []; } catch (e) { return []; }
+    var p = D8.gun(dow, m), liste = D8.gunDersleri(dow, m);
+    if (p && p.tumGun) {
+      liste = D8.saatler(dow).map(function (t, i) {
+        return { p: i + 1, kod: p.tumGun, ad: D8.ad(p.tumGun), ogretmen: D8.ogretmen(p.tumGun), bas: t[0], bit: t[1], basM: toM(t[0]), bitM: toM(t[1]) };
+      });
+    }
+    return liste.filter(function (l) { return l.kod && l.basM >= basM && l.bitM <= bitM; });
+  };
+
   /** Aynı dersin peş peşe saatlerini blok hâline getirir (takvim aktarımı için) */
   D8.gunBloklari = function (dow, mod) {
     var list = D8.gunDersleri(dow, mod), out = [], cur = null;
@@ -2225,10 +2240,13 @@ function _diTickSinavYedek(pill,now){
   for(var i=1;i<slots.length;i++){
     if(ns>=slots[i-1].bitS&&ns<slots[i].basS){
       var nx=slots[i],onc=slots[i-1];
-      var kalan2=nx.basS-ns,toplam2=nx.basS-onc.bitS;
+      /* Ders haftasinda iki sinavin arasi ara degildir; teneffus son dersin bitisinden baslar */
+      var dersli=_diDersHaftasi(now),araBas=onc.bitS;
+      if(dersli)D8.saatler(now.getDay()).forEach(function(t){var b=_diSaatS(t[1]);if(b<=nx.basS&&b<=ns&&b>araBas)araBas=b;});
+      var kalan2=nx.basS-ns,toplam2=nx.basS-araBas;
       var pct2=toplam2>0?Math.min(100,Math.max(0,((toplam2-kalan2)/toplam2*100))).toFixed(1):'50';
       _diKonumla(pill);
-      _diSinavCiz(pill,'di-pill-break','\u2615','S\u0131nav aras\u0131',nx.no+'. S\u0131nav \u00b7 '+_diSinavKisaAd(nx.ad),_diSinavFmt(kalan2),'Ba\u015flamaya',nx.etiket,pct2);
+      _diSinavCiz(pill,'di-pill-break','\u2615',dersli?'S\u0131radaki s\u0131nav':'S\u0131nav aras\u0131',nx.no+'. S\u0131nav \u00b7 '+_diSinavKisaAd(nx.ad),_diSinavFmt(kalan2),'Ba\u015flamaya',nx.etiket,pct2);
       return true;
     }
   }
@@ -3212,7 +3230,8 @@ function isSinavBitti(dateStr,bitisStr){if(!dateStr||!bitisStr)return false;var 
 function tumGunBitti(gun){if(!gun.dateStr)return false;var sinavlar=gun.dersler.filter(function(d){return d.sinav;});if(sinavlar.length===0)return false;return sinavlar.every(function(d){return isSinavBitti(gun.dateStr,d.bitis);});}
 function updateSinavTableCells(){sinavGunleri.forEach(function(gun){if(!gun.dateStr)return;var gunTamBitti=tumGunBitti(gun);var row=document.getElementById('sinav-row-'+gun.dateStr);if(row){if(gunTamBitti){row.classList.add('sinav-bitti-row');}else{row.classList.remove('sinav-bitti-row');}}
 var gunCell=document.getElementById('sinav-gun-'+gun.dateStr);if(gunCell){var badge=gunCell.querySelector('.sinav-bitti-gun-badge');if(gunTamBitti){gunCell.style.color='#1A6B3A';gunCell.style.background='#EAF7EF';if(!badge){var sp=document.createElement('span');sp.className='sinav-bitti-gun-badge';sp.style.cssText='display:block;font-size:12px;font-weight:700;color:#1A6B3A;margin-top:2px;letter-spacing:0.3px;';sp.textContent='✓ Tamamlandı';gunCell.appendChild(sp);}}else{gunCell.style.color='';gunCell.style.background='';if(badge)badge.remove();}}
-gun.dersler.forEach(function(d,idx){if(!d.sinav)return;var cellId='sinav-cell-'+gun.dateStr+'-'+(idx+1);var el=document.getElementById(cellId);if(!el)return;var bitti=isSinavBitti(gun.dateStr,d.bitis);if(bitti){el.classList.remove('band-sinav');el.classList.add('band-sinav-bitti');}else{el.classList.remove('band-sinav-bitti');el.classList.add('band-sinav');}});});}
+gun.dersler.forEach(function(d,idx){if(!d.sinav)return;var cellId='sinav-cell-'+gun.dateStr+'-'+(idx+1);var el=document.getElementById(cellId);if(!el)return;var bitti=isSinavBitti(gun.dateStr,d.bitis);if(bitti){el.classList.remove('band-sinav');el.classList.add('band-sinav-bitti');}else{el.classList.remove('band-sinav-bitti');el.classList.add('band-sinav');}});});
+if(window.D8&&D8.sinavTazele)D8.sinavTazele();}
 window.buildSinavMobile=function buildSinavMobile(){
   var container=document.getElementById('sinav-mobile-schedule');
   if(!container)return;
@@ -3260,7 +3279,19 @@ window.buildSinavMobile=function buildSinavMobile(){
       /* Iki sinav arasindaki bosluk, masaustu tablosundaki \u2615 sutunlarinin
          mobil karsiligi olarak otomatik uretilir (araSonra tanimliysa o kullanilir). */
       var ara=d.araSonra||null;
-      if(!ara&&sinavDersler[idx+1]){
+      /* Ders haftasinda iki sinav arasindaki saatler ara degil, derstir */
+      var araDersler=[];
+      if(!ara&&sinavDersler[idx+1]&&window.D8&&D8.sinavGunuDersleri){
+        var snr=sinavDersler[idx+1];
+        araDersler=D8.sinavGunuDersleri(gun,D8.toM(d.bitis),D8.toM(snr.bas||String(snr.saat||'').split('\u2013')[0]));
+      }
+      araDersler.forEach(function(l){
+        var dk=document.createElement('div');
+        dk.className='mob-lesson-card sv-mob-ders';
+        dk.innerHTML='<div class="mob-card-time">'+l.bas+'<br>'+l.bit+'<span class="mob-card-period">'+l.p+'. ders</span></div><div class="mob-card-body"></div>';
+        container.appendChild(dk);
+      });
+      if(!ara&&!araDersler.length&&sinavDersler[idx+1]){
         var sonraki=sinavDersler[idx+1];
         var sonrakiBas=sonraki.bas||String(sonraki.saat||'').split('\u2013')[0];
         function _dk(t){var q=String(t||'0:0').split(':');return (+q[0])*60+(+q[1]);}
@@ -7652,10 +7683,11 @@ onAuthStateChanged(auth, async function(user){
     olaylar.forEach(function (r) {
       var gf = gunFarki(r.start);
       var tarih = r.start === r.end ? fmtKisa(r.start) : fmtKisa(r.start) + ' – ' + fmtKisa(r.end);
-      h += '<div class="d4-tarih-row' + (gf < 0 ? ' d4-gecmis' : '') + '">' +
+      var suruyor = gf <= 0 && r.start !== r.end && gunFarki(r.end) >= 0;
+      h += '<div class="d4-tarih-row' + (gf < 0 && !suruyor ? ' d4-gecmis' : '') + '">' +
            '<div class="d4-tarih-d">' + tarih + '</div>' +
            '<div class="d4-tarih-l">' + r.label + '</div>' +
-           '<div class="d4-tarih-k">' + (gf > 0 ? gf + 'g' : (gf === 0 ? 'Bugün' : '✓')) + '</div></div>';
+           '<div class="d4-tarih-k">' + (suruyor ? 'Sürüyor' : gf > 0 ? gf + 'g' : (gf === 0 ? 'Bugün' : '✓')) + '</div></div>';
     });
     return h + '</div>';
   }
@@ -7696,20 +7728,77 @@ onAuthStateChanged(auth, async function(user){
                  .slice().sort(function (a, b) { return a.dateStr < b.dateStr ? -1 : 1; });
     if (!liste.length) return '';
     /* Telefonda (≤660px) aynı liste sekmenin üstündeki mobil sınav çizelgesinde zaten var */
+    /* Ara sınavlar ile dönem sonu sınavları ayrı çizelgelerde */
+    var bit = (don(mod) || {}).bit || '9999';
     var h = '<div class="d4-sinav-tablo">';
-    liste.forEach(function (g) {
+    [['Ara Sınavlar', liste.filter(function (g) { return g.dateStr <= bit; })],
+     ['Dönem Sonu Sınavları', liste.filter(function (g) { return g.dateStr > bit; })]
+    ].forEach(function (b) { if (b[1].length) h += sinavCizelgesi(b[0], b[1], mod); });
+    return h + '</div>';
+  }
+
+  /** Gün x oturum çizelgesi. Sınavların arasındaki sütunlarda o saatteki
+      dersin sırası, ders yoksa (öğle, dönem sonu sınav haftası) ara gösterilir. */
+  function sinavCizelgesi(baslik, gunler, mod) {
+    var M = D8.toM, simdi = new Date(), sn = simdi.getHours() * 3600 + simdi.getMinutes() * 60 + simdi.getSeconds();
+    var oturum = {}, toplam = 0, biten = 0, siradaki = false;
+    gunler = gunler.map(function (g) {
       var gf = gunFarki(g.dateStr);
-      h += '<div class="d4-grup' + (gf < 0 ? ' d4-gecmis' : '') + '"><div class="d4-grup-head" style="--gr:var(--navy)"><span>' + d8Ikon('takvim') +
-           fmt(g.dateStr) + ' · ' + (g.name || '') + '</span><span class="d4-grup-adet">' +
-           (gf > 0 ? gf + ' gün sonra' : (gf === 0 ? 'Bugün' : '✓')) + '</span></div><div class="d4-tarih-liste">';
-      g.dersler.filter(function (x) { return x.sinav; }).forEach(function (x) {
-        h += '<div class="d4-tarih-row" data-kod="' + (x.kod || '') + '"' + (x.kod ? ' onclick="openModal(\'' + x.kod + '\')" style="cursor:pointer"' : '') + '>' +
-             '<div class="d4-tarih-d">' + (x.saat || x.bas || '') + '</div>' +
-             '<div class="d4-tarih-l">' + (x.ad || (izlenceKok() || {})[x.kod] && izlenceKok()[x.kod].ad || x.kod) + '</div>' +
-             '<div class="d4-tarih-k">' + (x.ders ? x.ders + '. sınav' : '') + '</div></div>';
+      var sl = _diSinavSlots(g), ham = _diSinavHamSlots(g).map(function (x, i) {
+        oturum[x.bas] = x.bit; toplam++;
+        var d = gf < 0 || (gf === 0 && sn >= sl[i].bitS) ? 'bitti' : (gf === 0 && sn >= sl[i].basS ? 'suruyor' : 'bekliyor');
+        if (d === 'bitti') biten++;
+        else if (d === 'bekliyor' && !siradaki) { d = 'siradaki'; siradaki = true; }
+        return { ad: x.ad, kod: x.kod, bas: x.bas, durum: d };
       });
-      h += '</div></div>';
+      return { g: g, gf: gf, sinavlar: ham };
     });
+    var otr = Object.keys(oturum).sort(), kolon = [];
+    otr.forEach(function (bas, i) {
+      kolon.push({ tip: 'sinav', no: i + 1, bas: bas, bit: oturum[bas] });
+      if (!otr[i + 1]) return;
+      var ders = {};
+      gunler.forEach(function (x) {
+        D8.sinavGunuDersleri(x.g, M(oturum[bas]), M(otr[i + 1]), mod).forEach(function (l) { ders[l.p] = l; });
+      });
+      var nolar = Object.keys(ders).sort();
+      nolar.forEach(function (p) { kolon.push({ tip: 'ders', no: p, bas: ders[p].bas, bit: ders[p].bit }); });
+      if (!nolar.length) kolon.push({ tip: 'ara', ad: M(oturum[bas]) >= 720 ? 'Öğle' : 'Ara', bas: oturum[bas], bit: otr[i + 1] });
+    });
+    function dersHucre(x, k) {
+      var l = D8.sinavGunuDersleri(x.g, M(k.bas), M(k.bit), mod)[0];
+      if (!l) return '<span class="sv-yok">–</span>';
+      return '<div class="sv-ders">' + l.p + '. ders</div>';
+    }
+    var ETIKET = { bitti: '✓ Bitti', suruyor: 'Sürüyor', siradaki: 'Sıradaki' };
+    var ilk = gunler[0], son = gunler[gunler.length - 1];
+    var ozet = biten === toplam ? '✓ Tamamlandı' : biten ? biten + ' / ' + toplam + ' sınav bitti'
+             : toplam + ' sınav · ' + (ilk.gf > 0 ? ilk.gf + ' gün kaldı' : 'bugün başlıyor');
+    var h = '<div class="d4-grup"><div class="d4-grup-head" style="--gr:var(--navy)"><span>' + d8Ikon('belge') + baslik + ' · ' +
+            fmtKisa(ilk.g.dateStr) + ' – ' + fmt(son.g.dateStr) + '</span><span class="d4-grup-adet">' + ozet + '</span></div>' +
+            '<div class="table-wrap"><table class="prog sv-tablo"><thead><tr><th class="th-gun">Gün</th>';
+    kolon.forEach(function (k) {
+      h += '<th class="th-p sv-k-' + k.tip + '"><span class="pn">' + (k.tip === 'ara' ? k.ad : k.no + (k.tip === 'sinav' ? '. sınav' : '. ders')) +
+           '</span><span class="pt">' + k.bas + '–' + k.bit + '</span></th>';
+    });
+    h += '</tr></thead><tbody>';
+    gunler.forEach(function (x) {
+      var bitti = x.sinavlar.every(function (y) { return y.durum === 'bitti'; });
+      h += '<tr class="' + (x.gf === 0 ? 'sv-bugun' : '') + (bitti ? ' sv-gun-bitti' : '') + '"><td class="td-gun">' + (x.g.name || '') +
+           '<span class="gl">' + fmtKisa(x.g.dateStr) + '</span><span class="sv-gun-et">' +
+           (bitti ? '✓ Bitti' : x.gf === 0 ? 'Bugün' : x.gf === 1 ? 'Yarın' : x.gf + ' gün sonra') + '</span></td>';
+      kolon.forEach(function (k) {
+        var y = k.tip === 'sinav' && x.sinavlar.filter(function (z) { return z.bas === k.bas; })[0];
+        h += '<td class="td-cell sv-h-' + (y ? 'sinav' : k.tip === 'ara' ? 'ara' : 'ders') + '">';
+        if (y) h += '<div class="ci sv-sinav sv-' + y.durum + '" data-kod="' + (y.kod || '') + '"' + (y.kod ? ' onclick="openModal(\'' + y.kod + '\')"' : '') +
+                    '><div class="cn">' + y.ad + '</div>' + (ETIKET[y.durum] ? '<div class="sv-et">' + ETIKET[y.durum] + '</div>' : '') + '</div>';
+        else if (k.tip === 'ara') h += '<div class="sv-ara" aria-label="' + k.ad + '">' + d8Ikon('kahve') + '</div>';
+        else h += dersHucre(x, k);
+        h += '</td>';
+      });
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
     return h + '</div>';
   }
 
@@ -7814,7 +7903,7 @@ onAuthStateChanged(auth, async function(user){
       '.d4-tarih-liste{background:var(--white);border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:var(--shadow-sm)}',
       '.d4-tarih-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px}',
       '.d4-tarih-row:last-child{border-bottom:none}',
-      '.d4-tarih-d{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--navy);min-width:96px;flex-shrink:0;font-size:12px}',
+      '.d4-tarih-d{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--navy);min-width:112px;flex-shrink:0;font-size:12px}',
       '.d4-tarih-l{flex:1;color:var(--text)}',
       '.d4-tarih-k{font-size:12px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:8px;padding:2px 8px;flex-shrink:0}',
       '.d4-gecmis{opacity:.45}',
@@ -7917,7 +8006,31 @@ onAuthStateChanged(auth, async function(user){
       '#kaynaklarMobBtn{display:none!important}',
       '@media(max-width:600px){.tmm-stats{grid-template-columns:repeat(2,1fr)}}',
       '@media(max-width:660px){.d4-sinav-tablo{display:none}}',
-      '@media(max-width:600px){.d4-hero-title{font-size:22px}.d4-grid{grid-template-columns:1fr}.d4-tarih-d{min-width:78px}}'
+      '.sv-tablo{min-width:720px;--sv-bg:#FFD6DF;--sv-tx:#A0234E;--sv-cz:#A0234E}',
+      'body.dark .sv-tablo{--sv-bg:#3A1525;--sv-tx:#F08AB0;--sv-cz:#F08AB0}',
+      'html body table.sv-tablo .th-gun{width:112px}',
+      'html body table.sv-tablo th.sv-k-ders{width:104px}',
+      'html body table.sv-tablo th.sv-k-ara{width:104px}',
+      'html body .sv-tablo thead th.sv-k-ders,html body .sv-tablo thead th.sv-k-ara{background:color-mix(in srgb,var(--navy) 62%,#5b6478)!important}',
+      'html body.dark .sv-tablo thead th.sv-k-ders,html body.dark .sv-tablo thead th.sv-k-ara{background:#2B3347!important}',
+      '.sv-tablo td.sv-h-ders,.sv-tablo td.sv-h-ara{background:color-mix(in srgb,var(--navy) 3%,transparent)}',
+      '.sv-tablo .sv-sinav{background:var(--sv-bg);color:var(--sv-tx);cursor:pointer;gap:5px}',
+      '.sv-tablo .sv-sinav .cn{display:block;-webkit-line-clamp:none;overflow:visible;font-size:13px}',
+      '.sv-et{font-size:12px;font-weight:700}',
+      '.sv-tablo .sv-siradaki{box-shadow:inset 0 0 0 2px var(--sv-cz)}',
+      '.sv-tablo .sv-suruyor{background:#A0234E;color:#fff}',
+      '.sv-tablo .sv-bitti{background:#DDF3E6;color:#1A6B3A}',
+      'body.dark .sv-tablo .sv-bitti{background:#0F2E1C;color:#6FD39A}',
+      '.sv-ders{padding:6px 8px;text-align:center;font-size:12px;line-height:1.4;color:var(--muted)}',
+      '.sv-yok{display:block;text-align:center;color:var(--muted);opacity:.5}',
+      '.sv-gun-et{display:block;margin-top:4px;font-size:12px;font-weight:600;color:var(--muted)}',
+      '.sv-bugun .td-gun{box-shadow:inset 3px 0 0 var(--navy)}',
+      '.sv-bugun .sv-gun-et{color:var(--navy);font-weight:700}',
+      '.sv-gun-bitti .sv-gun-et{color:#1A6B3A}',
+      'body.dark .sv-gun-bitti .sv-gun-et{color:#6FD39A}',
+      '.sv-mob-ders{border-left:3px solid transparent;cursor:default;background:rgba(0,0,0,.03)}',
+      '.sv-mob-ders .dp-ust,.sv-mob-ders .dp-ust b{color:var(--muted);margin-bottom:0}',
+      '@media(max-width:600px){.d4-hero-title{font-size:22px}.d4-grid{grid-template-columns:1fr}.d4-tarih-d{min-width:108px}}'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -7960,6 +8073,8 @@ onAuthStateChanged(auth, async function(user){
     el._d8Imza = imza;
     el.innerHTML = html;
   }
+  /** Sınav çizelgesindeki "sürüyor / sıradaki / bitti" durumlarını günceller */
+  D8.sinavTazele = function () { yazGerekirse(document.getElementById('sinav-d4'), sinavHtml('d4')); };
   D8.d34Tazele = function () {
     PANEL_MODLAR.forEach(function (mod) {
       yazGerekirse(document.getElementById('program-' + mod), panelHtml(mod));
