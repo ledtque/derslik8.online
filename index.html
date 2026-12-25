@@ -3233,9 +3233,11 @@ var gunCell=document.getElementById('sinav-gun-'+gun.dateStr);if(gunCell){var ba
 gun.dersler.forEach(function(d,idx){if(!d.sinav)return;var cellId='sinav-cell-'+gun.dateStr+'-'+(idx+1);var el=document.getElementById(cellId);if(!el)return;var bitti=isSinavBitti(gun.dateStr,d.bitis);if(bitti){el.classList.remove('band-sinav');el.classList.add('band-sinav-bitti');}else{el.classList.remove('band-sinav-bitti');el.classList.add('band-sinav');}});});
 if(window.D8&&D8.sinavTazele)D8.sinavTazele();}
 window.buildSinavMobile=function buildSinavMobile(){
-  var container=document.getElementById('sinav-mobile-schedule');
-  if(!container)return;
-  container.innerHTML='';
+  var hedef=document.getElementById('sinav-mobile-schedule');
+  if(!hedef)return;
+  /* Zamanlayici listeyi surekli yeniden kurar: once ayri yerde cizilir, degisiklik
+     yoksa ekrandaki listeye dokunulmaz */
+  var container=document.createElement('div');
   sinavGunleri.forEach(function(gun){
     var gunTamBitti=tumGunBitti(gun);
     var header=document.createElement('div');
@@ -3310,6 +3312,12 @@ window.buildSinavMobile=function buildSinavMobile(){
       }
     });
   });
+  var imza=container.innerHTML;
+  if(hedef._d8Imza===imza)return;
+  hedef._d8Imza=imza;
+  hedef.replaceChildren.apply(hedef,Array.from(container.childNodes));
+  /* Kart basligi (ders/sinav no + saat) yeni kartlara hemen uygulanir */
+  if(window.d8MobilSaat)window.d8MobilSaat();
 }
 function sinavTickerInit(){
   updateSinavTableCells();
@@ -16455,6 +16463,7 @@ window.d8DersGunuKaydir=function(yumusak){
       govde.insertBefore(u, govde.querySelector('.mob-card-name'));
     });
   }
+  window.d8MobilSaat = mobilSaat;
   function bugun() {
     var simdi = new Date(), dow = simdi.getDay();
     document.querySelectorAll('table.prog td.dp-gecti').forEach(function (td) { td.classList.remove('dp-gecti'); });
