@@ -3286,7 +3286,7 @@ window.buildSinavMobile=function buildSinavMobile(){
       var bireyselBitti=isSinavBitti(gun.dateStr,d.bitis);
       /* Ara sinavda sinav sirasi yerine denk geldigi ders saati yazilir */
       var dsNo=window.D8&&D8.sinavDersSaati?D8.sinavDersSaati(gun,d.bas||String(d.saat||'').split('\u2013')[0]):0;
-      if(dsNo){dersKartlari(dsNo);card.setAttribute('data-sinav-no',idx+1);if(bireyselBitti)card.classList.add('sv-mob-bitti');}
+      if(dsNo)dersKartlari(dsNo);
       var sinavLabel=dsNo?dsNo+'. ders':(idx+1)+'. S\u0131nav';
       if(bireyselBitti){
         card.style.borderLeft='3px solid #2D9457';
@@ -7771,7 +7771,7 @@ onAuthStateChanged(auth, async function(user){
         var d = gf < 0 || (gf === 0 && sn >= sl[i].bitS) ? 'bitti' : (gf === 0 && sn >= sl[i].basS ? 'suruyor' : 'bekliyor');
         if (d === 'bitti') biten++;
         else if (d === 'bekliyor' && !siradaki) { d = 'siradaki'; siradaki = true; }
-        return { no: i + 1, ad: x.ad, kod: x.kod, bas: x.bas, durum: d };
+        return { ad: x.ad, kod: x.kod, bas: x.bas, durum: d };
       });
       return { g: g, gf: gf, sinavlar: ham };
     });
@@ -7785,7 +7785,7 @@ onAuthStateChanged(auth, async function(user){
       kolon.push({ tip: 'sinav', ad: (i + 1) + '. sınav', bas: bas, bit: oturum[bas] });
       if (otr[i + 1]) kolon.push({ tip: 'ara', ad: M(oturum[bas]) >= 720 ? 'Öğle' : 'Ara', bas: oturum[bas], bit: otr[i + 1] });
     });
-    var ETIKET = { bitti: '✓ Bitti', suruyor: 'Sürüyor', siradaki: 'Sıradaki' };
+    var ETIKET = { bitti: 'Sınav bitti', suruyor: 'Sınav sürüyor', siradaki: 'Sıradaki sınav' };
     var ilk = gunler[0], son = gunler[gunler.length - 1];
     var ozet = biten === toplam ? '✓ Tamamlandı' : biten ? biten + ' / ' + toplam + ' sınav bitti'
              : toplam + ' sınav · ' + (ilk.gf > 0 ? ilk.gf + ' gün kaldı' : 'bugün başlıyor');
@@ -7804,11 +7804,9 @@ onAuthStateChanged(auth, async function(user){
            (bitti ? '✓ Bitti' : x.gf === 0 ? 'Bugün' : x.gf === 1 ? 'Yarın' : x.gf + ' gün sonra') + '</span></td>';
       kolon.forEach(function (k) {
         var y = k.tip === 'sinav' && x.sinavlar.filter(function (z) { return k.no ? D8.sinavDersSaati(x.g, z.bas) === k.no : z.bas === k.bas; })[0];
-        /* Tek etiket: durum varsa sınav numarasının yerine geçer */
-        var etiket = y ? ETIKET[y.durum] || (dersli ? y.no + '. sınav' : '') : '';
         h += '<td class="td-cell sv-h-' + (y ? 'sinav' : k.tip === 'ara' ? 'ara' : 'bos') + '">';
         if (y) h += '<div class="ci sv-sinav sv-' + y.durum + '" data-kod="' + (y.kod || '') + '"' + (y.kod ? ' onclick="openModal(\'' + y.kod + '\')"' : '') +
-                    '>' + (etiket ? '<div class="sv-no">' + etiket + '</div>' : '') + '<div class="cn">' + y.ad + '</div></div>';
+                    ' title="' + (ETIKET[y.durum] || 'Sınav') + '"><div class="cn">' + y.ad + '</div></div>';
         else if (k.tip === 'ara') h += '<div class="sv-ara" aria-label="' + k.ad + '">' + d8Ikon('kahve') + '</div>';
         else if (k.no && D8.sinavGunuDersVar(x.g, k.no, mod)) h += '<div class="sv-ders">Ders</div>';
         else h += '<span class="sv-yok" aria-label="Sınav yok">–</span>';
@@ -8034,12 +8032,6 @@ onAuthStateChanged(auth, async function(user){
       '.sv-tablo td.sv-h-bos,.sv-tablo td.sv-h-ara{background:color-mix(in srgb,var(--navy) 3%,transparent)}',
       '.sv-tablo .sv-sinav{background:var(--sv-bg);color:var(--sv-tx);cursor:pointer;gap:5px}',
       '.sv-tablo .sv-sinav .cn{display:block;-webkit-line-clamp:none;overflow:visible;font-size:13px}',
-      '.sv-no{font-size:12px;font-weight:700;line-height:1;padding:4px 9px;border-radius:99px;background:color-mix(in srgb,currentColor 13%,transparent)}',
-      '.dp-ust .sv-no{margin-left:auto;color:#A0234E}',
-      '.sv-mob-bitti .dp-ust .sv-no{color:#1A6B3A}',
-      '.sv-mob-bitti .mob-card-teacher{display:none}',
-      'body.dark .dp-ust .sv-no{color:#F08AB0}',
-      'body.dark .sv-mob-bitti .dp-ust .sv-no{color:#6FD39A}',
       '.sv-tablo .sv-siradaki{box-shadow:inset 0 0 0 2px var(--sv-cz)}',
       '.sv-tablo .sv-suruyor{background:#A0234E;color:#fff}',
       '.sv-tablo .sv-bitti{background:#DDF3E6;color:#1A6B3A}',
@@ -16474,8 +16466,7 @@ window.d8DersGunuKaydir=function(yumusak){
       kart.setAttribute('data-dp-ust', '1');
       var u = document.createElement('div');
       u.className = 'dp-ust';
-      u.innerHTML = '<b>' + no + (/sınav/i.test(p.textContent) ? '. SINAV' : '. DERS') + '</b><span>·</span><span>' + t[0] + '–' + t[1] + '</span>' +
-        (kart.dataset.sinavNo ? '<span class="sv-no">' + (kart.classList.contains('sv-mob-bitti') ? '✓ Bitti' : kart.dataset.sinavNo + '. sınav') + '</span>' : '');
+      u.innerHTML = '<b>' + no + (/sınav/i.test(p.textContent) ? '. SINAV' : '. DERS') + '</b><span>·</span><span>' + t[0] + '–' + t[1] + '</span>';
       govde.insertBefore(u, govde.querySelector('.mob-card-name'));
     });
   }
