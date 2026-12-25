@@ -5,6 +5,7 @@
 // Dosyalar R2'de (KAYNAK bağlaması) şu anahtarlarla durur:
 //   ders/<ders kodu>/<tür>/<kimlik>     tür: sunum | materyal
 //                                       (YouTube linki de aynı yerde küçük bir kayıttır: customMetadata.youtube)
+//   ayar/sira/<ders kodu>.json          materyallerin elle verilen sırası (anahtar listesi)
 //   ayar/yetkililer.json                yükleme izni verilen e-postalar
 //   ayar/gizli.json                     imzalar için rastgele anahtar (ilk gerekişte üretilir)
 //   havuz/<kimlik>                      geçici dosya havuzu (1 gün sonra silinir)
@@ -111,6 +112,7 @@ async function api(istek, env, url) {
   if (yol === '' && yontem === 'DELETE') return sil(istek, env, url);
   if (yol === '' && yontem === 'PATCH') return guncelle(istek, env, url);
   if (yol === 'youtube' && yontem === 'POST') return youtubeEkle(istek, env, url);
+  if (yol === 'sira' && yontem === 'PUT') return siraYaz(istek, env, url);
   if (yol === 'imza' && yontem === 'GET') return imzaVer(istek, env, url);
   if (yol === 'ben' && yontem === 'GET') {
     const k = await kullanici(istek, env, false);
@@ -193,9 +195,35 @@ async function listele(env, ders) {
     const b = dosyaBilgisi(o);
     if (TURLER.includes(b.tur)) dosyalar.push(b);
   }
-  dosyalar.sort((a, b) => (a.tarih < b.tarih ? 1 : a.tarih > b.tarih ? -1 : 0));
+  // Elle sıralananlar verilen sırada; sonradan eklenenler (listede olmayanlar) üstte, yeniden eskiye
+  const yer = new Map((await siraOku(env, ders)).map((a, i) => [a, i]));
+  const no = (d) => (yer.has(d.anahtar) ? yer.get(d.anahtar) : -1);
+  dosyalar.sort((a, b) => no(a) - no(b) || (a.tarih < b.tarih ? 1 : a.tarih > b.tarih ? -1 : 0));
   // Kısa süre önbellekte durabilir: yeni dosya en geç bir dakikada görünür
   return json({ dosyalar }, 200, { 'Cache-Control': 'public, max-age=30' });
+}
+
+// Sıra tek küçük dosyada durur; böylece sıralarken materyallerin kendisi yeniden yazılmaz
+const siraAnahtari = (ders) => 'ayar/sira/' + ders + '.json';
+async function siraOku(env, ders) {
+  try {
+    const o = await env.KAYNAK.get(siraAnahtari(ders));
+    const v = o ? JSON.parse(await o.text()) : [];
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+async function siraYaz(istek, env, url) {
+  const k = await kullanici(istek, env, true);
+  if (!(await yetkiliMi(env, k.eposta))) throw new Hata(403, 'Bu hesabın sıralama izni yok');
+  const ders = url.searchParams.get('ders') || '';
+  if (!DERS_KODU.test(ders)) throw new Hata(400, 'Geçersiz ders kodu');
+  let v;
+  try { v = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
+  if (!v || !Array.isArray(v.sira) || v.sira.length > 2000) throw new Hata(400, 'Sıra listesi gerekli');
+  const sira = [...new Set(v.sira.map(dosyaAnahtari))];
+  if (sira.some((a) => a.split('/')[1] !== ders)) throw new Hata(400, 'Başka dersin dosyası sıralanamaz');
+  await env.KAYNAK.put(siraAnahtari(ders), JSON.stringify(sira), { httpMetadata: { contentType: 'application/json' } });
+  return json({ sira });
 }
 
 async function yukle(istek, env, url) {

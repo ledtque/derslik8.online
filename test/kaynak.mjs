@@ -238,6 +238,21 @@ console.log('YouTube linki');
   denetle(e.ad === 'Yeni ad' && e.hafta === 3 && e.url === d.url, 'haftaya taşınır ve adı değişir, link korunur');
 }
 
+console.log('Sıralama');
+{
+  const h = await yetki('sahip@ornek.com');
+  const a = [];
+  for (const n of ['A.pdf', 'B.pdf', 'C.pdf']) { a.push((await (await yukle(h, '410', 'materyal', n)).json()).dosya.anahtar); await new Promise((t) => setTimeout(t, 5)); }
+  const adlar = async () => (await (await istek('/api/kaynak?ders=410')).json()).dosyalar.map((d) => d.ad[0]).join('');
+  const yaz = (sira, b = h, ders = '410') => istek('/api/kaynak/sira?ders=' + ders, { method: 'PUT', headers: b, body: JSON.stringify({ sira }) });
+  denetle((await adlar()) === 'CBA', 'sıra verilmemişken en yeni üstte');
+  denetle((await yaz(a, {})).status === 401 && (await yaz(a, await yetki('ogrenci@ornek.com'))).status === 403, 'yalnız yetkili sıralar');
+  denetle((await yaz([a[1], a[0], a[2]])).status === 200 && (await adlar()) === 'BAC', 'verilen sıra listeye yansır');
+  await yukle(h, '410', 'materyal', 'D.pdf');
+  denetle((await adlar()) === 'DBAC', 'sonradan eklenen dosya üstte, elle verilen sıra korunur');
+  denetle((await yaz(['ayar/gizli.json'])).status === 400 && (await yaz(a, h, '411')).status === 400 && (await yaz('x')).status === 400, 'geçersiz ya da başka derse ait anahtarlar reddedilir');
+}
+
 console.log('İndirme adı: ders ve hafta');
 {
   const eskiAssets = env.ASSETS;

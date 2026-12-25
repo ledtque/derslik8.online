@@ -15393,6 +15393,13 @@ window.d8DersGunuKaydir=function(yumusak){
     return say;
   }
 
+  /* Aynı haftada bu dosyanın hemen üstündeki ve altındaki */
+  function haftaKomsu(kod, f) {
+    var g = sekmeDosyalari(kod, 'materyal').filter(function (x) { return (x.hafta || 0) === (f.hafta || 0); });
+    var i = g.map(function (x) { return x.anahtar; }).indexOf(f.anahtar);
+    return { ust: g[i - 1], alt: g[i + 1] };
+  }
+
   /* "Ünite 3.pdf" → { kok: "Ünite 3", uz: ".pdf" } : ad değiştirirken uzantı ayrı gösterilir ve korunur */
   function adParca(ad) {
     var m = /^(.*?)(\.[a-z0-9]{1,8})$/i.exec(ad || '');
@@ -15429,9 +15436,13 @@ window.d8DersGunuKaydir=function(yumusak){
     if (tasinir) {
       var n = haftaSayisi(window._d8CurrentModalKod), o = '<option value="0"' + (!f.hafta ? ' selected' : '') + '>Genel</option>';
       for (var i = 1; i <= n; i++) o += '<option value="' + i + '"' + (f.hafta === i ? ' selected' : '') + '>' + i + '. hafta</option>';
-      haftaSec = '<select class="dk-hafta-tasi" data-anahtar="' + esc(f.anahtar) + '" aria-label="' + esc(f.ad) + ': hafta">' + o + '</select>';
+      /* Dokunmatikte sürükleme yok: aynı seçicide bir üste / alta alma da var */
+      var komsu = haftaKomsu(window._d8CurrentModalKod, f);
+      var yon = (komsu.ust ? '<option value="ust">↑ Yukarı al</option>' : '') + (komsu.alt ? '<option value="alt">↓ Aşağı al</option>' : '');
+      haftaSec = '<select class="dk-hafta-tasi" data-anahtar="' + esc(f.anahtar) + '" aria-label="' + esc(f.ad) + ': hafta ve sıra">' +
+        (yon ? '<optgroup label="Sıra">' + yon + '</optgroup><optgroup label="Hafta">' + o + '</optgroup>' : o) + '</select>';
     }
-    return '<li class="dk-dosya' + (f.kilitli ? ' dk-kilitli' : '') + '"' + (tasinir ? ' draggable="true" data-anahtar="' + esc(f.anahtar) + '" title="Haftasını değiştirmek için sürükleyip bir haftanın başlığına bırak"' : '') +
+    return '<li class="dk-dosya' + (f.kilitli ? ' dk-kilitli' : '') + '"' + (tasinir ? ' draggable="true" data-anahtar="' + esc(f.anahtar) + '" title="Sıralamak için sürükle; başka haftaya da taşıyabilirsin"' : '') +
       '><a href="' + esc(f.url) + '" target="_blank" rel="noopener"' + (tasinir ? ' draggable="false"' : '') +
       (f.kilitli ? ' data-kilitli="' + esc(f.anahtar) + '"' : '') + '>' + rozet(f) +
       '<span class="dk-ad"' + (gorunen ? ' title="' + esc(f.ad) + '"' : '') + '>' + esc(gorunen || f.ad) + '</span>' +
@@ -15715,7 +15726,15 @@ window.d8DersGunuKaydir=function(yumusak){
   });
   document.addEventListener('change', function (e) {
     var s = e.target;
-    if (s.classList && s.classList.contains('dk-hafta-tasi')) haftaTasi(window._d8CurrentModalKod, s.getAttribute('data-anahtar'), Number(s.value));
+    if (!s.classList || !s.classList.contains('dk-hafta-tasi')) return;
+    if (s.value === 'ust' || s.value === 'alt') {
+      var kod = window._d8CurrentModalKod, a = s.getAttribute('data-anahtar');
+      var f = ((liste[kod] || {}).dosyalar || []).filter(function (x) { return x.anahtar === a; })[0];
+      var k = f && haftaKomsu(kod, f)[s.value];
+      if (k) sirala(kod, a, k.anahtar, s.value === 'alt');
+      return;
+    }
+    haftaTasi(window._d8CurrentModalKod, s.getAttribute('data-anahtar'), Number(s.value));
   });
 
   /* ---- Kilitli dosyayı aç: yetkili hesapla kısa ömürlü imzalı adres ----
@@ -15761,7 +15780,14 @@ window.d8DersGunuKaydir=function(yumusak){
   var tasinan = null;
   function turler(e) { return e.dataTransfer ? [].slice.call(e.dataTransfer.types || []) : []; }
   function baslikAltinda(e) { return e.target.closest && e.target.closest('#dk-kaynak .dk-hafta[data-hafta]'); }
-  function hedefTemizle() { [].forEach.call(document.querySelectorAll('#dk-kaynak .dk-hedef'), function (x) { x.classList.remove('dk-hedef'); }); }
+  function hedefTemizle() { [].forEach.call(document.querySelectorAll('#dk-kaynak .dk-hedef,#dk-kaynak .dk-ustune,#dk-kaynak .dk-altina'), function (x) { x.classList.remove('dk-hedef', 'dk-ustune', 'dk-altina'); }); }
+  /* Sürüklenen materyal bir satırın üst yarısındaysa üstüne, alt yarısındaysa altına girer */
+  function satirAltinda(e) {
+    var li = e.target.closest && e.target.closest('#dk-kaynak li.dk-dosya[data-anahtar]');
+    if (!li || turler(e).indexOf(TASI) < 0) return null;
+    var r = li.getBoundingClientRect();
+    return { li: li, anahtar: li.getAttribute('data-anahtar'), sonra: e.clientY > r.top + r.height / 2 };
+  }
   document.addEventListener('dragstart', function (e) {
     var li = e.target.closest && e.target.closest('#dk-kaynak li.dk-dosya[draggable="true"]');
     if (!li) return;
@@ -15791,18 +15817,47 @@ window.d8DersGunuKaydir=function(yumusak){
       var hb = baslikAltinda(e);
       hedefTemizle();
       if (hb) hb.classList.add('dk-hedef');
+      var sa = satirAltinda(e);
+      if (sa && sa.anahtar !== tasinan) sa.li.classList.add(sa.sonra ? 'dk-altina' : 'dk-ustune');
       e.dataTransfer.dropEffect = turler(e).indexOf(TASI) > -1 ? 'move' : 'copy';
     });
     b.addEventListener('dragleave', function () { if (--say <= 0) { say = 0; b.classList.remove('dk-surukle'); if (!tasinan) b.classList.remove('dk-surukleniyor'); hedefTemizle(); } });
     b.addEventListener('drop', function (e) {
       if (!uygun(e)) return;
       e.preventDefault(); say = 0; b.classList.remove('dk-surukle'); b.classList.remove('dk-surukleniyor');
-      var hb = baslikAltinda(e), kod = window._d8CurrentModalKod;
+      var hb = baslikAltinda(e), kod = window._d8CurrentModalKod, sa = satirAltinda(e);
       hedefTemizle();
       var anahtar = e.dataTransfer.getData(TASI) || (turler(e).indexOf(TASI) > -1 ? tasinan : '');
+      if (anahtar && sa) { sirala(kod, anahtar, sa.anahtar, sa.sonra); return; }
       if (anahtar) { if (hb) haftaTasi(kod, anahtar, Number(hb.getAttribute('data-hafta'))); return; }
       yukle(kod, [].slice.call(e.dataTransfer.files || []), hb ? Number(hb.getAttribute('data-hafta')) : 0);
     });
+  }
+  /* Dosyayı hedefin üstüne/altına alır (hedef başka haftadaysa o haftaya geçer). Ekran hemen
+     güncellenir; istekler sırayla gider, hata olursa liste sunucudan yeniden alınır. */
+  var siraZincir = Promise.resolve();
+  function sirala(kod, anahtar, hedef, sonra) {
+    var c = liste[kod], ds = c && c.dosyalar;
+    if (!ds || anahtar === hedef) return;
+    var bul = function (a) { return ds.filter(function (x) { return x.anahtar === a; })[0]; };
+    var f = bul(anahtar), h = bul(hedef);
+    if (!f || !h) return;
+    var hafta = h.hafta || 0, tasindi = (f.hafta || 0) !== hafta;
+    var eski = ds.map(function (x) { return x.anahtar; }).join();
+    ds = ds.filter(function (x) { return x !== f; });
+    ds.splice(ds.indexOf(h) + (sonra ? 1 : 0), 0, Object.assign({}, f, { hafta: hafta }));
+    var sira = ds.map(function (x) { return x.anahtar; });
+    if (!tasindi && sira.join() === eski) return;
+    c.dosyalar = ds; ciz(kod);
+    var yol = API + '?ders=' + encodeURIComponent(kod);
+    siraZincir = siraZincir.then(function () {
+      return tasindi ? istek(API + '?anahtar=' + encodeURIComponent(anahtar) + '&hafta=' + hafta, { method: 'PATCH' }) : null;
+    }).then(function () {
+      return istek(API + '/sira?ders=' + encodeURIComponent(kod), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sira: sira }) });
+    }).then(function () {
+      if (tasindi) toast(hafta ? hafta + '. haftaya taşındı' : 'Genel\'e taşındı');
+      return fetch(yol, { cache: 'reload' }).catch(function () {});   /* sayfa yenilenince eski sıra önbellekten gelmesin */
+    }).catch(function (err) { toast('⚠️ Sıralanamadı: ' + err.message); getir(kod, true); });
   }
   function haftaTasi(kod, anahtar, hafta) {
     var c = liste[kod], f = c && c.dosyalar && c.dosyalar.filter(function (x) { return x.anahtar === anahtar; })[0];

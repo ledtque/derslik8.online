@@ -296,6 +296,41 @@ async function sekmeler(pg, mobil) {
     await pg.waitForFunction(() => [...document.querySelectorAll('#dk-kaynak .dk-ad')].some((x) => /^Hafta 3 – Yeni ad\./.test(x.textContent)), null, { timeout: 5000 }).catch(() => {});
     const yeniAdli = await pg.evaluate(() => { const a = [...document.querySelectorAll('#dk-kaynak .dk-dosya')].find((x) => /Hafta 3 – Yeni ad\./.test(x.textContent)); return a && decodeURIComponent(a.querySelector('a.dk-indir').getAttribute('href')); });
     denetle(!!yeniAdli && /\/Hafta 3 – Yeni ad\.[a-z0-9]+\?indir=1$/.test(yeniAdli), 'yeni ad listede görünüyor, indirme bağlantısı yeni adla bitiyor');
+    // Hafta içinde sıralama: satırı başka satırın üstüne/altına bırak; dokunmatikte seçiciyle
+    for (const n of ['x', 'y', 'z']) await env.KAYNAK.put('ders/102/materyal/' + n.repeat(10), new TextEncoder().encode(n), {
+      httpMetadata: { contentType: 'application/pdf' }, customMetadata: { ad: n.toUpperCase() + '.pdf', tarih: '2026-01-0' + ('xyz'.indexOf(n) + 1), hafta: n === 'x' ? '5' : '2' } });
+    await pg.evaluate(() => window.d8KaynaklaraGit('102'));
+    await pg.evaluate(() => { document.getElementById('modal-overlay').classList.contains('open') && openModal('102'); });
+    await pg.waitForFunction(() => /Z\.pdf/.test((document.getElementById('dk-kaynak') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    const dizi = () => pg.evaluate(() => [...document.querySelectorAll('#dk-kaynak .dk-hafta,#dk-kaynak .dk-dosya')].filter((x) => !x.classList.contains('dk-bos-hafta')).map((x) => x.dataset.hafta || x.querySelector('.dk-ad').textContent[0]).join(''));
+    const birak = async (ad, hedefAd, oran) => {
+      const dt = await pg.evaluateHandle(() => new DataTransfer());
+      const kay = pg.locator('#dk-kaynak li.dk-dosya', { hasText: ad }), hed = pg.locator('#dk-kaynak li.dk-dosya', { hasText: hedefAd });
+      const k = await hed.boundingBox();
+      await kay.dispatchEvent('dragstart', { dataTransfer: dt });
+      for (const ev of ['dragenter', 'dragover', 'drop']) await hed.dispatchEvent(ev, { dataTransfer: dt, clientX: k.x + 20, clientY: k.y + k.height * oran });
+      await pg.waitForTimeout(400);
+    };
+    const s0 = await dizi();
+    await birak('Z.pdf', 'Y.pdf', 0.8);
+    const s1 = await dizi();
+    await birak('X.pdf', 'Y.pdf', 0.2);
+    const s2 = await dizi();
+    denetle(s0 === '2ZY5X' && s1 === '2YZ5X' && s2 === '2XYZ', 'satır sürüklenerek hafta içinde sıralanıyor, başka haftanın istenen yerine giriyor (' + [s0, s1, s2] + ')');
+    await pg.evaluate(() => { const s = document.querySelectorAll('#dk-kaynak .dk-hafta-tasi')[0]; s.value = 'alt'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await pg.waitForTimeout(400);
+    const kayitli = await pg.evaluate(async () => (await (await fetch('/api/kaynak?ders=102', { cache: 'no-store' })).json()).dosyalar.map((d) => d.ad[0] + d.hafta).join(''));
+    denetle((await dizi()) === '2YXZ' && kayitli === 'Y2X2Z2', 'seçicideki "Aşağı al" sırayı değiştiriyor ve kaydediyor (' + kayitli + ')');
+    if (process.env.YT_RESIM) {
+      const dt = await pg.evaluateHandle(() => new DataTransfer());
+      await pg.locator('#dk-kaynak li.dk-dosya', { hasText: 'Z.pdf' }).dispatchEvent('dragstart', { dataTransfer: dt });
+      const hed = pg.locator('#dk-kaynak li.dk-dosya', { hasText: 'X.pdf' }), k = await hed.boundingBox();
+      await hed.dispatchEvent('dragover', { dataTransfer: dt, clientX: k.x + 20, clientY: k.y + 2 });
+      await pg.locator('#dk-kaynak').screenshot({ path: process.env.YT_RESIM + 's.png' });
+      await pg.locator('#dk-kaynak li.dk-dosya', { hasText: 'Z.pdf' }).dispatchEvent('dragend', { dataTransfer: dt });
+    }
+    await pg.evaluate(() => openModal('101'));
+    await pg.waitForFunction(() => /Hafta 3 – Yeni ad/.test((document.getElementById('dk-kaynak') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
     // YouTube linki: düğme → kutu → yapıştır (kendiliğinden eklenir)
     await pg.click('#dk-kaynak .dk-yt');
     await pg.keyboard.press('Escape');

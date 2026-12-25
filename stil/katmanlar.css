@@ -1520,6 +1520,8 @@ a.dk-indir{text-decoration:none}
 /* Sürükleyip haftaya yerleştirme (yetkili) */
 .dk-dosya[draggable="true"]{cursor:grab}
 .dk-dosya.dk-tasiniyor{opacity:.45}
+.dk-dosya.dk-ustune{box-shadow:0 -2px 0 var(--accent)}
+.dk-dosya.dk-altina{box-shadow:0 2px 0 var(--accent)}
 .modal-section ul.dk-liste li.dk-hafta.dk-bos-hafta{display:none;opacity:.55}
 /* Boş haftalar yalnız sürükleme sırasında bırakma yeri olarak açılır */
 .dk-kaynak.dk-surukleniyor ul.dk-liste li.dk-hafta.dk-bos-hafta{display:flex}
