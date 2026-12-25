@@ -3170,13 +3170,29 @@ setInterval(updateHeaderProgress,60*60*1000);
 scheduleNextUpdate();})();(function(){var b=new Date();var bugunDow=b.getDay();var bugunIso=b.getFullYear()+'-'+String(b.getMonth()+1).padStart(2,'0')+'-'+String(b.getDate()).padStart(2,'0');setTimeout(function(){if(window.innerWidth<=660&&window.d8DersGunuKaydir)window.d8DersGunuKaydir(false);},700);})();});const SINAV_GUNLERI_D1=[{name:'Cumartesi',tarih:'27.06.2026',dateStr:'2026-06-27',dersler:[{ad:'İngilizce Öğretim Yöntemleri',saat:'10:00–10:50',bas:'10:00',bitis:'10:50',ders:1,sinav:true,kod:'110'},{ad:'Türkçenin Söz Varlığı ve Maarif Sözlüğü',saat:'11:50–12:40',bas:'11:50',bitis:'12:40',ders:2,sinav:true,kod:'107'}]},{name:'Pazar',tarih:'28.06.2026',dateStr:'2026-06-28',dersler:[{ad:'İngilizce Eğitiminde Farklılaştırma',saat:'10:00–10:50',bas:'10:00',bitis:'10:50',ders:1,sinav:true,kod:'109'},{ad:'Veri Temelli İzleme ve Değerlendirme',saat:'11:50–12:40',bas:'11:50',bitis:'12:40',ders:2,sinav:true,kod:'103'}]},{name:'Pazartesi',tarih:'29.06.2026',dateStr:'2026-06-29',dersler:[{ad:'Eğitimde Hak ve Sorumluluklar',saat:'10:00–10:50',bas:'10:00',bitis:'10:50',ders:1,sinav:true,kod:'105'},{ad:'İnsan ve Öğrenme',saat:'11:50–12:40',bas:'11:50',bitis:'12:40',ders:2,sinav:true,kod:'104'}]},{name:'Salı',tarih:'30.06.2026',dateStr:'2026-06-30',dersler:[{ad:'Program Okuryazarlığı ve Türkiye Yüzyılı Maarif Modeli',saat:'10:00–10:50',bas:'10:00',bitis:'10:50',ders:1,sinav:true,kod:'101'},{ad:'Türk Kültürünün Kurucu Metinleri',saat:'11:50–12:40',bas:'11:50',bitis:'12:40',ders:2,sinav:true,kod:'106'},{ad:'Medya, Toplum ve Eğitim',saat:'13:40–14:30',bas:'13:40',bitis:'14:30',ders:3,sinav:true,kod:'108'}]}];
 const D2_ARA_SONRA={bas:'10:20',bitis:'11:10',baslik:'2. Ders'};
 const SINAV_GUNLERI_D2=[{name:'Pazartesi',tarih:'14.09.2026',dateStr:'2026-09-14',dersler:[{ad:'Medeniyet ve Bilim Dili Türkçe',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'206'},{ad:'Eğitimde Rehberlik',saat:'11:20–12:10',bas:'11:20',bitis:'12:10',ders:2,sinav:true,kod:'202'},{ad:'Beceri Temelli Yabancı Dil Öğretimi',saat:'13:10–14:00',bas:'13:10',bitis:'14:00',ders:3,sinav:true,kod:'208'}]},{name:'Salı',tarih:'15.09.2026',dateStr:'2026-09-15',dersler:[{ad:'TYMM İngilizce Dersi Öğretim Programı Okuryazarlığı',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'209'},{ad:'Eğitim Sürecinin Yönetimi',saat:'11:20–12:10',bas:'11:20',bitis:'12:10',ders:2,sinav:true,kod:'203'}]},{name:'Çarşamba',tarih:'16.09.2026',dateStr:'2026-09-16',dersler:[{ad:'Dijital İçerik ve Materyal Geliştirme',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'204'},{ad:'İnsanın Varlık Tasavvuru ve Anlam Arayışı',saat:'11:20–12:10',bas:'11:20',bitis:'12:10',ders:2,sinav:true,kod:'205'},{ad:'Okul Dışı Öğrenme Ortamları ve Teknoloji Destekli Öğretim Uygulamaları',saat:'13:10–14:00',bas:'13:10',bitis:'14:00',ders:3,sinav:true,kod:'210'}]},{name:'Perşembe',tarih:'17.09.2026',dateStr:'2026-09-17',dersler:[{ad:'Eğitimde Estetik, Nezaket ve Görgü',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'201'},{ad:'Türk Eğitim Düşüncesini Etkileyen Lider Şahsiyetler',saat:'11:20–12:10',bas:'11:20',bitis:'12:10',ders:2,sinav:true,kod:'207'}]}];
-/* IV. Dönem sınav programı — akademi açıklayınca buraya işlenir; dizi dolduğu anda
+/* IV. Dönem sınav programı — akademi açıkladıkça buraya işlenir; girilen günlerle
    Sınav Programı sekmesi, geri sayımlar ve sınav günü zamanlayıcısı kendiliğinden çalışır.
    Biçim 1./2. dönemle aynı (ders: o günkü sınav sırası, kod: D4_DERSLER'deki ders kodu):
    {name:'Pazartesi',tarih:'04.01.2027',dateStr:'2027-01-04',dersler:[
      {ad:'Aile ve Eğitim',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'401'}]}
    Ara sınavlar (4–7 Ocak) ile dönem sonu sınavları (15–17 Şubat) aynı listeye girer. */
-const SINAV_GUNLERI_D4=[];
+const SINAV_GUNLERI_D4=[
+  /* Ara sınavlar */
+  {name:'Pazartesi',tarih:'04.01.2027',dateStr:'2027-01-04',dersler:[
+    {ad:'Aile ve Eğitim',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'401'},
+    {ad:'İngilizce Eğitiminde Geliştirici (Biçimlendirici) Değerlendirme',saat:'11:20–12:10',bas:'11:20',bitis:'12:10',ders:2,sinav:true,kod:'411'}]},
+  {name:'Salı',tarih:'05.01.2027',dateStr:'2027-01-05',dersler:[
+    {ad:'Eğitimde Eleştirel Düşünme ve Okuma',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'402'},
+    {ad:'Eğitimde İnsan Hakları ve Demokrasi Kültürü',saat:'11:20–12:10',bas:'11:20',bitis:'12:10',ders:2,sinav:true,kod:'403'},
+    {ad:'Eğitimde Yapay Zekâ Uygulamaları',saat:'13:10–14:00',bas:'13:10',bitis:'14:00',ders:3,sinav:true,kod:'404'}]},
+  {name:'Çarşamba',tarih:'06.01.2027',dateStr:'2027-01-06',dersler:[
+    {ad:'Sözlü, Yazılı ve Görsel İletişim',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'406'},
+    {ad:'Türk İslam Medeniyetinde Eğitim Kurumları',saat:'11:20–12:10',bas:'11:20',bitis:'12:10',ders:2,sinav:true,kod:'407'},
+    {ad:'İngilizce Eğitiminde Etkinlik Geliştirme',saat:'13:10–14:00',bas:'13:10',bitis:'14:00',ders:3,sinav:true,kod:'410'}]},
+  {name:'Perşembe',tarih:'07.01.2027',dateStr:'2027-01-07',dersler:[
+    {ad:'Kapsayıcı Eğitim',saat:'09:20–10:10',bas:'09:20',bitis:'10:10',ders:1,sinav:true,kod:'405'},
+    {ad:'Türk Kültür Atlası',saat:'11:20–12:10',bas:'11:20',bitis:'12:10',ders:2,sinav:true,kod:'412'}]}
+];
 function aktifSinavGunleri(){var m=window._d8DonemMode||'d2';return m==='d1'?SINAV_GUNLERI_D1:(m==='d4'?SINAV_GUNLERI_D4:SINAV_GUNLERI_D2);}
 try{Object.defineProperty(window,'sinavGunleri',{configurable:true,get:aktifSinavGunleri});}catch(e){window.sinavGunleri=SINAV_GUNLERI_D2;}
 window.SINAV_GUNLERI_D1=SINAV_GUNLERI_D1;window.SINAV_GUNLERI_D2=SINAV_GUNLERI_D2;window.SINAV_GUNLERI_D4=SINAV_GUNLERI_D4;window.aktifSinavGunleri=aktifSinavGunleri;
@@ -8193,7 +8209,9 @@ onAuthStateChanged(auth, async function(user){
         if (typeof d8SonrakiSinav === 'function') {
           var sn = d8SonrakiSinav();
           if (sn && sn.gun && sn.gun.dateStr) {
-            liste.push({ label: sn.gunFarki === 0 ? (sn.no + '. Sınav · ' + sn.bas) : 'Dönem Sonu Sınavı', date: sn.gun.dateStr, icon: '📝' });
+            /* Dersler bitmeden yapılan sınav ara sınavdır */
+            var dn = don(seciliMod()), ara = !!(dn && dn.bit && sn.gun.dateStr <= dn.bit);
+            liste.push({ label: sn.gunFarki === 0 ? (sn.no + '. Sınav · ' + sn.bas) : (ara ? 'Ara Sınav' : 'Dönem Sonu Sınavı'), date: sn.gun.dateStr, icon: '📝' });
           }
         }
       } catch (e) {}
