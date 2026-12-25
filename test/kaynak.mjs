@@ -268,6 +268,11 @@ console.log('İndirme adı: ders ve hafta');
   denetle(r.headers.get('Content-Disposition').endsWith("filename*=UTF-8''" + encodeURIComponent('Eğitimde Hak Sorumluluklar - 3. hafta - Sunum.pdf')), 'haftası olan dosya "Ders adı - 3. hafta - Ad" olarak iner');
   r = await istek('/api/kaynak?ders=101');
   denetle((await r.json()).dosyalar.find((d) => d.anahtar === genel.anahtar).ad === 'Sunum.pdf', 'sitede dosya yalnız kendi adıyla görünür');
+  r = await yukle(sahip, '101', 'materyal', 'Dahl\'a Göre (Işık).pdf');
+  r = await istek((await r.json()).dosya.url + '?indir=1');
+  const cd = r.headers.get('Content-Disposition');
+  denetle(cd.endsWith("filename*=UTF-8''" + encodeURIComponent('Eğitimde Hak Sorumluluklar - Dahl').replace(/'/g, '') + '%27a%20G%C3%B6re%20%28I%C5%9F%C4%B1k%29.pdf'), 'kesme işareti ve parantez kaçırılır (yoksa tarayıcı yedek ada düşer)');
+  denetle(cd.includes('filename="Egitimde Hak Sorumluluklar - Dahl\'a Gore (Isik).pdf"'), 'yedek adda Türkçe harfler alt çizgi değil, en yakın harf olur');
   env.ASSETS = eskiAssets;
   await istek('/api/kaynak?anahtar=' + encodeURIComponent(genel.anahtar), { method: 'DELETE', headers: sahip });
 }

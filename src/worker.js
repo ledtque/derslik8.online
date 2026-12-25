@@ -471,9 +471,15 @@ function govdeYaniti(istek, url, o, mime, ad, onbellek) {
   return new Response(o.body, { status: durum, headers: h });
 }
 
+// Asıl ad filename* ile gider. encodeURIComponent'in kaçırmadığı ' ( ) * burada ayraçtır;
+// kaçırılmazsa tarayıcı bu alanı atlayıp yedek ada düşer. Yedek ad da okunaklı kalsın
+// diye Türkçe harfler alt çizgiye değil en yakın harfe çevrilir.
+const YEDEK_HARF = { 'ı': 'i', 'æ': 'ae', 'ø': 'o', 'ß': 'ss', '–': '-', '—': '-', '’': "'", '‘': "'", '“': "'", '”': "'", '"': "'", '\\': '-' };
 function dispositionAdi(ad) {
-  const ascii = ad.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-  return 'filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(ad);
+  const ascii = ad.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/["\\]|[^\x20-\x7e]/g, (c) => YEDEK_HARF[c] || '_');
+  const tam = encodeURIComponent(ad).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  return 'filename="' + ascii + '"; filename*=UTF-8\'\'' + tam;
 }
 
 // ------------------------------------------------------------ Dosya havuzu
