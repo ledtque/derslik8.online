@@ -7720,8 +7720,9 @@ onAuthStateChanged(auth, async function(user){
     var h = '';
     if (mod !== 'd3') {
       var tablo = sinavTablosu(mod);
-      /* Başlık kartı yok: sayfa doğrudan sınav listesi ve tarihlerle açılır */
-      h = (tablo || '') + '<div class="d4-grup"><div class="d4-grup-head" style="--gr:var(--navy)"><span>' + d8Ikon('takvim') + 'Sınav Tarihleri</span></div>';
+      /* Sınav programı girildiyse yalnız çizelge; tarihler Akademik Takvim'de */
+      if (tablo) return tablo;
+      h = '<div class="d4-grup"><div class="d4-grup-head" style="--gr:var(--navy)"><span>' + d8Ikon('takvim') + 'Sınav Tarihleri</span></div>';
       h += tarihListesi(olaylar) + '</div>';
       return h;
     }
@@ -7786,11 +7787,10 @@ onAuthStateChanged(auth, async function(user){
       if (otr[i + 1]) kolon.push({ tip: 'ara', ad: M(oturum[bas]) >= 720 ? 'Öğle' : 'Ara', bas: oturum[bas], bit: otr[i + 1] });
     });
     var ETIKET = { bitti: 'Sınav bitti', suruyor: 'Sınav sürüyor', siradaki: 'Sıradaki sınav' };
-    var ilk = gunler[0], son = gunler[gunler.length - 1];
+    var ilk = gunler[0];
     var ozet = biten === toplam ? '✓ Tamamlandı' : biten ? biten + ' / ' + toplam + ' sınav bitti'
              : toplam + ' sınav · ' + (ilk.gf > 0 ? ilk.gf + ' gün kaldı' : 'bugün başlıyor');
-    var h = '<div class="d4-grup"><div class="d4-grup-head" style="--gr:var(--navy)"><span>' + d8Ikon('belge') + baslik + ' · ' +
-            fmtKisa(ilk.g.dateStr) + ' – ' + fmt(son.g.dateStr) + '</span><span class="d4-grup-adet">' + ozet + '</span></div>' +
+    var h = '<div class="d4-grup"><div class="d4-grup-head" style="--gr:var(--navy)"><span>' + d8Ikon('belge') + baslik + '</span><span class="d4-grup-adet">' + ozet + '</span></div>' +
             '<div class="table-wrap"><table class="prog sv-tablo"><thead><tr><th class="th-gun">Gün</th>';
     kolon.forEach(function (k) {
       h += '<th class="th-p sv-k-' + k.tip + '"><span class="pn">' + k.ad +
