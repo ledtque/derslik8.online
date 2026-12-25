@@ -16336,7 +16336,7 @@ window.d8DersGunuKaydir=function(yumusak){
       kart.setAttribute('data-dp-ust', '1');
       var u = document.createElement('div');
       u.className = 'dp-ust';
-      u.innerHTML = '<b>' + no + '. DERS</b><span>·</span><span>' + t[0] + '–' + t[1] + '</span>';
+      u.innerHTML = '<b>' + no + (/sınav/i.test(p.textContent) ? '. SINAV' : '. DERS') + '</b><span>·</span><span>' + t[0] + '–' + t[1] + '</span>';
       govde.insertBefore(u, govde.querySelector('.mob-card-name'));
     });
   }
