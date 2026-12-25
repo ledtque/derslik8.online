@@ -333,19 +333,23 @@ var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',funct
     });
   };
 
-  /** Sınav gününde verilen aralıkta (dakika) işlenen dersler. Dönem sonu sınav
-      haftasında ders olmadığından boş döner. */
-  D8.sinavGunuDersleri = function (g, basM, bitM, mod) {
-    var d = parseIso(g.dateStr), dow = d.getDay(), m = mod || D8.mod();
-    if (dow < 1 || dow > 5) return [];
-    try { if (!_diDersHaftasi(d)) return []; } catch (e) { return []; }
-    var p = D8.gun(dow, m), liste = D8.gunDersleri(dow, m);
-    if (p && p.tumGun) {
-      liste = D8.saatler(dow).map(function (t, i) {
-        return { p: i + 1, kod: p.tumGun, ad: D8.ad(p.tumGun), ogretmen: D8.ogretmen(p.tumGun), bas: t[0], bit: t[1], basM: toM(t[0]), bitM: toM(t[1]) };
-      });
-    }
-    return liste.filter(function (l) { return l.kod && l.basM >= basM && l.bitM <= bitM; });
+  /** Sınavların derslerle aynı güne denk geldiği (ara sınav) günler */
+  D8.dersliSinavGunu = function (g) {
+    try { return _diDersHaftasi(parseIso(g.dateStr)); } catch (e) { return false; }
+  };
+
+  /** Ara sınavın denk geldiği ders saati (1-6); ders işlenmeyen günde 0 */
+  D8.sinavDersSaati = function (g, bas) {
+    if (!D8.dersliSinavGunu(g)) return 0;
+    var b = toM(bas), n = 0;
+    D8.saatler(parseIso(g.dateStr).getDay()).forEach(function (t, i) { if (b >= toM(t[0]) && b < toM(t[1])) n = i + 1; });
+    return n;
+  };
+
+  /** Sınav gününün o ders saatinde (1-6) programda ders var mı? */
+  D8.sinavGunuDersVar = function (g, no, mod) {
+    var p = D8.gun(parseIso(g.dateStr).getDay(), mod);
+    return !!(p && (p.tumGun || p[no - 1]));
   };
 
   /** Aynı dersin peş peşe saatlerini blok hâline getirir (takvim aktarımı için) */
@@ -2140,6 +2144,8 @@ function _diSinavFmt(sec){
   var h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),v=sec%60;
   return h>0?(p2(h)+':'+p2(m)+':'+p2(v)):(p2(m)+':'+p2(v));
 }
+/* Ders haftasindaki sinavda sira numarasi yazilmaz (ders saatiyle karismasin) */
+function _diSinavBaslik(no,ad){return (_diDersHaftasi(new Date())?'':no+'. S\u0131nav \u00b7 ')+_diSinavKisaAd(ad);}
 function _diSinavKisaAd(ad){
   if(!ad)return '';
   return ad.length>34?ad.slice(0,32).trim()+'\u2026':ad;
@@ -2211,7 +2217,7 @@ function _diTickSinavAktif(pill,now){
   if(ns<slots[0].basS){
     _diKonumla(pill);
     var ilk=slots[0];
-    _diSinavCiz(pill,'di-pill-break','\u231a','S\u0131nav g\u00fcn\u00fc','1. S\u0131nav \u00b7 '+_diSinavKisaAd(ilk.ad),_diSinavFmt(ilk.basS-ns),'Ba\u015flamaya',ilk.etiket,null);
+    _diSinavCiz(pill,'di-pill-break','\u231a','S\u0131nav g\u00fcn\u00fc',_diSinavBaslik(1,ilk.ad),_diSinavFmt(ilk.basS-ns),'Ba\u015flamaya',ilk.etiket,null);
     return true;
   }
 
@@ -2222,7 +2228,7 @@ function _diTickSinavAktif(pill,now){
       var kalan=sl.bitS-ns,toplam=sl.bitS-sl.basS;
       var pct=toplam>0?Math.min(100,Math.max(0,((toplam-kalan)/toplam*100))).toFixed(1):'0';
       _diKonumla(pill);
-      _diSinavCiz(pill,'di-pill-live','\ud83d\udcdd','S\u0131nav s\u00fcr\u00fcyor',sl.no+'. S\u0131nav \u00b7 '+_diSinavKisaAd(sl.ad),_diSinavFmt(kalan),'Kalan',sl.etiket,pct,_diKilitBilgi(toplam,ns-sl.basS,kalan));
+      _diSinavCiz(pill,'di-pill-live','\ud83d\udcdd','S\u0131nav s\u00fcr\u00fcyor',_diSinavBaslik(sl.no,sl.ad),_diSinavFmt(kalan),'Kalan',sl.etiket,pct,_diKilitBilgi(toplam,ns-sl.basS,kalan));
       return true;
     }
   }
@@ -2246,7 +2252,7 @@ function _diTickSinavYedek(pill,now){
       var kalan2=nx.basS-ns,toplam2=nx.basS-araBas;
       var pct2=toplam2>0?Math.min(100,Math.max(0,((toplam2-kalan2)/toplam2*100))).toFixed(1):'50';
       _diKonumla(pill);
-      _diSinavCiz(pill,'di-pill-break','\u2615',dersli?'S\u0131radaki s\u0131nav':'S\u0131nav aras\u0131',nx.no+'. S\u0131nav \u00b7 '+_diSinavKisaAd(nx.ad),_diSinavFmt(kalan2),'Ba\u015flamaya',nx.etiket,pct2);
+      _diSinavCiz(pill,'di-pill-break','\u2615',dersli?'S\u0131radaki s\u0131nav':'S\u0131nav aras\u0131',_diSinavBaslik(nx.no,nx.ad),_diSinavFmt(kalan2),'Ba\u015flamaya',nx.etiket,pct2);
       return true;
     }
   }
@@ -3260,11 +3266,28 @@ window.buildSinavMobile=function buildSinavMobile(){
       container.appendChild(empty);
       return;
     }
+    /* Ara sinav gunu butun ders saatleriyle gorunur; sinav olmayan saatlere "Ders" karti girer */
+    var tumGun=!!(window.D8&&D8.dersliSinavGunu&&D8.dersliSinavGunu(gun)),sonNo=0;
+    function dersKartlari(once){
+      if(!tumGun)return;
+      var T=D8.saatler(D8.parseIso(gun.dateStr).getDay());
+      for(var n=sonNo+1;n<once;n++){
+        if(!D8.sinavGunuDersVar(gun,n,D8.mod()))continue;
+        var dk=document.createElement('div');
+        dk.className='mob-lesson-card sv-mob-ders';
+        dk.innerHTML='<div class="mob-card-time">'+T[n-1][0]+'<br>'+T[n-1][1]+'<span class="mob-card-period">'+n+'. ders</span></div><div class="mob-card-body"><div class="mob-card-name">Ders</div></div>';
+        container.appendChild(dk);
+      }
+      sonNo=once;
+    }
     sinavDersler.forEach(function(d,idx){
       var card=document.createElement('div');
       card.className='mob-lesson-card';
       var bireyselBitti=isSinavBitti(gun.dateStr,d.bitis);
-      var sinavLabel=(idx+1)+'. S\u0131nav';
+      /* Ara sinavda sinav sirasi yerine denk geldigi ders saati yazilir */
+      var dsNo=window.D8&&D8.sinavDersSaati?D8.sinavDersSaati(gun,d.bas||String(d.saat||'').split('\u2013')[0]):0;
+      if(dsNo){dersKartlari(dsNo);card.setAttribute('data-sinav-no',idx+1);if(bireyselBitti)card.classList.add('sv-mob-bitti');}
+      var sinavLabel=dsNo?dsNo+'. ders':(idx+1)+'. S\u0131nav';
       if(bireyselBitti){
         card.style.borderLeft='3px solid #2D9457';
         card.style.opacity=gunTamBitti?'0.6':'0.75';
@@ -3281,19 +3304,9 @@ window.buildSinavMobile=function buildSinavMobile(){
       /* Iki sinav arasindaki bosluk, masaustu tablosundaki \u2615 sutunlarinin
          mobil karsiligi olarak otomatik uretilir (araSonra tanimliysa o kullanilir). */
       var ara=d.araSonra||null;
-      /* Ders haftasinda iki sinav arasindaki saatler ara degil, derstir */
-      var araDersler=[];
-      if(!ara&&sinavDersler[idx+1]&&window.D8&&D8.sinavGunuDersleri){
-        var snr=sinavDersler[idx+1];
-        araDersler=D8.sinavGunuDersleri(gun,D8.toM(d.bitis),D8.toM(snr.bas||String(snr.saat||'').split('\u2013')[0]));
-      }
-      araDersler.forEach(function(l){
-        var dk=document.createElement('div');
-        dk.className='mob-lesson-card sv-mob-ders';
-        dk.innerHTML='<div class="mob-card-time">'+l.bas+'<br>'+l.bit+'<span class="mob-card-period">'+l.p+'. ders</span></div><div class="mob-card-body"></div>';
-        container.appendChild(dk);
-      });
-      if(!ara&&!araDersler.length&&sinavDersler[idx+1]){
+      /* Ders haftasinda iki sinavin arasi bos degildir (ders islenir); ara karti cizilmez */
+      var dersli=!!(window.D8&&D8.dersliSinavGunu&&D8.dersliSinavGunu(gun));
+      if(!ara&&!dersli&&sinavDersler[idx+1]){
         var sonraki=sinavDersler[idx+1];
         var sonrakiBas=sonraki.bas||String(sonraki.saat||'').split('\u2013')[0];
         function _dk(t){var q=String(t||'0:0').split(':');return (+q[0])*60+(+q[1]);}
@@ -3311,6 +3324,7 @@ window.buildSinavMobile=function buildSinavMobile(){
         container.appendChild(araCard);
       }
     });
+    dersKartlari(7);
   });
   var imza=container.innerHTML;
   if(hedef._d8Imza===imza)return;
@@ -7745,8 +7759,8 @@ onAuthStateChanged(auth, async function(user){
     return h + '</div>';
   }
 
-  /** Gün x oturum çizelgesi. Sınavların arasındaki sütunlarda o saatteki
-      dersin sırası, ders yoksa (öğle, dönem sonu sınav haftası) ara gösterilir. */
+  /** Gün x oturum çizelgesi: ara sınavda günün bütün ders saatleri, dönem
+      sonu sınavında yalnız oturumlar ve aralarındaki boşluklar. */
   function sinavCizelgesi(baslik, gunler, mod) {
     var M = D8.toM, simdi = new Date(), sn = simdi.getHours() * 3600 + simdi.getMinutes() * 60 + simdi.getSeconds();
     var oturum = {}, toplam = 0, biten = 0, siradaki = false;
@@ -7757,27 +7771,20 @@ onAuthStateChanged(auth, async function(user){
         var d = gf < 0 || (gf === 0 && sn >= sl[i].bitS) ? 'bitti' : (gf === 0 && sn >= sl[i].basS ? 'suruyor' : 'bekliyor');
         if (d === 'bitti') biten++;
         else if (d === 'bekliyor' && !siradaki) { d = 'siradaki'; siradaki = true; }
-        return { ad: x.ad, kod: x.kod, bas: x.bas, durum: d };
+        return { no: i + 1, ad: x.ad, kod: x.kod, bas: x.bas, durum: d };
       });
       return { g: g, gf: gf, sinavlar: ham };
     });
-    var otr = Object.keys(oturum).sort(), kolon = [];
-    otr.forEach(function (bas, i) {
-      kolon.push({ tip: 'sinav', no: i + 1, bas: bas, bit: oturum[bas] });
-      if (!otr[i + 1]) return;
-      var ders = {};
-      gunler.forEach(function (x) {
-        D8.sinavGunuDersleri(x.g, M(oturum[bas]), M(otr[i + 1]), mod).forEach(function (l) { ders[l.p] = l; });
+    var otr = Object.keys(oturum).sort(), kolon = [], dersli = D8.dersliSinavGunu(gunler[0].g);
+    if (dersli) {
+      /* Ara sınav: günün bütün ders saatleri, sınavlar kendi saatinde */
+      D8.saatler(D8.parseIso(gunler[0].g.dateStr).getDay()).forEach(function (t, i) {
+        kolon.push({ tip: 'sinav', no: i + 1, ad: i + 1, bas: t[0], bit: t[1] });
       });
-      var nolar = Object.keys(ders).sort();
-      nolar.forEach(function (p) { kolon.push({ tip: 'ders', no: p, bas: ders[p].bas, bit: ders[p].bit }); });
-      if (!nolar.length) kolon.push({ tip: 'ara', ad: M(oturum[bas]) >= 720 ? 'Öğle' : 'Ara', bas: oturum[bas], bit: otr[i + 1] });
+    } else otr.forEach(function (bas, i) {
+      kolon.push({ tip: 'sinav', ad: (i + 1) + '. sınav', bas: bas, bit: oturum[bas] });
+      if (otr[i + 1]) kolon.push({ tip: 'ara', ad: M(oturum[bas]) >= 720 ? 'Öğle' : 'Ara', bas: oturum[bas], bit: otr[i + 1] });
     });
-    function dersHucre(x, k) {
-      var l = D8.sinavGunuDersleri(x.g, M(k.bas), M(k.bit), mod)[0];
-      if (!l) return '<span class="sv-yok">–</span>';
-      return '<div class="sv-ders">' + l.p + '. ders</div>';
-    }
     var ETIKET = { bitti: '✓ Bitti', suruyor: 'Sürüyor', siradaki: 'Sıradaki' };
     var ilk = gunler[0], son = gunler[gunler.length - 1];
     var ozet = biten === toplam ? '✓ Tamamlandı' : biten ? biten + ' / ' + toplam + ' sınav bitti'
@@ -7786,7 +7793,7 @@ onAuthStateChanged(auth, async function(user){
             fmtKisa(ilk.g.dateStr) + ' – ' + fmt(son.g.dateStr) + '</span><span class="d4-grup-adet">' + ozet + '</span></div>' +
             '<div class="table-wrap"><table class="prog sv-tablo"><thead><tr><th class="th-gun">Gün</th>';
     kolon.forEach(function (k) {
-      h += '<th class="th-p sv-k-' + k.tip + '"><span class="pn">' + (k.tip === 'ara' ? k.ad : k.no + (k.tip === 'sinav' ? '. sınav' : '. ders')) +
+      h += '<th class="th-p sv-k-' + k.tip + '"><span class="pn">' + k.ad +
            '</span><span class="pt">' + k.bas + '–' + k.bit + '</span></th>';
     });
     h += '</tr></thead><tbody>';
@@ -7796,12 +7803,15 @@ onAuthStateChanged(auth, async function(user){
            '<span class="gl">' + fmtKisa(x.g.dateStr) + '</span><span class="sv-gun-et">' +
            (bitti ? '✓ Bitti' : x.gf === 0 ? 'Bugün' : x.gf === 1 ? 'Yarın' : x.gf + ' gün sonra') + '</span></td>';
       kolon.forEach(function (k) {
-        var y = k.tip === 'sinav' && x.sinavlar.filter(function (z) { return z.bas === k.bas; })[0];
-        h += '<td class="td-cell sv-h-' + (y ? 'sinav' : k.tip === 'ara' ? 'ara' : 'ders') + '">';
+        var y = k.tip === 'sinav' && x.sinavlar.filter(function (z) { return k.no ? D8.sinavDersSaati(x.g, z.bas) === k.no : z.bas === k.bas; })[0];
+        /* Tek etiket: durum varsa sınav numarasının yerine geçer */
+        var etiket = y ? ETIKET[y.durum] || (dersli ? y.no + '. sınav' : '') : '';
+        h += '<td class="td-cell sv-h-' + (y ? 'sinav' : k.tip === 'ara' ? 'ara' : 'bos') + '">';
         if (y) h += '<div class="ci sv-sinav sv-' + y.durum + '" data-kod="' + (y.kod || '') + '"' + (y.kod ? ' onclick="openModal(\'' + y.kod + '\')"' : '') +
-                    '><div class="cn">' + y.ad + '</div>' + (ETIKET[y.durum] ? '<div class="sv-et">' + ETIKET[y.durum] + '</div>' : '') + '</div>';
+                    '>' + (etiket ? '<div class="sv-no">' + etiket + '</div>' : '') + '<div class="cn">' + y.ad + '</div></div>';
         else if (k.tip === 'ara') h += '<div class="sv-ara" aria-label="' + k.ad + '">' + d8Ikon('kahve') + '</div>';
-        else h += dersHucre(x, k);
+        else if (k.no && D8.sinavGunuDersVar(x.g, k.no, mod)) h += '<div class="sv-ders">Ders</div>';
+        else h += '<span class="sv-yok" aria-label="Sınav yok">–</span>';
         h += '</td>';
       });
       h += '</tr>';
@@ -8014,30 +8024,35 @@ onAuthStateChanged(auth, async function(user){
       '#kaynaklarMobBtn{display:none!important}',
       '@media(max-width:600px){.tmm-stats{grid-template-columns:repeat(2,1fr)}}',
       '@media(max-width:660px){.d4-sinav-tablo{display:none}}',
-      '.sv-tablo{min-width:720px;--sv-bg:#FFD6DF;--sv-tx:#A0234E;--sv-cz:#A0234E}',
+      'html body table.sv-tablo{min-width:860px}',
+      '.sv-tablo{--sv-bg:#FFD6DF;--sv-tx:#A0234E;--sv-cz:#A0234E}',
       'body.dark .sv-tablo{--sv-bg:#3A1525;--sv-tx:#F08AB0;--sv-cz:#F08AB0}',
       'html body table.sv-tablo .th-gun{width:112px}',
-      'html body table.sv-tablo th.sv-k-ders{width:104px}',
       'html body table.sv-tablo th.sv-k-ara{width:104px}',
-      'html body .sv-tablo thead th.sv-k-ders,html body .sv-tablo thead th.sv-k-ara{background:color-mix(in srgb,var(--navy) 62%,#5b6478)!important}',
-      'html body.dark .sv-tablo thead th.sv-k-ders,html body.dark .sv-tablo thead th.sv-k-ara{background:#2B3347!important}',
-      '.sv-tablo td.sv-h-ders,.sv-tablo td.sv-h-ara{background:color-mix(in srgb,var(--navy) 3%,transparent)}',
+      'html body .sv-tablo thead th.sv-k-ara{background:color-mix(in srgb,var(--navy) 62%,#5b6478)!important}',
+      'html body.dark .sv-tablo thead th.sv-k-ara{background:#2B3347!important}',
+      '.sv-tablo td.sv-h-bos,.sv-tablo td.sv-h-ara{background:color-mix(in srgb,var(--navy) 3%,transparent)}',
       '.sv-tablo .sv-sinav{background:var(--sv-bg);color:var(--sv-tx);cursor:pointer;gap:5px}',
       '.sv-tablo .sv-sinav .cn{display:block;-webkit-line-clamp:none;overflow:visible;font-size:13px}',
-      '.sv-et{font-size:12px;font-weight:700}',
+      '.sv-no{font-size:12px;font-weight:700;line-height:1;padding:4px 9px;border-radius:99px;background:color-mix(in srgb,currentColor 13%,transparent)}',
+      '.dp-ust .sv-no{margin-left:auto;color:#A0234E}',
+      '.sv-mob-bitti .dp-ust .sv-no{color:#1A6B3A}',
+      '.sv-mob-bitti .mob-card-teacher{display:none}',
+      'body.dark .dp-ust .sv-no{color:#F08AB0}',
+      'body.dark .sv-mob-bitti .dp-ust .sv-no{color:#6FD39A}',
       '.sv-tablo .sv-siradaki{box-shadow:inset 0 0 0 2px var(--sv-cz)}',
       '.sv-tablo .sv-suruyor{background:#A0234E;color:#fff}',
       '.sv-tablo .sv-bitti{background:#DDF3E6;color:#1A6B3A}',
       'body.dark .sv-tablo .sv-bitti{background:#0F2E1C;color:#6FD39A}',
-      '.sv-ders{padding:6px 8px;text-align:center;font-size:12px;line-height:1.4;color:var(--muted)}',
+      '.sv-ders{text-align:center;font-size:13px;color:var(--muted)}',
+      '.sv-mob-ders{border-left:3px solid transparent;cursor:default}',
+      '.sv-mob-ders .mob-card-name,.sv-mob-ders .dp-ust b{color:var(--muted);font-weight:500}',
       '.sv-yok{display:block;text-align:center;color:var(--muted);opacity:.5}',
       '.sv-gun-et{display:block;margin-top:4px;font-size:12px;font-weight:600;color:var(--muted)}',
       '.sv-bugun .td-gun{box-shadow:inset 3px 0 0 var(--navy)}',
       '.sv-bugun .sv-gun-et{color:var(--navy);font-weight:700}',
       '.sv-gun-bitti .sv-gun-et{color:#1A6B3A}',
       'body.dark .sv-gun-bitti .sv-gun-et{color:#6FD39A}',
-      '.sv-mob-ders{border-left:3px solid transparent;cursor:default;background:rgba(0,0,0,.03)}',
-      '.sv-mob-ders .dp-ust,.sv-mob-ders .dp-ust b{color:var(--muted);margin-bottom:0}',
       '@media(max-width:600px){.d4-hero-title{font-size:22px}.d4-grid{grid-template-columns:1fr}.d4-tarih-d{min-width:108px}}'
     ].join('\n');
     document.head.appendChild(s);
@@ -16459,7 +16474,8 @@ window.d8DersGunuKaydir=function(yumusak){
       kart.setAttribute('data-dp-ust', '1');
       var u = document.createElement('div');
       u.className = 'dp-ust';
-      u.innerHTML = '<b>' + no + (/sınav/i.test(p.textContent) ? '. SINAV' : '. DERS') + '</b><span>·</span><span>' + t[0] + '–' + t[1] + '</span>';
+      u.innerHTML = '<b>' + no + (/sınav/i.test(p.textContent) ? '. SINAV' : '. DERS') + '</b><span>·</span><span>' + t[0] + '–' + t[1] + '</span>' +
+        (kart.dataset.sinavNo ? '<span class="sv-no">' + (kart.classList.contains('sv-mob-bitti') ? '✓ Bitti' : kart.dataset.sinavNo + '. sınav') + '</span>' : '');
       govde.insertBefore(u, govde.querySelector('.mob-card-name'));
     });
   }
