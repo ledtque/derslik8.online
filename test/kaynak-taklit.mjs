@@ -63,6 +63,13 @@ globalThis.fetch = async (url, ...geri) => {
     return new Response(JSON.stringify({ keys: [{ ...acik, kid: 'k1', alg: 'RS256', use: 'sig' }] }),
       { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
   }
+  // YouTube oEmbed taklidi: "yokyokyokyo" bulunamaz, "agagagagaga" yanıt vermez
+  if (String(url).startsWith('https://www.youtube.com/oembed')) {
+    const v = decodeURIComponent(String(url)).split('v=')[1];
+    if (v === 'yokyokyokyo') return new Response('Not Found', { status: 404 });
+    if (v === 'agagagagaga') throw new Error('ağ yok');
+    return new Response(JSON.stringify({ title: 'Etkin Dinleme 2.0 <b>' }));
+  }
   return oncekiFetch(url, ...geri);
 };
 

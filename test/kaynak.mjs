@@ -217,6 +217,27 @@ console.log('Ad değiştirme');
   await istek('/api/kaynak?anahtar=' + encodeURIComponent(f.anahtar), { method: 'DELETE', headers: sahip });
 }
 
+console.log('YouTube linki');
+{
+  const h = await yetki('sahip@ornek.com');
+  const ekle = (link, b = h) => istek('/api/kaynak/youtube?ders=409&link=' + encodeURIComponent(link), { method: 'POST', headers: b });
+  denetle((await ekle('https://youtu.be/dQw4w9WgXcQ', {})).status === 401, 'girişsiz eklenemez');
+  denetle((await ekle('https://youtu.be/dQw4w9WgXcQ', await yetki('ogrenci@ornek.com'))).status === 403, 'yetkisiz hesap ekleyemez');
+  let y = await ekle('https://youtu.be/dQw4w9WgXcQ?si=abc');
+  const d = (await y.json()).dosya;
+  denetle(y.status === 201 && d.ad === 'Etkin Dinleme 2.0 <b>' && d.url === 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'ad YouTube\'dan gelir, adres sade');
+  const iyi = ['https://www.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ&t=9', 'm.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtube.com/shorts/dQw4w9WgXcQ', 'https://www.youtube.com/live/dQw4w9WgXcQ?x=1'];
+  denetle((await Promise.all(iyi.map(async (l) => (await ekle(l)).status))).every((s) => s === 201), 'watch, mobil, shorts ve canlı yayın linkleri tanınır');
+  const kotuler = ['https://evil.com/watch?v=dQw4w9WgXcQ', 'https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ', 'javascript:alert(1)', 'https://www.youtube.com/@kanal', 'https://youtu.be/kisa', ''];
+  denetle((await Promise.all(kotuler.map(async (l) => (await ekle(l)).status))).every((s) => s === 400), 'YouTube videosu olmayan adresler reddedilir');
+  denetle((await ekle('https://youtu.be/yokyokyokyo')).status === 404, 'olmayan video eklenmez');
+  y = await ekle('https://youtu.be/agagagagaga');
+  denetle(y.status === 201 && (await y.json()).dosya.ad === 'YouTube videosu', 'YouTube yanıt vermezse genel adla eklenir');
+  y = await istek('/api/kaynak?anahtar=' + encodeURIComponent(d.anahtar) + '&hafta=3&ad=' + encodeURIComponent('Yeni ad'), { method: 'PATCH', headers: h });
+  const e = (await y.json()).dosya;
+  denetle(e.ad === 'Yeni ad' && e.hafta === 3 && e.url === d.url, 'haftaya taşınır ve adı değişir, link korunur');
+}
+
 console.log('İndirme adı: ders ve hafta');
 {
   const eskiAssets = env.ASSETS;

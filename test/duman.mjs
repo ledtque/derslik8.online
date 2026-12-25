@@ -296,6 +296,26 @@ async function sekmeler(pg, mobil) {
     await pg.waitForFunction(() => [...document.querySelectorAll('#dk-kaynak .dk-ad')].some((x) => /^Hafta 3 – Yeni ad\./.test(x.textContent)), null, { timeout: 5000 }).catch(() => {});
     const yeniAdli = await pg.evaluate(() => { const a = [...document.querySelectorAll('#dk-kaynak .dk-dosya')].find((x) => /Hafta 3 – Yeni ad\./.test(x.textContent)); return a && decodeURIComponent(a.querySelector('a.dk-indir').getAttribute('href')); });
     denetle(!!yeniAdli && /\/Hafta 3 – Yeni ad\.[a-z0-9]+\?indir=1$/.test(yeniAdli), 'yeni ad listede görünüyor, indirme bağlantısı yeni adla bitiyor');
+    // YouTube linki: düğme → kutu → yapıştır (kendiliğinden eklenir)
+    await pg.click('#dk-kaynak .dk-yt');
+    await pg.keyboard.press('Escape');
+    denetle(await pg.isVisible('#dk-kaynak .dk-yt') && await pg.isVisible('#dk-kaynak'), 'Esc yalnız YouTube kutusunu kapatıyor');
+    await pg.click('#dk-kaynak .dk-yt');
+    await pg.evaluate(() => {
+      const g = document.querySelector('.dk-yt-giris'); g.value = 'https://youtu.be/dQw4w9WgXcQ';
+      g.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+    });
+    await pg.waitForSelector('#dk-kaynak .dk-yt-rozet', { timeout: 5000 }).catch(() => {});
+    const video = await pg.evaluate(() => { const l = [...document.querySelectorAll('#dk-kaynak .dk-dosya')].find((x) => x.querySelector('.dk-yt-rozet')); return l && [l.querySelector('.dk-ad').textContent, l.querySelector('a').getAttribute('href'), !!l.querySelector('.dk-indir'), !!l.querySelector('.dk-sil')].join('|'); });
+    denetle(video === 'Etkin Dinleme 2.0 <b>|https://www.youtube.com/watch?v=dQw4w9WgXcQ|false|true', 'yapıştırılan YouTube linki adıyla listeye ekleniyor, YouTube\'da açılıyor');
+    if (process.env.YT_RESIM) {
+      await pg.evaluate(() => document.getElementById('dk-kaynak').scrollIntoView()); await pg.waitForTimeout(3500);
+      await pg.locator('#dk-kaynak').screenshot({ path: process.env.YT_RESIM + '1.png' });
+      await pg.click('#dk-kaynak .dk-yt'); await pg.locator('#dk-kaynak').screenshot({ path: process.env.YT_RESIM + '2.png' });
+      await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(500);
+      await pg.locator('#dk-kaynak').screenshot({ path: process.env.YT_RESIM + '3.png' });
+      await pg.setViewportSize({ width: 1366, height: 900 }); await pg.focus('.dk-yt-giris'); await pg.keyboard.press('Escape');
+    }
     const kilitliSay = () => pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-kilitli').length);
     const kilitOnce = await kilitliSay();
     await pg.click('#dk-kaynak .dk-kilit.on >> nth=0');

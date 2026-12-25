@@ -4,6 +4,7 @@
 // /api/* ve /dosya/* isteklerini karşılar (wrangler.jsonc: run_worker_first).
 // Dosyalar R2'de (KAYNAK bağlaması) şu anahtarlarla durur:
 //   ders/<ders kodu>/<tür>/<kimlik>     tür: sunum | materyal
+//                                       (YouTube linki de aynı yerde küçük bir kayıttır: customMetadata.youtube)
 //   ayar/yetkililer.json                yükleme izni verilen e-postalar
 //   ayar/gizli.json                     imzalar için rastgele anahtar (ilk gerekişte üretilir)
 //   havuz/<kimlik>                      geçici dosya havuzu (1 gün sonra silinir)
@@ -109,6 +110,7 @@ async function api(istek, env, url) {
   if (yol === '' && yontem === 'POST') return yukle(istek, env, url);
   if (yol === '' && yontem === 'DELETE') return sil(istek, env, url);
   if (yol === '' && yontem === 'PATCH') return guncelle(istek, env, url);
+  if (yol === 'youtube' && yontem === 'POST') return youtubeEkle(istek, env, url);
   if (yol === 'imza' && yontem === 'GET') return imzaVer(istek, env, url);
   if (yol === 'ben' && yontem === 'GET') {
     const k = await kullanici(istek, env, false);
@@ -166,6 +168,7 @@ function dosyaBilgisi(o) {
   const [, ders, tur, kimlik] = o.key.split('/');
   const ad = cozAd(m.ad) || kimlik;
   const indirAd = indirmeAdi(m, kimlik);
+  const youtube = YT_KIMLIK.test(m.youtube || '') ? m.youtube : '';
   return {
     anahtar: o.key,
     ders,
@@ -178,7 +181,8 @@ function dosyaBilgisi(o) {
     kitap: cozAd(m.kitap),
     hafta: haftaOku(m.hafta),
     tarih: m.tarih || (o.uploaded ? new Date(o.uploaded).toISOString() : ''),
-    url: '/dosya/' + ders + '/' + tur + '/' + kimlik + '/' + encodeURIComponent(indirAd),
+    youtube,
+    url: youtube ? 'https://www.youtube.com/watch?v=' + youtube : '/dosya/' + ders + '/' + tur + '/' + kimlik + '/' + encodeURIComponent(indirAd),
   };
 }
 
@@ -228,6 +232,44 @@ async function yukle(istek, env, url) {
   return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: { ad: encodeURIComponent(ad), tarih, hafta, kilitli, kitap }, httpMetadata: { contentType: mime } }) }, 201);
 }
 
+// YouTube linki: video kimliği saklanır, adı YouTube'dan alınır. Dosyalarla aynı
+// yerde durduğu için haftaya taşıma, ad değiştirme ve silme aynen çalışır.
+const YT_KIMLIK = /^[\w-]{11}$/;
+function youtubeKimligi(link) {
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(link) ? link : 'https://' + link); } catch { return ''; }
+  const alan = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  const p = u.pathname.split('/').filter(Boolean);
+  let k = '';
+  if (alan === 'youtu.be') k = p[0];
+  else if (alan === 'youtube.com' || alan === 'youtube-nocookie.com') {
+    k = p[0] === 'watch' ? u.searchParams.get('v') : ['shorts', 'live', 'embed'].includes(p[0]) ? p[1] : '';
+  }
+  return YT_KIMLIK.test(k || '') ? k : '';
+}
+async function youtubeEkle(istek, env, url) {
+  const k = await kullanici(istek, env, true);
+  if (!(await yetkiliMi(env, k.eposta))) throw new Hata(403, 'Bu hesabın materyal ekleme izni yok');
+  const ders = url.searchParams.get('ders') || '';
+  if (!DERS_KODU.test(ders)) throw new Hata(400, 'Geçersiz ders kodu');
+  const youtube = youtubeKimligi((url.searchParams.get('link') || '').trim());
+  if (!youtube) throw new Hata(400, 'Geçerli bir YouTube video linki değil');
+  const adres = 'https://www.youtube.com/watch?v=' + youtube;
+  let ad = '';
+  try {
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(adres), { signal: AbortSignal.timeout(5000) });
+    if (r.ok) ad = temizAd((await r.json()).title || '');
+    else if (r.status === 400 || r.status === 404) throw new Hata(404, 'Bu video bulunamadı');
+  } catch (e) {
+    if (e instanceof Hata) throw e;   // YouTube yanıt vermezse genel adla eklenir
+  }
+  const anahtar = 'ders/' + ders + '/materyal/' + Date.now().toString(36) + rastgele(8);
+  const m = { ad: encodeURIComponent(ad || 'YouTube videosu'), yukleyen: k.eposta, tarih: new Date().toISOString(), hafta: '0', kilitli: '0', youtube };
+  const http = { contentType: 'text/plain' };
+  const o = await env.KAYNAK.put(anahtar, adres, { httpMetadata: http, customMetadata: m });
+  return json({ dosya: dosyaBilgisi({ key: anahtar, size: o.size, customMetadata: m, httpMetadata: http }) }, 201);
+}
+
 async function sil(istek, env, url) {
   const k = await kullanici(istek, env, true);
   if (!(await yetkiliMi(env, k.eposta))) throw new Hata(403, 'Bu hesabın dosya silme izni yok');
@@ -263,7 +305,8 @@ async function guncelle(istek, env, url) {
   }
   // Yeni ad: indirilen dosya da bu adla iner (uzantı korunur)
   if (url.searchParams.has('ad')) {
-    m.ad = encodeURIComponent(yeniAd(cozAd(m.ad) || anahtar.split('/')[3], url.searchParams.get('ad')));
+    if (m.youtube && !temizAd(url.searchParams.get('ad'))) throw new Hata(400, 'Ad boş olamaz');
+    m.ad = encodeURIComponent(m.youtube ? temizAd(url.searchParams.get('ad')) : yeniAd(cozAd(m.ad) || anahtar.split('/')[3], url.searchParams.get('ad')));
     m.kitap = '';
   }
   const y = await yenidenYaz(env, anahtar, o, m);
