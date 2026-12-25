@@ -1890,8 +1890,8 @@ return null;}
 function getNextLesson(){const now=new Date();const dow=now.getDay();const dayMap={1:1,2:2,3:3,4:4,5:5};const dayNo=dayMap[dow];if(!dayNo)return null;const times=dow===5?cumaTimes:normalTimes;const nowMins=toMins(now.getHours(),now.getMinutes());for(let p=0;p<6;p++){const[sh,sm]=times[p];const startM=toMins(sh,sm);if(nowMins<startM){const entry=schedule.find(s=>s[0]===dayNo&&s[1]===(p+1));if(entry){return{kod:entry[2],periyot:p+1,startH:sh,startMin:sm,startM};}}}
 return null;}
 function getActiveProgRoot(){var mode=window._d8DonemMode||'d2';var root=document.getElementById(mode==='d1'?'program-d1':'program-d2');return root||document;}
-function highlightCurrentLesson(){document.querySelectorAll('.ci.current-lesson').forEach(el=>el.classList.remove('current-lesson'));if(typeof _diSinavDate==='function'&&_diSinavDate(new Date()))return;const cur=getCurrentLesson();if(!cur)return;const todayDow=new Date().getDay();const todayRow=getActiveProgRoot().querySelector(`table.prog tbody tr[data-dow="${todayDow}"]`);if(!todayRow)return;const tds=[...todayRow.querySelectorAll('td')];const targetTd=tds[cur.periyot];if(!targetTd)return;const ci=targetTd.querySelector('.ci');if(ci)ci.classList.add('current-lesson');}
-function updateLiveBanner(){const cur=getCurrentLesson();if(cur){highlightCurrentLesson();}
+function highlightCurrentLesson(){document.querySelectorAll('.ci.current-lesson').forEach(el=>el.classList.remove('current-lesson'));if(_diSinavSuruyor(new Date()))return;const cur=getCurrentLesson();if(!cur)return;const todayDow=new Date().getDay();const todayRow=getActiveProgRoot().querySelector(`table.prog tbody tr[data-dow="${todayDow}"]`);if(!todayRow)return;const tds=[...todayRow.querySelectorAll('td')];const targetTd=tds[cur.periyot];if(!targetTd)return;const ci=targetTd.querySelector('.ci');if(ci)ci.classList.add('current-lesson');}
+function updateLiveBanner(){const cur=_diSinavSuruyor(new Date())?null:getCurrentLesson();if(cur){highlightCurrentLesson();}
 else{document.querySelectorAll('.ci.current-lesson').forEach(el=>el.classList.remove('current-lesson'));}
 /* Mobil kartlar yalnız çizilirken işaretleniyordu; uygulama açık kalınca eski ders vurgulu kalıyordu */
 document.querySelectorAll('.mob-lesson-card.mob-current').forEach(el=>el.classList.remove('mob-current'));
@@ -1911,6 +1911,13 @@ function _diSinavGun(d){
   return null;
 }
 function _diSinavDate(d){return !!_diSinavGun(d);}
+/* Su an bir sinav oturumunun icinde miyiz? Ara sinav haftasinda sinav disi saatlerde ders islenir. */
+function _diSinavSuruyor(d){
+  var gun=_diSinavGun(d);
+  if(!gun)return false;
+  var ns=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();
+  return _diSinavSlots(gun).some(function(s){return ns>=s.basS&&ns<s.bitS;});
+}
 /* Haftalik ders programinin islemedigi araliklar: donem sonu sinav haftalari ve
    donemler arasi tatiller. Yeni bir donem eklendiginde yalnizca bu liste guncellenir. */
 var D8_DERSSIZ_ARALIKLAR=[
@@ -2298,6 +2305,10 @@ function diTick(){
   var _yuva=_diYuvaDurumu(now);
   var cur=_yuva.cur;
   var nxt=_yuva.nxt;
+  /* Ara sinav haftasi: siradaki ders saatinde sinav varsa ders yerine sinavi goster */
+  if(nxt&&_diSinavDate(now)&&_diSinavSlots(_diSinavGun(now)).some(function(s){
+    return s.basS<(nxt.startM+50)*60&&s.bitS>nxt.startM*60;
+  })&&_diTickSinavYedek(pill,now))return;
   var nowM=toMins(now.getHours(),now.getMinutes())*60+now.getSeconds();
 
   if(cur){
@@ -3463,6 +3474,31 @@ document.querySelectorAll('.mtab').forEach(function(btn){btn.addEventListener('c
     out.push({id:'post',type:'post',label:'B\u0130TT\u0130',start:sinavlar[sinavlar.length-1].bit,end:'23:59'});
     return out;
   }
+  /* Ara sınav haftası: sınavlar ders saatlerinin yerine geçer, kalan saatlerde ders sürer */
+  function buildKarmaSlots(gun,dersSlots){
+    var sinavlar=buildSinavSlots(gun).filter(function(x){return x.type==='sinav';});
+    var plan=_diSinavHamSlots(gun);
+    var out=sinavlar.slice();
+    dersSlots.forEach(function(d){
+      var b=toMin(d.start),e=toMin(d.end);
+      /* Sınava ayrılmış ders saatinde ders işlenmez */
+      if(d.type==='lesson'&&plan.some(function(p){return toMin(p.bas)<e&&toMin(p.bit)>b;}))return;
+      /* Elle kaydırılan sınav ders saatine taşarsa ders kalan kısmıyla gösterilir */
+      sinavlar.forEach(function(s){
+        var sb=toMin(s.start),se=toMin(s.end);
+        if(sb<e&&se>b){if(sb<=b)b=Math.min(e,se);else e=sb;}
+      });
+      if(e>b)out.push({id:d.id,type:d.type,label:d.label,start:fmtMin(b),end:fmtMin(e)});
+    });
+    out.sort(function(a,b){return toMin(a.start)-toMin(b.start);});
+    /* Aradaki boşluklar teneffüs sayılır */
+    for(var i=out.length-1;i>0;i--){
+      if(toMin(out[i].start)>toMin(out[i-1].end)){
+        out.splice(i,0,{id:'bos'+i,type:'break',label:'TENEFFÜS',start:out[i-1].end,end:out[i].start});
+      }
+    }
+    return out;
+  }
   /* Ne ders ne sınav olan günler (dönem sonu sınav haftası öncesi/sonrası, dönem arası tatil) */
   function isDersSonrasiBoşGun(d){
     if(isSinavGunu(d))return false;
@@ -3474,8 +3510,13 @@ document.querySelectorAll('.mtab').forEach(function(btn){btn.addEventListener('c
 
   function getSlots(now){
     var gun=ssSinavGun(now);
-    if(gun){var s=buildSinavSlots(gun);if(s)return s;}
-    return now.getDay()===5?DERS_SLOTS_CUMA:DERS_SLOTS;
+    var ders=now.getDay()===5?DERS_SLOTS_CUMA:DERS_SLOTS;
+    if(gun){
+      var hafta=now.getDay()>=1&&now.getDay()<=5&&_diDersHaftasi(now);
+      var s=hafta?buildKarmaSlots(gun,ders):buildSinavSlots(gun);
+      if(s&&s.length)return s;
+    }
+    return ders;
   }
   function toMin(s){var p=s.split(':');return+p[0]*60+ +p[1];}
   function p2(n){return String(n).padStart(2,'0');}
@@ -3724,7 +3765,7 @@ document.querySelectorAll('.mtab').forEach(function(btn){btn.addEventListener('c
     } else if(sl.type==='pre'){
       /* ── BAŞLAMADI — hedefe göre son X dk kırmızı (sınav: 10dk, ders: 20dk) ── */
       var hedefM=toMin(sl.end);
-      var isExamPre=isSinavGunu(now);
+      var isExamPre=isSinavGunu(now)&&!(slots[0]&&slots[0].type==='lesson');
       var warnSecPre=isExamPre?600:1200; // sınav: son 10dk, ders: son 20dk
       var remToStart=hedefM*60-ns;
       var warnPre=remToStart<=warnSecPre&&remToStart>0;
