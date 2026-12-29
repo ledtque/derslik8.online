@@ -7,10 +7,14 @@
 //                                       (YouTube linki de aynı yerde küçük bir kayıttır: customMetadata.youtube)
 //   ayar/sira/<ders kodu>.json          materyallerin elle verilen sırası (anahtar listesi)
 //   ayar/yetkililer.json                yükleme izni verilen e-postalar
+//   ayar/materyal-sifresi.json          materyalleri açan ortak şifre ve sürümü (yoksa materyaller herkese açık)
 //   ayar/gizli.json                     imzalar için rastgele anahtar (ilk gerekişte üretilir)
 //   havuz/<kimlik>                      geçici dosya havuzu (1 gün sonra silinir)
 //
-// Okuma herkese açıktır. Yükleme ve silme, sitedeki Google girişinin verdiği
+// Site sahibi bir materyal şifresi belirlediyse liste de dosyalar da yalnız şifreyi
+// girmiş cihaza verilir: doğru şifre, sürümü ve bitişi imzalı bir HttpOnly çerez bırakır.
+// Şifre değişince eski çerezler düşer. Yetkili hesap şifre girmez. Şifre yoksa okuma
+// herkese açıktır. Yükleme ve silme, sitedeki Google girişinin verdiği
 // Firebase kimlik jetonu (ID token) ile yapılır; jeton burada Google'ın açık
 // anahtarlarıyla doğrulanır ve e-posta, site sahibi ya da yetkililer
 // listesinde olmalıdır. Yetkililer listesini yalnız site sahibi değiştirir.
@@ -37,6 +41,11 @@ const EN_COK_HAFTA = 30;   // hafta 0 = belirli bir haftaya ait değil (genel)
 const ESKI_KOD_ANAHTAR = 'ayar/sinif-kodu.json';   // kaldırılan sınıf kodu: saatlik görevde silinir
 const GIZLI_ANAHTAR = 'ayar/gizli.json';
 const IMZA_OMRU = 10 * 60;              // kilitli dosya bağlantısı: 10 dakika
+const SIFRE_ANAHTAR = 'ayar/materyal-sifresi.json';
+const CEREZ = '__Host-d8materyal';
+const CEREZ_OMRU = 180 * 24 * 3600;     // cihaz şifreyi 180 gün hatırlar (şifre değişene dek)
+const DENEME_SINIRI = 20;               // bir adresten 15 dakikada en çok yanlış şifre (okul ağı tek adres sayılır)
+const DENEME_PENCERE = 15 * 60;
 // R2'nin ücretsiz 10 GB'ının altında kalmak için yükleme sınırı (ondalık bayt);
 // yarım GB pay ölçüm ve eşzamanlı yükleme farkları için. Testte env ile küçültülür.
 const VARSAYILAN_SINIR = 9.5e9;
@@ -107,7 +116,7 @@ async function api(istek, env, url) {
   const yol = url.pathname.replace(/^\/api\/kaynak\/?/, '');
   const yontem = istek.method;
 
-  if (yol === '' && yontem === 'GET') return listele(env, url.searchParams.get('ders'));
+  if (yol === '' && yontem === 'GET') return listele(istek, env, url.searchParams.get('ders'));
   if (yol === '' && yontem === 'POST') return yukle(istek, env, url);
   if (yol === '' && yontem === 'DELETE') return sil(istek, env, url);
   if (yol === '' && yontem === 'PATCH') return guncelle(istek, env, url);
@@ -119,6 +128,13 @@ async function api(istek, env, url) {
     if (!k) return json({ giris: false, yukleyebilir: false, sahip: false });
     return json({ giris: true, eposta: k.eposta, yukleyebilir: await yetkiliMi(env, k.eposta), sahip: await sahipMi(env, k.eposta) });
   }
+  if (yol === 'giris' && yontem === 'POST') return sifreGiris(istek, env);
+  if (yol === 'sifre' && yontem === 'GET') {
+    await sahipGerekli(istek, env);
+    const s = await materyalSifresi(env);
+    return json({ sifre: s ? s.sifre : null });
+  }
+  if (yol === 'sifre' && yontem === 'PUT') return sifreYaz(istek, env);
   if (yol === 'yetkililer' && yontem === 'GET') {
     await sahipGerekli(istek, env);
     return json({ epostalar: await yetkililer(env) });
@@ -188,8 +204,16 @@ function dosyaBilgisi(o) {
   };
 }
 
-async function listele(env, ders) {
+async function listele(istek, env, ders) {
   if (!ders || !DERS_KODU.test(ders)) throw new Hata(400, 'Geçersiz ders kodu');
+  const s = await materyalSifresi(env);
+  const ek = { 'Cache-Control': s ? 'private, no-store' : 'public, max-age=30' };
+  if (s && !(await cerezGecerli(istek, env, s))) {
+    const k = await kullanici(istek, env, false).catch(() => null);
+    if (!(k && (await yetkiliMi(env, k.eposta)))) return json({ hata: 'Materyaller şifreyle açılır', sifreGerekli: true }, 401);
+    // Yetkilinin dosya bağlantıları jeton taşımaz; onlar da çerezle açılır
+    ek['Set-Cookie'] = await cerezYaz(env, s);
+  }
   const dosyalar = [];
   for await (const o of hepsiniListele(env, 'ders/' + ders + '/', ['customMetadata', 'httpMetadata'])) {
     const b = dosyaBilgisi(o);
@@ -199,8 +223,8 @@ async function listele(env, ders) {
   const yer = new Map((await siraOku(env, ders)).map((a, i) => [a, i]));
   const no = (d) => (yer.has(d.anahtar) ? yer.get(d.anahtar) : -1);
   dosyalar.sort((a, b) => no(a) - no(b) || (a.tarih < b.tarih ? 1 : a.tarih > b.tarih ? -1 : 0));
-  // Kısa süre önbellekte durabilir: yeni dosya en geç bir dakikada görünür
-  return json({ dosyalar }, 200, { 'Cache-Control': 'public, max-age=30' });
+  // Şifre yokken kısa süre önbellekte durabilir: yeni dosya en geç bir dakikada görünür
+  return json({ dosyalar }, 200, ek);
 }
 
 // Sıra tek küçük dosyada durur; böylece sıralarken materyallerin kendisi yeniden yazılmaz
@@ -364,6 +388,75 @@ function yeniAd(eski, girilen) {
   return ad + uz;
 }
 
+// -------------------------------------------------------- Materyal şifresi
+
+// Kayıt yoksa null (herkese açık). Kayıt bozuksa hata fırlatır: materyaller açığa çıkmaz.
+async function materyalSifresi(env) {
+  const o = await env.KAYNAK.get(SIFRE_ANAHTAR);
+  if (!o) return null;
+  const v = JSON.parse(await o.text());
+  if (!v || !v.sifre || !v.surum) throw new Error('materyal şifresi kaydı bozuk');
+  return v;
+}
+
+async function sifreYaz(istek, env) {
+  await sahipGerekli(istek, env);
+  let govde;
+  try { govde = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
+  // Kaldırmak açıkça null ile olur; boş ya da eksik değer korumayı kapatmaz
+  if (govde && govde.sifre === null) { await env.KAYNAK.delete(SIFRE_ANAHTAR); return json({ sifre: null }); }
+  const sifre = govde && typeof govde.sifre === 'string' ? govde.sifre.normalize('NFC').trim() : '';
+  if (sifre.length < 6 || sifre.length > 64) throw new Hata(400, 'Şifre 6-64 karakter olmalı');
+  // Yeni sürüm: eski şifreyle alınmış bütün çerezler geçersiz olur
+  const s = { sifre, surum: Date.now().toString(36) + rastgele(6) };
+  await env.KAYNAK.put(SIFRE_ANAHTAR, JSON.stringify(s), { httpMetadata: { contentType: 'application/json' } });
+  return json({ sifre }, 200, { 'Set-Cookie': await cerezYaz(env, s) });
+}
+
+// Telefon klavyesi ilk harfi büyütebilir: büyük/küçük harf ve baştaki/sondaki boşluk fark etmez
+const sifreBicim = (x) => String(x == null ? '' : x).normalize('NFC').trim().toLocaleLowerCase('tr-TR');
+
+async function sifreGiris(istek, env) {
+  const ip = istek.headers.get('CF-Connecting-IP') || 'yerel';
+  if ((await denemeler(ip, false)) >= DENEME_SINIRI) throw new Hata(429, 'Çok fazla yanlış deneme. 15 dakika sonra tekrar dene.');
+  let govde;
+  try { govde = await istek.json(); } catch { throw new Hata(400, 'Geçersiz istek'); }
+  const s = await materyalSifresi(env);
+  if (!s) return json({ tamam: true });
+  if (!esit(await imzala(env, 'sifre|' + sifreBicim(govde && govde.sifre)), await imzala(env, 'sifre|' + sifreBicim(s.sifre)))) {
+    await denemeler(ip, true);
+    throw new Hata(403, 'Şifre yanlış');
+  }
+  return json({ tamam: true }, 200, { 'Set-Cookie': await cerezYaz(env, s) });
+}
+
+async function cerezYaz(env, s) {
+  const son = Math.floor(Date.now() / 1000) + CEREZ_OMRU;
+  const deger = s.surum + '.' + son + '.' + (await imzala(env, 'materyal|' + s.surum + '|' + son));
+  return CEREZ + '=' + deger + '; Path=/; Max-Age=' + CEREZ_OMRU + '; Secure; HttpOnly; SameSite=Lax';
+}
+async function cerezGecerli(istek, env, s) {
+  const c = (istek.headers.get('Cookie') || '').split(';').map((x) => x.trim()).find((x) => x.startsWith(CEREZ + '='));
+  const p = c ? c.slice(CEREZ.length + 1).split('.') : [];
+  if (p.length !== 3 || p[0] !== s.surum || !/^\d+$/.test(p[1]) || Number(p[1]) < Date.now() / 1000) return false;
+  return esit(p[2], await imzala(env, 'materyal|' + p[0] + '|' + p[1]));
+}
+
+// Yanlış denemeleri adres başına sayar (Cloudflare önbelleğinde; yoksa bellekte)
+const denemeBellek = new Map();
+async function denemeler(ip, artir) {
+  const anahtar = 'https://derslik8.online/_deneme/' + encodeURIComponent(ip);
+  const onbellek = typeof caches !== 'undefined' && caches.default;
+  let n = 0;
+  if (onbellek) { const r = await onbellek.match(anahtar); n = r ? Number(await r.text()) || 0 : 0; }
+  else { const v = denemeBellek.get(ip); n = v && v.son > Date.now() ? v.n : 0; }
+  if (!artir) return n;
+  n++;
+  if (onbellek) await onbellek.put(anahtar, new Response(String(n), { headers: { 'Cache-Control': 'max-age=' + DENEME_PENCERE } }));
+  else denemeBellek.set(ip, { n, son: Date.now() + DENEME_PENCERE * 1000 });
+  return n;
+}
+
 // ----------------------------------------------------------------- İmzalar
 
 let gizliOnbellek = null;
@@ -430,9 +523,17 @@ async function dosyaSun(istek, env, url) {
     }
   }
 
+  // Kilitli dosyanın imzası zaten yetkiliye verilir; ötekiler şifre varsa çerez ister
+  const sifre = kilitli ? null : await materyalSifresi(env);
+  if (sifre && !(await cerezGecerli(istek, env, sifre))) {
+    if (o.body) await o.body.cancel();
+    return new Response('Bu materyal şifreyle açılır. Derslik 8\'de dersin materyaller bölümünde şifreyi girdikten sonra tekrar dene.',
+      { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...GUVENLIK } });
+  }
+
   const mime = ((o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream').toLowerCase();
   const ad = await dersliAd(env, p[0], o.customMetadata || {}, p[2]);
-  return govdeYaniti(istek, url, o, mime, ad, kilitli ? 'private, max-age=' + IMZA_OMRU : 'public, max-age=86400');
+  return govdeYaniti(istek, url, o, mime, ad, kilitli ? 'private, max-age=' + IMZA_OMRU : sifre ? 'private, no-cache' : 'public, max-age=86400');
 }
 
 // Nesneyi indirme ya da tarayıcıda açma yanıtına çevirir (aralık ve koşullu istekler dahil)

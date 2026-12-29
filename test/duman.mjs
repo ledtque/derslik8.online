@@ -246,6 +246,51 @@ async function sekmeler(pg, mobil) {
     await ctx.close();
   }
   {
+    await env.KAYNAK.put('ayar/materyal-sifresi.json', JSON.stringify({ sifre: 'Sinif 8D', surum: 'v1' }));
+    const { ctx, pg, hatalar } = await sayfaAc('Materyal şifresi (öğrenci)', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, {}, apiyeBagla(false));
+    await pg.evaluate(() => window.d8KaynaklaraGit('101'));
+    await pg.waitForSelector('#dk-kaynak .dk-sifre-giris', { timeout: 5000 }).catch(() => {});
+    denetle(await pg.isVisible('#dk-kaynak .dk-sifre-giris') && (await kaynaklar(pg)).length === 0, 'materyaller yerine şifre kutusu çıkıyor');
+    if (process.env.SIFRE_RESIM) { await pg.waitForTimeout(1500); await pg.screenshot({ path: process.env.SIFRE_RESIM + '1.png' }); }
+    await pg.fill('#dk-kaynak .dk-sifre-giris', 'yanlis');
+    await pg.press('#dk-kaynak .dk-sifre-giris', 'Enter');
+    await pg.waitForSelector('#dk-kaynak .dk-sifre-hata', { timeout: 5000 }).catch(() => {});
+    denetle(/yanlış/.test(await pg.textContent('#dk-kaynak .dk-sifre-hata').catch(() => '')), 'yanlış şifrede uyarı çıkıyor');
+    await pg.fill('#dk-kaynak .dk-sifre-giris', 'sinif 8d');
+    await pg.click('#dk-kaynak .dk-sifre-form button');
+    await pg.waitForSelector('#dk-kaynak .dk-dosya', { timeout: 5000 }).catch(() => {});
+    denetle((await kaynaklar(pg)).length === 3 && !(await pg.$('#dk-kaynak .dk-sifre-form')), 'doğru şifreyle liste açılıyor');
+    denetle(await pg.evaluate(async () => (await fetch(document.querySelector('#dk-kaynak .dk-dosya:not(.dk-kilitli) a').getAttribute('href'))).status) === 200, 'şifreden sonra dosya açılıyor');
+    await pg.reload();
+    await pg.waitForFunction(() => typeof window.d8KaynaklaraGit === 'function');
+    await pg.evaluate(() => window.d8KaynaklaraGit('101'));
+    await pg.waitForSelector('#dk-kaynak .dk-dosya', { timeout: 5000 }).catch(() => {});
+    denetle((await kaynaklar(pg)).length === 3, 'sayfa yenilenince şifre yeniden sorulmuyor');
+    denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
+    await ctx.close();
+    await env.KAYNAK.delete('ayar/materyal-sifresi.json');
+  }
+  {
+    const { ctx, pg, hatalar } = await sayfaAc('Materyal şifresi (site sahibi)', { viewport: { width: 1366, height: 900 } }, {}, apiyeBagla(true));
+    await pg.evaluate(() => { if (!document.getElementById('d8-admin-controls')) { const d = document.createElement('div'); d.id = 'd8-admin-controls'; d.style.cssText = 'position:fixed;inset:20px auto auto 20px;width:420px;z-index:99999;background:var(--bg)'; document.body.appendChild(d); } window.dispatchEvent(new Event('d8-oturum')); });
+    await pg.waitForFunction(() => /Şifre yok/.test((document.querySelector('.dk-sifre-durum') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    denetle(/herkes görebiliyor/.test(await pg.textContent('.dk-sifre-durum').catch(() => '')), 'şifre yokken yönetimde herkese açık olduğu yazıyor');
+    const gonder = (v) => pg.evaluate((x) => { const f = document.querySelector('.dk-sifre-ayar'); f.querySelector('input').value = x; f.requestSubmit(); }, v);
+    await gonder('Sinif 8D');
+    await pg.waitForSelector('.dk-sifre-kaldir', { state: 'attached', timeout: 5000 }).catch(() => {});
+    denetle(await env.KAYNAK.head('ayar/materyal-sifresi.json') && (await env.KAYNAK.head('ayar/yetkililer.json')) === null, 'yönetimden kaydedilen şifre etkin, yetkililer listesine karışmıyor');
+    await pg.evaluate(() => window.d8KaynaklaraGit('101'));
+    await pg.waitForSelector('#dk-kaynak .dk-dosya', { timeout: 5000 }).catch(() => {});
+    denetle((await kaynaklar(pg)).length === 3 && !(await pg.$('#dk-kaynak .dk-sifre-form')), 'sahibe şifre sorulmuyor');
+    await pg.evaluate(() => document.querySelector('.dk-sifre-kaldir').click());
+    denetle(!!(await env.KAYNAK.head('ayar/materyal-sifresi.json')), 'kaldırmak için ilk dokunuş yalnız soruyor');
+    await pg.evaluate(() => document.querySelector('.dk-sifre-kaldir').click());
+    await pg.waitForFunction(() => !document.querySelector('.dk-sifre-kaldir'), null, { timeout: 5000 }).catch(() => {});
+    denetle(!(await env.KAYNAK.head('ayar/materyal-sifresi.json')), 'ikinci dokunuş şifreyi kaldırıyor');
+    denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
+    await ctx.close();
+  }
+  {
     const { ctx, pg, hatalar } = await sayfaAc('Ders kaynakları (site sahibi)', { viewport: { width: 1366, height: 900 } }, {}, apiyeBagla(true));
     await pg.evaluate(() => window.dispatchEvent(new Event('d8-oturum')));
     await pg.evaluate(() => window.d8KaynaklaraGit('101'));

@@ -1486,6 +1486,19 @@ html body table.prog tr.today-row .dp-tamam{color:inherit;opacity:.85}
 .dk-yt-ekle input{flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1.5px solid var(--border);background:var(--white);color:var(--text);font:13px Sora,system-ui,sans-serif}
 .dk-yt-ekle button{display:inline-flex;align-items:center;gap:4px;border:none;border-radius:9px;background:var(--navy);color:var(--white);font:700 13px Sora,system-ui,sans-serif;padding:0 14px;cursor:pointer}
 .dk-yt-ekle .d8-si{width:15px;height:15px}
+/* Materyal şifresi: ders penceresindeki giriş kutusu ve yönetimdeki ayar */
+.dk-sifre-form{padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+.dk-sifre-form label{display:flex;align-items:center;gap:7px;font:600 14px Sora,system-ui,sans-serif;color:var(--text)}
+.dk-sifre-form label .d8-si{width:17px;height:17px;flex:none;color:var(--navy)}
+.dk-sifre-sira{display:flex;gap:8px;max-width:420px}
+.dk-sifre-sira input{flex:1;min-width:0;height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--white);color:var(--text);font:16px Sora,system-ui,sans-serif}
+.dk-sifre-sira input:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px color-mix(in srgb,var(--navy) 15%,transparent)}
+.dk-sifre-sira button{border:none;border-radius:10px;background:var(--navy);color:var(--white);font:700 14px Sora,system-ui,sans-serif;padding:0 20px;cursor:pointer}
+.dk-sifre-sira button:disabled{opacity:.6}
+.dk-sifre-not{font-size:12px;color:var(--muted)}
+.dk-sifre-hata{font-size:13px;font-weight:600;color:var(--red)}
+.dk-sifre-durum{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+.dk-sifre-kaldir{border:none;background:none;color:var(--red);font:600 12px Sora,system-ui,sans-serif;cursor:pointer;padding:4px 0;text-decoration:underline}
 .dp-kaynak-btn{cursor:pointer;font:inherit}
 /* Telefon: ad kesilmeden tam genişlikte, boyut ve kilit adın altında; düğmeler sağda */
 @media (max-width:600px){

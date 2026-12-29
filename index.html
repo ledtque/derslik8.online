@@ -15280,7 +15280,8 @@ window.d8DersGunuKaydir=function(yumusak){
    haftaya göre, araya ince hafta çizgileri; yetkili dosyayı sürükleyip haftanın başlığına
    bırakarak yerleştirir, telefonda satırdaki seçiciyle.
    Haftalık konu tablosunda materyali olan haftanın yanında küçük bir ataş durur.
-   Herkes görür ve açar; kilitli dosyaları yalnız yetkili hesaplar, kısa ömürlü imzalı
+   Site sahibi şifre belirlediyse liste ve dosyalar şifre girilince gelir; cihaz şifreyi
+   çerezle hatırlar, yetkili hesaba sorulmaz. Kilitli dosyaları yalnız yetkili hesaplar, kısa ömürlü imzalı
    bir adresten açar.
    Yükleme/silme yalnız site sahibinin ve onun izin verdiği hesapların Google girişiyle
    yapılır; izinler sunucuda (src/worker.js) denetlenir. */
@@ -15294,7 +15295,8 @@ window.d8DersGunuKaydir=function(yumusak){
   ];
   var INDIR = '<svg class="d8-si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 19.5h14"/></svg>';
   var ATAS = '<svg class="d8-si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg>';
-  var liste = {};          /* kod -> { dosyalar, zaman, hata } */
+  var liste = {};          /* kod -> { dosyalar, zaman, hata, sifre } ; sifre: şifre girilmeden gelmiyor */
+  var sifreForm = { taslak: '', hata: '', bekle: false };
   var yuklemeler = {};     /* kod -> [{ ad, yuzde, durum: sirada|gidiyor|kaydediliyor|bitti, hata }] : dersin tek yükleme kuyruğu */
   var zincir = {};         /* kod -> Promise : kuyruktaki dosyalar sırayla, gruplar arka arkaya yüklenir */
   var adDuzen = null, adTaslak = null;  /* adı değiştirilen dosyanın anahtarı; yeniden çizimde yazılan korunur */
@@ -15347,7 +15349,7 @@ window.d8DersGunuKaydir=function(yumusak){
       return fetch(yol, Object.assign({}, ops, { headers: h }));
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (v) {
-        if (!r.ok) throw new Error(v.hata || ('Sunucu ' + r.status));
+        if (!r.ok) { var h = new Error(v.hata || ('Sunucu ' + r.status)); h.sifreGerekli = !!v.sifreGerekli; throw h; }
         return v;
       });
     });
@@ -15363,6 +15365,7 @@ window.d8DersGunuKaydir=function(yumusak){
       ben = v;
       if (ben.yukleyebilir) kullanimGetir();
       if (degisti) { ciz(window._d8CurrentModalKod); yonetimCiz(); }
+      if (ben.yukleyebilir) sifreAcildi();
     });
   }
   window.addEventListener('d8-oturum', benYenile);
@@ -15374,12 +15377,47 @@ window.d8DersGunuKaydir=function(yumusak){
     if (c && c.yukleniyor) return;
     if (c && !zorla && Date.now() - c.zaman < 30000) return;
     liste[kod] = Object.assign({}, c || {}, { yukleniyor: true });
-    fetch(API + '?ders=' + encodeURIComponent(kod), { cache: zorla ? 'no-store' : 'default' })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error(r.status)); })
+    istek(API + '?ders=' + encodeURIComponent(kod), { cache: zorla ? 'no-store' : 'default' })
       .then(function (v) { if (!(c && c.dosyalar)) solacak[kod] = true; liste[kod] = { dosyalar: v.dosyalar || [], zaman: Date.now() }; })
-      .catch(function () { liste[kod] = { dosyalar: (c && c.dosyalar) || null, zaman: Date.now(), hata: true }; })
+      .catch(function (e) {
+        liste[kod] = e.sifreGerekli ? { dosyalar: null, zaman: Date.now(), sifre: true }
+          : { dosyalar: (c && c.dosyalar) || null, zaman: Date.now(), hata: true };
+      })
       .then(function () { ciz(kod); });
   }
+
+  /* ---- Şifre ---- */
+  function sifreKutusu() {
+    return '<form class="dk-sifre-form"><label for="dk-sifre">' + ikon('kilit') + 'Materyalleri görmek için şifreyi gir</label>' +
+      '<div class="dk-sifre-sira"><input id="dk-sifre" class="dk-sifre-giris" type="password" required maxlength="64" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Şifre"' +
+      (sifreForm.hata ? ' aria-invalid="true" aria-describedby="dk-sifre-hata"' : '') + (sifreForm.bekle ? ' readonly' : '') + ' value="' + esc(sifreForm.taslak) + '">' +
+      '<button type="submit"' + (sifreForm.bekle ? ' disabled' : '') + '>' + (sifreForm.bekle ? 'Açılıyor…' : 'Aç') + '</button></div>' +
+      (sifreForm.hata ? '<div class="dk-sifre-hata" id="dk-sifre-hata" role="alert">' + esc(sifreForm.hata) + '</div>'
+        : '<div class="dk-sifre-not">Bu cihazda bir kez girmen yeterli.</div>') + '</form>';
+  }
+  /* Şifre girildi ya da yetkili hesapla giriş yapıldı: şifre bekleyen listeler yeniden alınır */
+  function sifreAcildi() {
+    Object.keys(liste).forEach(function (k) { if (liste[k].sifre) delete liste[k]; });
+    var kod = window._d8CurrentModalKod;
+    if (kod && !liste[kod]) { getir(kod, true); ciz(kod); }
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target.classList && e.target.classList.contains('dk-sifre-giris')) sifreForm.taslak = e.target.value;
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('dk-sifre-form')) return;
+    e.preventDefault();
+    if (sifreForm.bekle) return;
+    sifreForm = { taslak: e.target.querySelector('input').value, hata: '', bekle: true };
+    ciz(window._d8CurrentModalKod);
+    istek(API + '/giris', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sifre: sifreForm.taslak }) })
+      .then(function () { sifreForm = { taslak: '', hata: '', bekle: false }; sifreAcildi(); })
+      .catch(function (err) {
+        sifreForm = { taslak: '', hata: err.message, bekle: false };
+        ciz(window._d8CurrentModalKod);
+        var g = document.querySelector('#dk-kaynak .dk-sifre-giris'); if (g) g.focus();
+      });
+  });
 
   function haftalar(kod) { try { return (izlenceler[kod] && izlenceler[kod].haftalar) || []; } catch (e) { return []; } }
   function haftaSayisi(kod) { return haftalar(kod).length || 10; }
@@ -15423,7 +15461,7 @@ window.d8DersGunuKaydir=function(yumusak){
     /* Yetkili: kilitli dosyada kilidi açan küçük düğme */
     var kilit = ben.yukleyebilir && f.kilitli
       ? '<button type="button" class="dk-kilit' + (f.kilitli ? ' on' : '') + '" data-anahtar="' + esc(f.anahtar) + '" aria-pressed="' + !!f.kilitli + '" title="' +
-        (f.kilitli ? 'Kilitli · herkese açmak için dokun' : 'Herkese açık · kilitlemek için dokun') + '" aria-label="' + esc(f.ad) + ': kilitli">' + ikon('kilit') + '</button>'
+        (f.kilitli ? 'Kilitli · kilidi kaldırmak için dokun' : 'Açık · kilitlemek için dokun') + '" aria-label="' + esc(f.ad) + ': kilitli">' + ikon('kilit') + '</button>'
       : '';
     var kilitIsaret = f.kilitli ? '<span class="dk-kilitli-isaret" title="Kilitli: yalnız yetkili hesaplar açar">' + ikon('kilit') + '<span class="dk-sr">Kilitli</span></span>' : '';
     /* İndirme: açık dosyada doğrudan (?indir=1), kilitlide imzalı adresle (kod yoksa önce sorulur) */
@@ -15455,6 +15493,7 @@ window.d8DersGunuKaydir=function(yumusak){
     var n0 = sekmeDosyalari(kod, 'materyal').length;
     var h = '<div class="dk-sekmeler">' + ikon('klasor') + '<span class="dk-sekme on"><span class="dk-tam">Ders Materyalleri</span><span class="dk-kisa">Materyaller</span>' +
       (n0 ? '<small>' + n0 + '</small>' : '') + '</span></div>';
+    if (c.sifre) return h + sifreKutusu();
     if (ben.yukleyebilir) h += yuklemeAlani(kod);
     if (!c.dosyalar && !c.hata) return h + '<div class="dk-iskelet" role="status" aria-busy="true" aria-label="Kaynaklar yükleniyor">' + [58, 44, 66].map(function (w) {
       return '<div class="d8-sk-satir"><span class="d8-sk" style="width:38px;height:22px;border-radius:6px"></span><span class="d8-sk-sutun"><span class="d8-sk" style="width:' + w + '%"></span></span></div>';
@@ -15604,7 +15643,9 @@ window.d8DersGunuKaydir=function(yumusak){
     var gi = b.querySelector('.dk-ad-giris'), odakta = gi && document.activeElement === gi, imlec = gi ? [gi.selectionStart, gi.selectionEnd] : null;
     if (gi) adTaslak = gi.value;
     var yi = b.querySelector('.dk-yt-giris'), ytOdak = yi && document.activeElement === yi;
+    var si = b.querySelector('.dk-sifre-giris'), sOdak = si && document.activeElement === si;
     b.innerHTML = icerik(kod);
+    if (sOdak) { si = b.querySelector('.dk-sifre-giris'); if (si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); } }
     if (ytOdak) { yi = b.querySelector('.dk-yt-giris'); if (yi) { yi.focus(); yi.setSelectionRange(yi.value.length, yi.value.length); } }
     if (odakta) { var yg = b.querySelector('.dk-ad-giris'); if (yg) { yg.focus(); try { yg.setSelectionRange(imlec[0], imlec[1]); } catch (e) {} } }
     if (solacak[kod] && (liste[kod] || {}).dosyalar) {
@@ -15619,7 +15660,7 @@ window.d8DersGunuKaydir=function(yumusak){
     }
     /* "Kaynaklar"a gidiş: liste gelince (yukarıdaki içerik oturduktan sonra) bölüme in */
     var c = liste[kod];
-    if (window._dkKaydir === String(kod) && c && (c.dosyalar || c.hata) && !c.yukleniyor) {
+    if (window._dkKaydir === String(kod) && c && (c.dosyalar || c.hata || c.sifre) && !c.yukleniyor) {
       window._dkKaydir = null;
       setTimeout(function () { if (b.isConnected) kaydir(b); }, 60);
     }
@@ -15672,7 +15713,7 @@ window.d8DersGunuKaydir=function(yumusak){
       istek(API + '?anahtar=' + encodeURIComponent(ka) + '&kilitli=' + yeni, { method: 'PATCH' })
         .then(function (v) {
           var c = liste[kod]; if (c && c.dosyalar) c.dosyalar = c.dosyalar.map(function (f) { return f.anahtar === ka ? v.dosya : f; });
-          toast(yeni ? 'Dosya kilitlendi' : 'Dosya artık herkese açık'); ciz(kod);
+          toast(yeni ? 'Dosya kilitlendi' : 'Dosyanın kilidi kaldırıldı'); ciz(kod);
         })
         .catch(function (err) { toast('⚠️ Değiştirilemedi: ' + err.message); ciz(kod); });
       return;
@@ -15928,6 +15969,7 @@ window.d8DersGunuKaydir=function(yumusak){
 
   /* ---- Yönetim: yetkili hesaplar ve depo kullanımı (yalnız site sahibi) ---- */
   var yetkiliListe = null;
+  var sifreDeger;           /* undefined: yükleniyor, null: şifre yok */
   function yonetimCiz() {
     var kok = document.getElementById('d8-admin-controls');
     if (!kok) return;
@@ -15947,6 +15989,12 @@ window.d8DersGunuKaydir=function(yumusak){
       (kullanim ? '<div class="dk-kota' + (oran >= 0.95 ? ' dolu' : oran >= 0.8 ? ' uyari' : '') + '"><i style="width:' + Math.min(100, oran * 100).toFixed(1) + '%"></i></div>' +
         '<div class="dk-kota-yazi">' + esc(boyut(kullanim.boyut)) + ' / ' + esc(boyut(kullanim.sinir)) + ' · ' + kullanim.adet + ' dosya · sınır, ücretsiz 10 GB\'ın altında</div>'
         : '<div class="dk-kota-yazi">Hesaplanıyor…</div>') +
+      '<div class="profil-card-sublabel" style="margin-top:14px">Materyal şifresi</div>' +
+      '<form class="dk-yt-ekle dk-sifre-ayar"><input type="text" required minlength="6" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="En az 6 karakter" aria-label="Materyal şifresi" value="' + esc(sifreDeger || '') + '"' + (sifreDeger === undefined ? ' disabled' : '') + '>' +
+      '<button type="submit"' + (sifreDeger === undefined ? ' disabled' : '') + '>' + ikon('kilit') + 'Kaydet</button></form>' +
+      '<div class="dk-sifre-durum">' + (sifreDeger === undefined ? 'Yükleniyor…'
+        : sifreDeger ? 'Materyaller yalnız bu şifreyle açılır. Değiştirirsen herkes yenisini girer. <button type="button" class="dk-sifre-kaldir">Şifreyi kaldır</button>'
+        : 'Şifre yok: materyalleri şu an herkes görebiliyor.') + '</div>' +
       '<div class="profil-card-sublabel" style="margin-top:14px">Dosya ekleyip silebilen hesaplar</div>' +
       '<ul class="dk-yetkili">' +
       '<li><span>' + ikon('kilit') + 'Sen (site sahibi)</span></li>' +
@@ -15959,8 +16007,31 @@ window.d8DersGunuKaydir=function(yumusak){
   }
   function yonetimGetir() {
     istek(API + '/yetkililer').then(function (v) { yetkiliListe = v.epostalar || []; yonetimCiz(); }).catch(function (e) { toast('⚠️ Yetkililer alınamadı: ' + e.message); });
+    istek(API + '/sifre').then(function (v) { sifreDeger = v.sifre || null; yonetimCiz(); }).catch(function (e) { toast('⚠️ Materyal şifresi alınamadı: ' + e.message); });
     kullanimGetir();
   }
+  function sifreKaydet(sifre) {
+    return istek(API + '/sifre', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sifre: sifre }) })
+      .then(function (v) { sifreDeger = v.sifre || null; yonetimCiz(); toast(sifreDeger ? 'Materyal şifresi kaydedildi' : 'Şifre kaldırıldı, materyaller herkese açık'); })
+      .catch(function (e) { toast('⚠️ Kaydedilemedi: ' + e.message); });
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f.classList || !f.classList.contains('dk-sifre-ayar')) return;
+    e.preventDefault();
+    sifreKaydet(f.querySelector('input').value.trim());
+  });
+  /* Kaldırma: ilk dokunuş sorar, ikincisi kaldırır */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('.dk-sifre-kaldir');
+    if (!t) return;
+    if (!t.classList.contains('dk-emin')) {
+      t.classList.add('dk-emin'); t.textContent = 'Herkese açılsın mı? Tekrar dokun';
+      setTimeout(function () { if (t.isConnected) { t.classList.remove('dk-emin'); t.textContent = 'Şifreyi kaldır'; } }, 3500);
+      return;
+    }
+    sifreKaydet(null);
+  });
   function yetkiliKaydet(yeni) {
     return istek(API + '/yetkililer', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epostalar: yeni }) })
       .then(function (v) { yetkiliListe = v.epostalar; yonetimCiz(); })
@@ -15968,7 +16039,7 @@ window.d8DersGunuKaydir=function(yumusak){
   }
   document.addEventListener('submit', function (e) {
     var f = e.target;
-    if (!f.classList || !f.classList.contains('dk-yt-ekle')) return;
+    if (!f.classList || !f.classList.contains('dk-yt-ekle') || f.classList.contains('dk-sifre-ayar')) return;
     e.preventDefault();
     var v = f.querySelector('input').value.trim().toLowerCase();
     if (!v) return;

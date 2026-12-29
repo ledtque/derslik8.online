@@ -294,6 +294,52 @@ console.log('Eski okumalar ve sınıf kodu temizliği');
   denetle(!!(await env.KAYNAK.head(kitap.anahtar)), 'materyaller silinmez');
 }
 
+console.log('Materyal şifresi');
+{
+  const J = { 'Content-Type': 'application/json' };
+  const yaz = (sifre, h = sahip) => istek('/api/kaynak/sifre', { method: 'PUT', headers: { ...h, ...J }, body: JSON.stringify({ sifre }) });
+  const giris = (sifre, ip = '1.1.1.1') => istek('/api/kaynak/giris', { method: 'POST', headers: { ...J, 'CF-Connecting-IP': ip }, body: JSON.stringify({ sifre }) });
+  const cerez = (y) => (y.headers.get('Set-Cookie') || '').split(';')[0];
+  const f = (await (await yukle(sahip, '101', 'materyal', 'Gizli.pdf')).json()).dosya;
+  denetle((await istek(f.url)).status === 200, 'şifre yokken materyal herkese açık');
+  denetle((await yaz('Işık 2026', await yetki('ogrenci@ornek.com'))).status === 403 && (await yaz('Işık 2026', {})).status === 401, 'şifreyi yalnız sahip belirler');
+  denetle((await yaz('kisa')).status === 400 && (await yaz('')).status === 400 && (await yaz(undefined)).status === 400, 'kısa, boş ya da eksik şifre reddedilir');
+  r = await yaz('Işık 2026');
+  denetle(r.status === 200 && /^__Host-/.test(cerez(r)) && /; Secure; HttpOnly; SameSite=Lax$/.test(r.headers.get('Set-Cookie')), 'sahip şifreyi belirler, çerez HttpOnly ve Secure');
+  r = await istek('/api/kaynak?ders=101');
+  b = await r.json();
+  denetle(r.status === 401 && b.sifreGerekli === true && !b.dosyalar, 'şifresiz liste (dosya adları dahil) verilmez');
+  denetle((await istek(f.url)).status === 403 && (await istek(f.url, { method: 'HEAD' })).status === 403 && (await istek(f.url + '?indir=1', { headers: { Range: 'bytes=0-3' } })).status === 403, 'şifresiz dosya adresi açılmaz');
+  denetle((await istek('/api/kaynak/sifre')).status === 401 && (await istek('/api/kaynak/sifre', { headers: await yetki('ogrenci@ornek.com') })).status === 403, 'şifreyi sahipten başkası okuyamaz');
+  denetle((await (await istek('/api/kaynak/sifre', { headers: sahip })).json()).sifre === 'Işık 2026', 'sahip kayıtlı şifreyi görür');
+  denetle((await istek('/api/kaynak?ders=101', { headers: await yetki('ogrenci@ornek.com') })).status === 401, 'yetkisiz Google hesabı şifre yerine geçmez');
+  r = await giris('yanlış şifre');
+  denetle(r.status === 403 && !cerez(r), 'yanlış şifre çerez vermez');
+  r = await giris(' ışık 2026 ');
+  const c = cerez(r);
+  denetle(r.status === 200 && c, 'doğru şifre (harf büyüklüğü ve kenar boşluğu fark etmez) çerez verir');
+  r = await istek('/api/kaynak?ders=101', { headers: { Cookie: 'x=1; ' + c } });
+  denetle(r.status === 200 && r.headers.get('Cache-Control') === 'private, no-store' && (await r.json()).dosyalar.some((d) => d.anahtar === f.anahtar), 'çerezle liste gelir, önbelleğe yazılmaz');
+  r = await istek(f.url, { headers: { Cookie: c } });
+  denetle(r.status === 200 && r.headers.get('Cache-Control') === 'private, no-cache', 'çerezle dosya açılır, ortak önbelleğe girmez');
+  const p = c.split('.');
+  denetle((await istek(f.url, { headers: { Cookie: p[0] + '.' + (Number(p[1]) + 9) + '.' + p[2] } })).status === 403, 'süresi değiştirilmiş çerez reddedilir');
+  r = await istek('/api/kaynak?ders=101', { headers: sahip });
+  denetle(r.status === 200 && (await istek(f.url, { headers: { Cookie: cerez(r) } })).status === 200, 'yetkili şifre girmeden listeyi ve dosyayı açar');
+  denetle((await istek('/api/havuz')).status === 200, 'dosya havuzu şifreden etkilenmez');
+  await yaz('Yeni Sifre 27');
+  denetle((await istek(f.url, { headers: { Cookie: c } })).status === 403, 'şifre değişince eski çerez düşer');
+  for (let i = 0; i < 20; i++) await giris('tahmin' + i, '9.9.9.9');
+  denetle((await giris('Yeni Sifre 27', '9.9.9.9')).status === 429 && (await giris('Yeni Sifre 27', '2.2.2.2')).status === 200, 'çok yanlış deneme yapan adres bekletilir, başkası etkilenmez');
+  const kayit = env.KAYNAK.n.get('ayar/materyal-sifresi.json'), veri = kayit.veri;
+  kayit.veri = new TextEncoder().encode('{}');
+  const log = console.error; console.error = () => {};
+  denetle((await istek(f.url)).status === 500 && (await istek('/api/kaynak?ders=101')).status === 500, 'şifre kaydı bozulursa materyaller açığa çıkmaz');
+  console.error = log; kayit.veri = veri;
+  denetle((await yaz(null)).status === 200 && (await istek(f.url)).status === 200, 'şifre kaldırılınca materyaller yeniden açık');
+  await istek('/api/kaynak?anahtar=' + encodeURIComponent(f.anahtar), { method: 'DELETE', headers: sahip });
+}
+
 console.log('Depo sınırı');
 {
   const k = await istek('/api/kaynak/kullanim', { headers: sahip });
