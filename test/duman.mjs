@@ -215,6 +215,7 @@ async function sekmeler(pg, mobil) {
     denetle(/\?indir=1$/.test(indirA), 'her dosyada indirme düğmesi var');
     denetle(await pg.evaluate(() => !/Ara|Oca|Şub/.test(document.querySelector('#dk-kaynak .dk-dosya .dk-bilgi').textContent)), 'satırda tarih yok, yalnız boyut');
     denetle(await pg.evaluate(() => !document.querySelector('#dk-kaynak .dk-bos-hafta')), 'öğrenci boş haftaları görmüyor');
+    denetle(!(await pg.$('#dk-hafta-90')), 'boş M. Nazlıoğlu Notu başlığını öğrenci görmüyor');
     denetle(!(await pg.isVisible('#dk-kaynak .dk-yukle')) && !(await pg.isVisible('#dk-kaynak .dk-sil')), 'öğrenci yükleme/silme düğmesi görmüyor');
     denetle(await pg.evaluate(() => !document.querySelector('#modal a[href*="drive.google.com"]')), 'ders penceresinde Drive bağlantısı yok');
     denetle(await pg.evaluate(() => {
@@ -303,10 +304,11 @@ async function sekmeler(pg, mobil) {
     await pg.waitForFunction(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya .dk-ad')].some((x) => x.textContent === 'Makale – Öğrenme.pdf'), null, { timeout: 5000 }).catch(() => {});
     const adlar = await kaynaklar(pg);
     denetle(adlar.includes('Makale – Öğrenme.pdf'), 'yüklenen dosya listeye eklendi');
-    denetle(await pg.evaluate(() => { const w = [...document.querySelectorAll('#dk-kaynak .dk-hafta')].map((x) => Number(x.dataset.hafta)); return w[0] === 0 && w[1] === 1 && w.join() === [...w].sort((a, b) => a - b).join(); }), 'haftalar Genel\'den sonra 1. haftadan sonuncuya sıralanıyor');
+    denetle(await pg.evaluate(() => { const w = [...document.querySelectorAll('#dk-kaynak .dk-hafta')].map((x) => Number(x.dataset.hafta)); const h = w.slice(1); return w[0] === 90 && h[0] === 0 && h[1] === 1 && h.join() === [...h].sort((a, b) => a - b).join(); }), 'en üstte M. Nazlıoğlu Notu, sonra Genel ve sırayla haftalar');
+    denetle(await pg.isVisible('#dk-hafta-90') && !(await pg.isVisible('#dk-hafta-7')) && /^M\. Nazlıoğlu Notu/.test(await pg.textContent('#dk-hafta-90')), 'M. Nazlıoğlu Notu başlığı boşken de yetkiliye görünüyor');
     const altinda = (w, ad) => pg.evaluate(([w, ad]) => { let x = document.getElementById('dk-hafta-' + w); while ((x = x && x.nextElementSibling) && !x.classList.contains('dk-hafta')) if (x.textContent.includes(ad)) return true; return false; }, [w, ad]);
     denetle(await altinda(0, 'Makale – Öğrenme.pdf'), 'hafta seçmeden yüklenen dosya Genel\'e düşüyor');
-    denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-hafta[data-hafta]').length === 1 + izlenceler['101'].haftalar.length), 'yetkiliye bütün haftalar bırakma yeri olarak görünüyor');
+    denetle(await pg.evaluate(() => document.querySelectorAll('#dk-kaynak .dk-hafta[data-hafta]').length === 2 + izlenceler['101'].haftalar.length), 'yetkiliye bütün haftalar bırakma yeri olarak görünüyor');
     // Satırı sürükleyip 4. haftanın başlığına bırak
     const tasi = await pg.evaluateHandle(() => new DataTransfer());
     const satir = pg.locator('#dk-kaynak li.dk-dosya', { hasText: 'Makale – Öğrenme.pdf' });
@@ -321,6 +323,11 @@ async function sekmeler(pg, mobil) {
     for (const ev of ['dragenter', 'dragover', 'drop']) await pg.dispatchEvent('#dk-hafta-3', ev, { dataTransfer: dosyaDT });
     await pg.waitForFunction(() => { const h = document.getElementById('dk-hafta-3'); return h && /Hafta3 notu/.test(h.nextElementSibling ? h.nextElementSibling.textContent : ''); }, null, { timeout: 5000 }).catch(() => {});
     denetle(await altinda(3, 'Hafta3 notu.pdf'), 'haftanın başlığına bırakılan dosya o haftaya yükleniyor');
+    const notDT = await pg.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['%PDF not'], 'Final notu.pdf', { type: 'application/pdf' })); return d; });
+    for (const ev of ['dragenter', 'dragover', 'drop']) await pg.dispatchEvent('#dk-hafta-90', ev, { dataTransfer: notDT });
+    await pg.waitForFunction(() => { const h = document.getElementById('dk-hafta-90'); return h && /Final notu/.test(h.nextElementSibling ? h.nextElementSibling.textContent : ''); }, null, { timeout: 5000 }).catch(() => {});
+    denetle(await altinda(90, 'Final notu.pdf'), 'başlığa bırakılan dosya M. Nazlıoğlu Notu\'na yükleniyor');
+    if (process.env.NOT_RESIM) { await pg.waitForTimeout(3000); await pg.locator('#dk-kaynak').screenshot({ path: process.env.NOT_RESIM }); }
     const href = await pg.evaluate(() => [...document.querySelectorAll('#dk-kaynak .dk-dosya a')].find((a) => /Makale/.test(a.textContent)).getAttribute('href'));
     const acilis = await pg.evaluate(async (h) => { const r = await fetch(h); return r.status + ' ' + r.headers.get('content-type') + ' ' + (await r.text()); }, href);
     denetle(acilis === '200 application/pdf %PDF-1.4 makale', 'yüklenen dosya açılıyor');

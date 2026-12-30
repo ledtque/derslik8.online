@@ -38,6 +38,10 @@ const KIMLIK = /^[0-9a-z]{8,40}$/;
 const YETKILI_ANAHTAR = 'ayar/yetkililer.json';
 const AD_UZUNLUK = 200;
 const EN_COK_HAFTA = 30;   // hafta 0 = belirli bir haftaya ait değil (genel)
+// Haftalar dışındaki özel bölüm (ara sınav ve final için toplu notlar); index.html'deki NOT_BOLUMU ile aynı
+const NOT_BOLUMU = 90;
+const NOT_BOLUMU_ADI = 'M. Nazlıoğlu Notu';
+const haftaGecerli = (s) => /^\d{1,2}$/.test(s) && (Number(s) <= EN_COK_HAFTA || Number(s) === NOT_BOLUMU);
 const ESKI_KOD_ANAHTAR = 'ayar/sinif-kodu.json';   // kaldırılan sınıf kodu: saatlik görevde silinir
 const GIZLI_ANAHTAR = 'ayar/gizli.json';
 const IMZA_OMRU = 10 * 60;              // kilitli dosya bağlantısı: 10 dakika
@@ -260,7 +264,7 @@ async function yukle(istek, env, url) {
   if (!TURLER.includes(tur)) throw new Hata(400, 'Geçersiz kaynak türü');
   if (!ad) throw new Hata(400, 'Dosya adı gerekli');
   const haftaYazi = url.searchParams.get('hafta') || '0';
-  if (!/^\d{1,2}$/.test(haftaYazi) || Number(haftaYazi) > EN_COK_HAFTA) throw new Hata(400, 'Geçersiz hafta');
+  if (!haftaGecerli(haftaYazi)) throw new Hata(400, 'Geçersiz hafta');
   const hafta = String(Number(haftaYazi));
   const kilitli = url.searchParams.get('kilitli') === '1' ? '1' : '0';
   const kitap = temizKitap(url.searchParams.get('kitap'));
@@ -352,7 +356,7 @@ async function guncelle(istek, env, url) {
   if (url.searchParams.has('kitap')) m.kitap = temizKitap(url.searchParams.get('kitap'));
   const hafta = url.searchParams.get('hafta');
   if (hafta != null) {
-    if (!/^\d{1,2}$/.test(hafta) || Number(hafta) > EN_COK_HAFTA) throw new Hata(400, 'Geçersiz hafta');
+    if (!haftaGecerli(hafta)) throw new Hata(400, 'Geçersiz hafta');
     m.hafta = String(Number(hafta));
   }
   // Yeni ad: indirilen dosya da bu adla iner (uzantı korunur)
@@ -848,7 +852,7 @@ async function dersliAd(env, ders, m, kimlik) {
   if (!dersAd) return ad;
   const temiz = (s) => String(s).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
   const hafta = haftaOku(m.hafta);
-  return [temiz(dersAd), hafta ? hafta + '. hafta' : '', ad].filter(Boolean).join(' - ');
+  return [temiz(dersAd), hafta === NOT_BOLUMU ? NOT_BOLUMU_ADI : hafta ? hafta + '. hafta' : '', ad].filter(Boolean).join(' - ');
 }
 // Ders adları (kod → ad) yayında dist/ders-adlari.json olarak durur (build.mjs yazar);
 // bir saat bellekte tutulur. Alınamazsa dosya yalnız kendi adıyla iner.
@@ -869,7 +873,7 @@ function temizKitap(k) {
 }
 function haftaOku(s) {
   const n = Number(s);
-  return Number.isInteger(n) && n >= 0 && n <= EN_COK_HAFTA ? n : 0;
+  return Number.isInteger(n) && n >= 0 && (n <= EN_COK_HAFTA || n === NOT_BOLUMU) ? n : 0;
 }
 function cozAd(s) {
   if (!s) return '';

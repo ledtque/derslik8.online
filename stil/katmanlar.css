@@ -1538,6 +1538,8 @@ a.dk-indir{text-decoration:none}
 .modal-section ul.dk-liste li.dk-hafta.dk-bos-hafta{display:none;opacity:.55}
 /* Boş haftalar yalnız sürükleme sırasında bırakma yeri olarak açılır */
 .dk-kaynak.dk-surukleniyor ul.dk-liste li.dk-hafta.dk-bos-hafta{display:flex}
+/* M. Nazlıoğlu Notu boşken de yetkiliye görünür: yılda birkaç kez kullanıldığı için yeri belli olsun */
+.modal-section ul.dk-liste li.dk-hafta.dk-bos-hafta.dk-not-bolumu{display:flex}
 .modal-section ul.dk-liste li.dk-hafta small{font-weight:500;font-size:10.5px;margin-left:2px;order:2}
 .modal-section ul.dk-liste li.dk-hafta.dk-hedef{opacity:1;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);padding-left:8px;padding-right:8px}
 .modal-section ul.dk-liste li.dk-hafta.dk-hedef::after{border-top-color:var(--accent)}

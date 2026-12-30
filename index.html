@@ -15421,6 +15421,10 @@ window.d8DersGunuKaydir=function(yumusak){
 
   function haftalar(kod) { try { return (izlenceler[kod] && izlenceler[kod].haftalar) || []; } catch (e) { return []; } }
   function haftaSayisi(kod) { return haftalar(kod).length || 10; }
+  /* Genel'in üstündeki özel bölüm: ara sınav ve final için toplu notlar (src/worker.js'teki NOT_BOLUMU ile aynı) */
+  var NOT_BOLUMU = 90;
+  function bolumAdi(w) { return w === NOT_BOLUMU ? 'M. Nazlıoğlu Notu' : w ? w + '. hafta' : 'Genel'; }
+  function tasindiYazisi(w) { return w === NOT_BOLUMU ? bolumAdi(w) + ' bölümüne taşındı' : w ? w + '. haftaya taşındı' : 'Genel\'e taşındı'; }
   function sekmeDosyalari(kod, k) {
     var s = SEKMELER.filter(function (x) { return x.k === k; })[0];
     return ((liste[kod] || {}).dosyalar || []).filter(function (f) { return s.turler.indexOf(f.tur) > -1; });
@@ -15472,13 +15476,13 @@ window.d8DersGunuKaydir=function(yumusak){
     var tasinir = ben.yukleyebilir && sekme === 'materyal' && f.tur !== 'okuma';
     var haftaSec = '';
     if (tasinir) {
-      var n = haftaSayisi(window._d8CurrentModalKod), o = '<option value="0"' + (!f.hafta ? ' selected' : '') + '>Genel</option>';
+      var n = haftaSayisi(window._d8CurrentModalKod), o = [NOT_BOLUMU, 0].map(function (w) { return '<option value="' + w + '"' + ((f.hafta || 0) === w ? ' selected' : '') + '>' + bolumAdi(w) + '</option>'; }).join('');
       for (var i = 1; i <= n; i++) o += '<option value="' + i + '"' + (f.hafta === i ? ' selected' : '') + '>' + i + '. hafta</option>';
       /* Dokunmatikte sürükleme yok: aynı seçicide bir üste / alta alma da var */
       var komsu = haftaKomsu(window._d8CurrentModalKod, f);
       var yon = (komsu.ust ? '<option value="ust">↑ Yukarı al</option>' : '') + (komsu.alt ? '<option value="alt">↓ Aşağı al</option>' : '');
       haftaSec = '<select class="dk-hafta-tasi" data-anahtar="' + esc(f.anahtar) + '" aria-label="' + esc(f.ad) + ': hafta ve sıra">' +
-        (yon ? '<optgroup label="Sıra">' + yon + '</optgroup><optgroup label="Hafta">' + o + '</optgroup>' : o) + '</select>';
+        (yon ? '<optgroup label="Sıra">' + yon + '</optgroup><optgroup label="Bölüm">' + o + '</optgroup>' : o) + '</select>';
     }
     return '<li class="dk-dosya' + (f.kilitli ? ' dk-kilitli' : '') + '"' + (tasinir ? ' draggable="true" data-anahtar="' + esc(f.anahtar) + '" title="Sıralamak için sürükle; başka haftaya da taşıyabilirsin"' : '') +
       '><a href="' + esc(f.url) + '" target="_blank" rel="noopener"' + (tasinir ? ' draggable="false"' : '') +
@@ -15506,21 +15510,21 @@ window.d8DersGunuKaydir=function(yumusak){
     if (sekme !== 'materyal' || (!yerlestir && g.every(function (f) { return !f.hafta; }))) {
       return h + '<ul class="dk-liste">' + g.map(function (f) { return dosyaSatiri(f); }).join('') + '</ul>';
     }
-    /* Materyaller: üstte "Genel" (haftaya bağlı olmayanlar; yeni yüklemeler buraya düşer), sonra izlencedeki
+    /* Materyaller: en üstte M. Nazlıoğlu Notu, altında "Genel" (haftaya bağlı olmayanlar; yeni yüklemeler buraya düşer), sonra izlencedeki
        sırayla 1. haftadan sonuncuya, araya soluk hafta çizgisi. Yetkiliye boş haftalar da bırakma yeri olarak görünür. */
     var konular = haftalar(kod);
     var gruplar = {};
     g.forEach(function (f) { (gruplar[f.hafta || 0] = gruplar[f.hafta || 0] || []).push(f); });
-    var sira = [0];
+    var sira = [NOT_BOLUMU, 0];
     for (var w0 = 1; w0 <= haftaSayisi(kod); w0++) sira.push(w0);
     Object.keys(gruplar).map(Number).sort(function (x, y) { return x - y; }).forEach(function (w) { if (sira.indexOf(w) < 0) sira.push(w); });
     h += '<ul class="dk-liste">';
     sira.forEach(function (w) {
       var fs = gruplar[w] || [];
       if (!fs.length && !yerlestir) return;
-      var konu = w ? konular[w - 1] : '';
-      h += '<li class="dk-hafta' + (fs.length ? '' : ' dk-bos-hafta') + '" id="dk-hafta-' + w + '" data-hafta="' + w + '" role="presentation"' + (konu ? ' title="' + esc(konu) + '"' : '') + '>' +
-        (w ? w + '. hafta' : 'Genel') + (yerlestir && !fs.length ? '<small>buraya bırak</small>' : '') + '</li>' +
+      var konu = w === NOT_BOLUMU ? 'Ara sınav ve final için toplu notlar' : w ? konular[w - 1] : '';
+      h += '<li class="dk-hafta' + (fs.length ? '' : ' dk-bos-hafta') + (w === NOT_BOLUMU ? ' dk-not-bolumu' : '') + '" id="dk-hafta-' + w + '" data-hafta="' + w + '" role="presentation"' + (konu ? ' title="' + esc(konu) + '"' : '') + '>' +
+        bolumAdi(w) + (yerlestir && !fs.length ? '<small>buraya bırak</small>' : '') + '</li>' +
         fs.map(function (f) { return dosyaSatiri(f); }).join('');
     });
     return h + '</ul>';
@@ -15533,7 +15537,7 @@ window.d8DersGunuKaydir=function(yumusak){
       (d >= 0.95 ? ' · yeni dosya için eski dosyaları sil' : '') + '</div>' : '';
     return '<div class="dk-yukle" data-kod="' + esc(kod) + '">' + not +
       secDugmesi(kod, y) + ytAlani() +
-      '<div class="dk-ipucu">ya da dosyaları sürükle; bir haftanın başlığına bırakırsan o haftaya yerleşir</div>' +
+      '<div class="dk-ipucu">ya da dosyaları sürükle; bir başlığın üstüne bırakırsan oraya yerleşir</div>' +
       (y.filter(function (u) { return !u.hata; }).length > 1 || y.some(function (u) { return u.hata; }) ? surecHtml(y) : '') +
       '</div>';
   }
@@ -15896,7 +15900,7 @@ window.d8DersGunuKaydir=function(yumusak){
     }).then(function () {
       return istek(API + '/sira?ders=' + encodeURIComponent(kod), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sira: sira }) });
     }).then(function () {
-      if (tasindi) toast(hafta ? hafta + '. haftaya taşındı' : 'Genel\'e taşındı');
+      if (tasindi) toast(tasindiYazisi(hafta));
       return fetch(yol, { cache: 'reload' }).catch(function () {});   /* sayfa yenilenince eski sıra önbellekten gelmesin */
     }).catch(function (err) { toast('⚠️ Sıralanamadı: ' + err.message); getir(kod, true); });
   }
@@ -15906,7 +15910,7 @@ window.d8DersGunuKaydir=function(yumusak){
     istek(API + '?anahtar=' + encodeURIComponent(anahtar) + '&hafta=' + hafta, { method: 'PATCH' })
       .then(function (v) {
         c.dosyalar = c.dosyalar.map(function (x) { return x.anahtar === anahtar ? v.dosya : x; });
-        toast(hafta ? hafta + '. haftaya taşındı' : 'Genel\'e taşındı'); ciz(kod);
+        toast(tasindiYazisi(hafta)); ciz(kod);
       })
       .catch(function (err) { toast('⚠️ Taşınamadı: ' + err.message); ciz(kod); });
   }
