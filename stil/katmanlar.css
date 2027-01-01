@@ -387,7 +387,7 @@ body.dark .tk,html.dark-pre body .tk{
 .tk-t-ders,.tk-t-donem{--c-bg:var(--ders-bg);--c-tx:var(--ders-tx);--c:var(--ders)}
 .tk-t-bit{--c-bg:var(--bit-bg);--c-tx:var(--bit-tx);--c:var(--bit)}
 .tk :focus-visible{outline:2px solid var(--navy);outline-offset:2px}
-.tk button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+:where(.tk) button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 
 /* Üst satır */
 .tk-ust{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:14px}
@@ -469,7 +469,7 @@ body.dark .tk-gun.bugun .tk-no{color:var(--bg)}
 }
 /* Yolculuk */
 .tk-yol-bas{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.tk-donem .tk-yol-bas h3{font-size:16px;font-weight:700;color:var(--text);margin:0}
+.tk-donem h3{font-size:16px;font-weight:700;color:var(--text);margin:0}
 .tk-yol-alt{font-size:12px;color:var(--muted);margin-top:3px}
 .tk-yol-pct{font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--navy);font-variant-numeric:tabular-nums;line-height:1}
 .tk-yol-ipucu{font-size:12px;color:var(--muted);margin:14px 0 8px}
@@ -516,7 +516,7 @@ button.tk-ditem:hover{border-color:var(--navy)}
 .tk-bosmsg{font-size:13px;color:var(--muted);padding:12px 0 6px;border-top:1px solid var(--border);margin:0}
 .tk-sonraki{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 10px;padding:9px 11px;border:1px solid var(--border);border-radius:12px;background:var(--bg);font-size:12px;font-weight:600;text-align:left;cursor:pointer}
 .tk-sonraki:hover{border-color:var(--navy);color:var(--navy)}
-.tk-yak h3{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 8px}
+.tk-yak h3{font-size:16px;font-weight:700;color:var(--text);margin:0 0 10px}
 .tk-yrow{display:flex;width:100%;align-items:center;gap:10px;padding:9px 0;border:0;border-top:1px solid var(--border);background:transparent;text-align:left;cursor:pointer}
 .tk-yrow:hover strong{color:var(--navy)}
 .tk-yrow i{width:8px;height:8px;border-radius:50%;background:var(--c);flex-shrink:0}
@@ -540,7 +540,6 @@ button.tk-ditem:hover{border-color:var(--navy)}
 
 /* Dönem kartları */
 .tk-donem{margin-top:16px;padding:18px 18px 16px}
-.tk-donem h3{font-size:13px;font-weight:700;color:var(--muted);margin:0}
 .tk-dlist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @container tk (max-width:620px){.tk-dlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tk-ditem{padding:10px 12px;border-radius:12px;border:1px solid var(--border);position:relative}
