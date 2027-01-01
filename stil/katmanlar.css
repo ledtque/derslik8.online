@@ -1291,6 +1291,8 @@ html:not([data-tema="guz"]):not([data-tema="kis"]) .header .header-liquid-mask .
 /* Klavyeyle gezen kullanıcı için "İçeriğe atla": yalnız odaklanınca görünür. */
 .d8-atla{position:fixed;top:10px;left:10px;z-index:10000;padding:10px 16px;border-radius:12px;background:var(--navy);color:#fff;font-weight:700;font-size:14px;text-decoration:none;box-shadow:var(--shadow-lg);transform:translateY(-200%);opacity:0;transition:transform .2s ease,opacity .2s ease}
 .d8-atla:focus-visible{transform:none;opacity:1;outline:2px solid #fff;outline-offset:2px}
+/* Yalnız "İçeriğe atla" hedefi; tıklanınca bütün sayfayı çerçevelemesin */
+.desktop-content[tabindex="-1"]:focus-visible{outline:none}
 @media (prefers-reduced-motion:reduce){.d8-atla{transition:none}}
 
 /* ════════════════ uwufufu-panel ════════════════ */
