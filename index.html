@@ -13317,14 +13317,6 @@ onAuthStateChanged(auth, async function(user){
           if (sonG) bc += ' son' + (ev.e > g ? ' dev2' : '');
           if (ilkG){
             var sp = fark(ev._a, ev._b) + 1;
-            /* Kısa etkinliklerde yazı, aynı satırdaki boş günlere taşabilsin */
-            for (var x = 1; x <= 2 && ayni(ev._b, ev.e); x++){
-              var gx = ekle(ev._b, x);
-              if (gx > we) break;
-              var dolu = hev.some(function(o){ return o !== ev && o._l === ev._l && o._a <= gx && gx <= o._b; });
-              if (dolu) break;
-              sp++;
-            }
             if (sp === 1) bc += ' dar';
             h += '<span class="' + bc + '" aria-hidden="true"><em style="--sp:' + sp + '">' + (ev.e < BUGUN ? '<b class="tk-tik">✓</b>' : '') + '<span class="u">' + esc(ev.ad) + '</span><span class="k">' + esc(ev.k) + '</span></em></span>';
           } else {

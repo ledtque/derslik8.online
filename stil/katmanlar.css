@@ -446,6 +446,7 @@ body.dark .tk-gun.bugun .tk-no{color:var(--bg)}
 .tk-bos{display:block;height:20px}
 .tk-fazla{font-size:11px;color:var(--muted);padding-left:9px;font-weight:600;line-height:16px}
 .tk-bar em .k{display:none}
+.tk-bar.dar em{padding:0 2px 0 7px}
 .tk-bar.dar em .u{display:none}
 .tk-bar.dar em .k{display:inline}
 @container (max-width:520px){
@@ -461,7 +462,8 @@ body.dark .tk-gun.bugun .tk-no{color:var(--bg)}
   .tk-bar em .u{display:none}
   .tk-bar em .k{display:inline}
   .tk-bar.dar{height:auto;min-height:16px}
-  .tk-bar.dar em{position:relative;height:auto;white-space:normal;line-height:1.15;padding:2px 2px 2px 5px;width:auto;word-break:break-word;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .tk-bar.dar em{position:relative;height:auto;white-space:normal;line-height:1.15;padding:2px 0 2px 4px;width:auto;overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .tk-bar.dar .tk-tik{display:none}
   .tk-gun.gecmis .tk-bar{opacity:.75}
   .tk-fazla{font-size:11px;line-height:12px;padding-left:4px}
 }
