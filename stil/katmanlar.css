@@ -1088,8 +1088,14 @@ html.d8-arka .ci.current-lesson::before,html.d8-arka .d8-announce-dot{animation-
 .staj-hafta-notu{display:flex;align-items:center;gap:6px;margin:0 2px 8px;font-size:13px;font-weight:700;color:var(--navy)}
 .staj-hafta-notu .d8-si{width:15px;height:15px}
 /* Bugünün satırı masaüstünde de temanın ana renginde (ayrı yeşil yok) */
-#panel-program tr.staj-tr-bugun .td-gun{box-shadow:inset 3px 0 0 var(--navy)!important;border-left-color:var(--navy);background:color-mix(in srgb,var(--navy) 7%,var(--white))!important}
-#panel-program tr.staj-tr-bugun .td-gun .staj-gl-bugun{color:var(--navy)!important;font-weight:700}
+/* Bugünün gün hücresi sınav ve staj tablolarında da ders programındaki gibi dolu görünür */
+html{--bugun-zemin:linear-gradient(135deg,var(--navy),var(--navy2))}
+html[data-tema="guz"]{--bugun-zemin:linear-gradient(135deg,#9A3412,#C2410C)}
+html[data-tema="kis"]{--bugun-zemin:linear-gradient(135deg,#1E3A8A,#2563EB)}
+html:not([data-tema="guz"]):not([data-tema="kis"]) body.dark{--bugun-zemin:linear-gradient(135deg,#0B5E73,#0E7490)}
+html body tr.sv-bugun.sv-bugun td.td-gun.td-gun,html body #panel-program tr.staj-tr-bugun td.td-gun{background:var(--bugun-zemin)!important;color:#fff!important}
+html body tr.sv-bugun td.td-gun :is(.gl,.sv-gun-et),html body #panel-program tr.staj-tr-bugun td.td-gun .gl{color:rgba(255,255,255,.82)!important}
+html body tr.sv-bugun td.td-gun .sv-gun-et,html body #panel-program tr.staj-tr-bugun td.td-gun .staj-gl-bugun{color:#fff!important;font-weight:700}
 #panel-program tr.staj-tr-bugun td.td-cell{background:color-mix(in srgb,var(--navy) 3%,transparent)}
 
 /* Telefonda alt sayaç tek satır: başlık ve ad yan yana, kalan süre yanında, çubuk kenarda */
