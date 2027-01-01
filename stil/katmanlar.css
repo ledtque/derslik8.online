@@ -695,6 +695,14 @@ body.dark .nb-cip.tatil{color:#C9BBFF}
 #dsb-canli #di-pill .dip-name{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
 #dsb-canli #di-pill .dip-timer-wrap{grid-area:sure;text-align:right}
 #dsb-canli #di-pill .dip-badge{grid-area:rozet;justify-self:end}
+/* Ders/sınav kartı: ad tam genişlikte, kalan süre altında büyük (saat görünümü kendi düzenini korur) */
+#dsb-canli #di-pill:not(.di-pill-saat) .dip-row{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ikon etiket etiket" "ad ad ad" "sure sure rozet";gap:8px 6px}
+#dsb-canli #di-pill:not(.di-pill-saat) .dip-body{display:contents}
+#dsb-canli #di-pill:not(.di-pill-saat) .dip-label{grid-area:etiket;margin:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dsb-canli #di-pill:not(.di-pill-saat) .dip-name{grid-area:ad;max-width:none;font-size:14px;-webkit-line-clamp:3}
+#dsb-canli #di-pill:not(.di-pill-saat) .dip-timer-wrap{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:7px}
+#dsb-canli #di-pill:not(.di-pill-saat) .dip-timer{font-size:24px;letter-spacing:0}
+#dsb-canli #di-pill:not(.di-pill-saat) .dip-timer-label{font-size:12px}
 #dsb-canli #di-pill .dip-progress-wrap{margin:11px -14px 0;padding:0}
 #dsb-canli #di-pill .dip-lock-note{margin:0;padding:7px 14px 9px;opacity:1;color:var(--muted);white-space:normal}
 #dsb-canli #di-pill .dip-lock-note.aktif{color:#b91c1c}

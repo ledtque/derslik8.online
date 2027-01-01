@@ -2156,11 +2156,7 @@ function _diSinavFmt(sec){
   return h>0?(p2(h)+':'+p2(m)+':'+p2(v)):(p2(m)+':'+p2(v));
 }
 /* Ders haftasindaki sinavda sira numarasi yazilmaz (ders saatiyle karismasin) */
-function _diSinavBaslik(no,ad){return (_diDersHaftasi(new Date())?'':no+'. S\u0131nav \u00b7 ')+_diSinavKisaAd(ad);}
-function _diSinavKisaAd(ad){
-  if(!ad)return '';
-  return ad.length>34?ad.slice(0,32).trim()+'\u2026':ad;
-}
+function _diSinavBaslik(no,ad){return (_diDersHaftasi(new Date())?'':no+'. S\u0131nav \u00b7 ')+(ad||'');}
 /* Salondan cikilamayan bolumler. Sure sabit degil, sinav uzunluguna gore
    oranlanir; kural degisirse sadece D8_SINAV_KILIT guncellenir. */
 var D8_SINAV_KILIT={ilkDk:15,sonDk:5};
@@ -2275,23 +2271,13 @@ function _diTickSinavYedek(pill,now){
       var hedef=new Date(sn.gun.dateStr+'T'+sn.bas+':00');
       var kalanSn=Math.max(0,Math.round((hedef-now)/1000));
       _diKonumla(pill);
-      _diSinavCiz(pill,'di-pill-break','\u23f3','S\u0131radaki s\u0131nav',sn.no+'. S\u0131nav \u00b7 '+_diSinavKisaAd(sn.ders.ad),_diSinavFmt(kalanSn),'Ba\u015flamaya',D8.tarihKisa(sn.gun.dateStr),null);
+      _diSinavCiz(pill,'di-pill-break','\u23f3','S\u0131radaki s\u0131nav',sn.no+'. S\u0131nav \u00b7 '+(sn.ders.ad||''),_diSinavFmt(kalanSn),'Ba\u015flamaya',D8.tarihKisa(sn.gun.dateStr),null);
       return true;
     }
   }
   return false;
 }
-const pillShortNames={'209':'TYMM İngilizce Öğr. Programı Okuryazarlığı','210':'Okul Dışı Öğrenme ve Teknoloji','207':'Türk Eğitim Düşüncesinde Liderler','205':'İnsanın Varlık Tasavvuru','204':'Dijital İçerik ve Materyal','211':'Kültür ve Sanat Uygulamaları II'};
 /* Uzun ders adlarini kelime ortasindan kesmeden kisaltir */
-function _diKisaAd(kod,ad){
-  if(pillShortNames[kod])return pillShortNames[kod];
-  ad=ad||'';
-  if(ad.length<=34)return ad;
-  var kes=ad.slice(0,33);
-  var bosluk=kes.lastIndexOf(' ');
-  if(bosluk>18)kes=kes.slice(0,bosluk);
-  return kes.replace(/[\s,;:.\u2013-]+$/,'')+'\u2026';
-}
 /* Ders saati yuvalari: programda ders olsun ya da olmasin (bos saat, tum gun
    dersi, programi henuz girilmemis donem) hafta ici her gun cizelgedeki tum
    ders saatleri boyunca zamanlayici calisir. Ders adi varsa programdan alinir. */
@@ -2319,7 +2305,7 @@ function _diYuvaDurumu(now){
 function _diYuvaAdi(kod){
   if(!kod)return 'Boş ders saati';
   var info=(typeof izlenceler!=='undefined')?izlenceler[kod]:null;
-  return _diKisaAd(kod,info?info.ad:((window.D8&&D8.ad)?D8.ad(kod):String(kod)));
+  return info?info.ad:((window.D8&&D8.ad)?D8.ad(kod):String(kod));   /* dar yerde CSS kısaltır */
 }
 function diTick(){
   var pill=document.getElementById('di-pill');
