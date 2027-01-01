@@ -512,7 +512,7 @@ button.tk-ditem:hover{border-color:var(--navy)}
 .tk-etk-meta{font-size:12px;color:var(--muted);margin-top:3px}
 .tk-etk p{font-size:12px;line-height:1.55;color:var(--text);opacity:.8;margin:6px 0 0}
 .tk-rozet{font-size:12px;font-weight:600;padding:3px 8px;border-radius:16px;background:var(--bg);color:var(--muted);white-space:nowrap;flex-shrink:0}
-.tk-rozet.canli{background:var(--c-bg);color:var(--c-tx)}
+.tk-rozet.canli{background:color-mix(in srgb,var(--navy) 11%,transparent);color:var(--navy)}
 .tk-bosmsg{font-size:13px;color:var(--muted);padding:12px 0 6px;border-top:1px solid var(--border);margin:0}
 .tk-sonraki{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 10px;padding:9px 11px;border:1px solid var(--border);border-radius:12px;background:var(--bg);font-size:12px;font-weight:600;text-align:left;cursor:pointer}
 .tk-sonraki:hover{border-color:var(--navy);color:var(--navy)}
