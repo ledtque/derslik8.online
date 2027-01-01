@@ -415,15 +415,18 @@ button.dp-sdeg.on{border:1px solid transparent;color:var(--navy);background:colo
 .legend.dp-liste .leg>div:nth-child(2){flex:1;min-width:0}
 .legend.dp-liste .leg-dot{align-self:center}
 .dp-lp{display:grid;grid-template-columns:96px 38px 168px;align-items:center;gap:8px;flex:none}
+/* Hiçbir derste sınav etiketi yoksa onun sütunu boş yer tutmasın */
+.legend.dp-liste:not(:has(.dp-lp-s)) .dp-lp{grid-template-columns:96px 38px}
+.legend.dp-liste:not(:has(.dp-lp-s)) .dp-lp-ss{display:none}
 .dp-lp-ss{display:flex;gap:6px}
 .dp-lp-bar{width:96px;height:6px;border-radius:3px;background:var(--border);overflow:hidden}
 .dp-lp-bar i{display:block;height:100%;background:var(--navy);border-radius:3px}
 .dp-lp.bitti .dp-lp-bar i{background:#059669}
-.dp-lp-n{min-width:34px;font-size:11.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.dp-lp-n{min-width:34px;text-align:right;font-size:11.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .dp-lp-s{min-width:78px;text-align:center;box-sizing:border-box;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted);white-space:nowrap}
 .dp-lp-s.ok{background:#D8F5EC;border-color:#6EE7B7;color:#0D6B50}
 body.dark .dp-lp-s.ok{background:#052A1C;border-color:#065F46;color:#60D0A0}
-@media(max-width:600px){.legend.dp-liste .leg{flex-wrap:wrap}.dp-lp{flex-basis:100%;padding-left:19px;margin-top:5px;grid-template-columns:1fr 38px 160px}.dp-lp-bar{width:auto}.dp-lp-s{min-width:76px;padding:2px 4px}}
+@media(max-width:600px){.legend.dp-liste .leg{flex-wrap:wrap}.dp-lp{flex-basis:100%;padding-left:19px;margin-top:5px;grid-template-columns:1fr 38px 160px}.dp-lp-bar{width:auto}.dp-lp-s{min-width:76px;padding:2px 4px}.legend.dp-liste:not(:has(.dp-lp-s)) .dp-lp{grid-template-columns:1fr 38px}}
 /* İzlence: pencerenin altında önceki / sonraki ders (sade metin bağlantıları) */
 .dp-gez-alt{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:10px 20px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--white);flex:none}
 .dp-gez-alt button{min-width:0;display:flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;cursor:pointer;color:var(--muted);font:600 12.5px/1.3 Sora,system-ui,sans-serif}
