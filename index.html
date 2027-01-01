@@ -13395,42 +13395,33 @@ onAuthStateChanged(auth, async function(user){
     function kapandi(d){ return BUGUN > d.e || !!(window.D8 && typeof window.D8.donemKapandi === 'function' && window.D8.donemKapandi(d.m)); }
     var biten = D.filter(kapandi).length;
     var secili = window._d8DonemMode || 'd3';
-    var A = D[0].s, B = ekle(D[D.length-1].e, 1), top = B - A;
-    function yuzde(x){ return Math.max(0, Math.min(100, (x - A) / top * 100)); }
 
     var pi = null;
     try { if (window.D8 && typeof window.D8.programIlerleme === 'function') pi = window.D8.programIlerleme(); } catch (e) {}
     var progYuzde = pi ? pi.yuzde : Math.round(biten / 4 * 100);
-    var alt = biten === 4 ? 'Program tamamlandı' : biten + ' / 4 dönem tamamlandı' + (pi && pi.kalan ? ', programın bitmesine ' + pi.kalan + ' gün' : '');
+    /* Son dönem sürerken kalan gün zaten IV. Dönem kartında yazar */
+    var son = D[D.length - 1], sonDonem = BUGUN >= son.s && !kapandi(son);
+    var alt = biten === 4 ? 'Program tamamlandı' : biten + ' / 4 dönem tamamlandı' + (pi && pi.kalan && !sonDonem ? ', programın bitmesine ' + pi.kalan + ' gün' : '');
     var h = '<section class="tk-kart tk-donem" id="tk-yolculuk"><div class="tk-yol-bas"><div><h3>Yolculuk</h3><div class="tk-yol-alt">' + alt + '</div></div>' +
             '<div class="tk-yol-pct" title="Programın geçen süresi">%' + progYuzde + '</div></div>';
 
-    h += '<div class="tk-cizgi" aria-hidden="true">';
+    /* Her dönemin ilerlemesi kendi kartında; çubuk ile kart ayrı ölçeklerde çizilmez */
+    var acik = D.filter(function(d){ return d.m === secili; })[0];
+    h += '<div class="tk-yol-ipucu">Ders programında ' + (acik ? acik.ad + ' açık. Değiştirmek için başka bir döneme dokun.' : 'görmek istediğin döneme dokun.') + '</div>' +
+         '<div class="tk-dlist" role="group" aria-label="Ders programında gösterilecek dönem">';
     D.forEach(function(d){
-      var l = yuzde(d.s), w = yuzde(ekle(d.e, 1)) - l;
-      var dolu = kapandi(d) ? 100 : (BUGUN < d.s ? 0 : (BUGUN - d.s) / (ekle(d.e, 1) - d.s) * 100);
-      h += '<span class="tk-dseg tk-t-' + d.tur + '" style="left:' + l.toFixed(2) + '%;width:' + w.toFixed(2) + '%"><u style="width:' + dolu.toFixed(1) + '%"></u></span>';
-    });
-    if (BUGUN >= A && BUGUN < B){
-      var p = yuzde(BUGUN);
-      var arada = !D.some(function(d){ return BUGUN >= d.s && BUGUN <= d.e && !kapandi(d); });
-      h += '<span class="tk-simdi' + (p > 88 ? ' sag' : (p < 12 ? ' sol' : '')) + '" style="left:' + p.toFixed(2) + '%"><span>' + (arada ? 'Bugün, ara dönem' : 'Bugün') + '</span></span>';
-    }
-    h += '</div>';
-
-    h += '<div class="tk-yol-ipucu">Ders programında görmek istediğin döneme dokun.</div><div class="tk-dlist" role="group" aria-label="Ders programında gösterilecek dönem">';
-    D.forEach(function(d){
-      var cls = 'tk-ditem tk-t-' + d.tur, m;
-      if (kapandi(d)){ cls += ' bitti'; m = 'Tamamlandı'; }
-      else if (BUGUN >= d.s){ cls += ' aktif'; var k = fark(BUGUN, d.e); m = 'Sürüyor, ' + k + ' gün kaldı'; }
-      else { var n = fark(BUGUN, d.s); m = n === 1 ? 'Yarın başlıyor' : n + ' gün sonra başlıyor'; }
+      var cls = 'tk-ditem', m, dolu;
+      if (kapandi(d)){ cls += ' bitti'; m = 'Tamamlandı'; dolu = 100; }
+      else if (BUGUN >= d.s){ m = 'Sürüyor, ' + fark(BUGUN, d.e) + ' gün kaldı'; dolu = (BUGUN - d.s) / (ekle(d.e, 1) - d.s) * 100; }
+      else { var n = fark(BUGUN, d.s); m = n === 1 ? 'Yarın başlıyor' : n + ' gün sonra başlıyor'; dolu = 0; }
       var sec = d.m === secili;
       if (sec) cls += ' secili';
       var ar = d.s.getDate() + ' ' + AYK[d.s.getMonth()] + ' – ' + d.e.getDate() + ' ' + AYK[d.e.getMonth()] + (d.e.getFullYear() !== d.s.getFullYear() ? ' ' + d.e.getFullYear() : '');
       h += '<button type="button" class="' + cls + '" data-act="donem" data-v="' + d.m + '" aria-pressed="' + sec + '">' +
-           '<strong><i></i>' + d.ad + '</strong>' +
-           '<small>' + ar + (d.not ? ', ' + d.not : '') + '</small><em>' + m + '</em>' +
-           (sec ? '<span class="tk-prog">Programda açık</span>' : '') + '</button>';
+           '<strong>' + d.ad + '</strong>' +
+           '<small>' + ar + (d.not ? ', ' + d.not : '') + '</small>' +
+           '<span class="tk-dbar" aria-hidden="true"><u style="width:' + dolu.toFixed(1) + '%"></u></span>' +
+           '<em>' + m + '</em></button>';
     });
     h += '</div>';
 
