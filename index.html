@@ -2193,7 +2193,7 @@ function _diSinavCiz(pill,sinif,ikon,etiketUst,baslik,sure,sureEtiket,rozet,pct,
         (kilit?'<div class="dip-lock bas" style="width:'+kilit.ilkPct+'%"></div>'+
                '<div class="dip-lock son" style="width:'+kilit.sonPct+'%"></div>':'')+
       '</div>'+
-      (kilit?'<div class="dip-lock-note'+(kilit.aktif?' aktif':'')+'">\u{1F512} '+kilit.not+'</div>':'')+
+      (kilit?'<div class="dip-lock-note'+(kilit.aktif?' aktif':'')+'">'+d8E('\u{1F512}')+' '+kilit.not+'</div>':'')+
     '</div>');
 }
 /* Su an, gercek bir sinavin penceresinde miyiz (sinavdan en fazla 3 saat once <-> sinav bitisi)?

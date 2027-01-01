@@ -697,6 +697,9 @@ body.dark .nb-cip.tatil{color:#C9BBFF}
 #dsb-canli #di-pill .dip-timer-wrap{grid-area:sure;text-align:right}
 #dsb-canli #di-pill .dip-badge{grid-area:rozet;justify-self:end}
 #dsb-canli #di-pill .dip-progress-wrap{margin:11px -14px 0;padding:0}
+#dsb-canli #di-pill .dip-lock-note{margin:0;padding:7px 14px 9px;opacity:1;color:var(--muted);white-space:normal}
+#dsb-canli #di-pill .dip-lock-note.aktif{color:#b91c1c}
+body.dark #dsb-canli #di-pill .dip-lock-note.aktif{color:#fca5a5}
 #dsb-canli #di-pill .dip-progress-track{height:3px!important;border-radius:0}
 #dsb-canli #di-pill .dip-progress-fill{border-radius:0}
 @media (min-width:901px){#session-pill-wrap{display:none!important}}
