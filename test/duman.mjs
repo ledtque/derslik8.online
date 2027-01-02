@@ -129,6 +129,51 @@ async function sekmeler(pg, mobil) {
   await ctx.close();
 }
 
+// Yöneticinin seçtiği açılış sekmesi (sahte Firebase, yanıt gecikmeli)
+{
+  const taklit = (gecikme) => (ctx) => ctx.route('https://www.gstatic.com/firebasejs/**', (r) => r.fulfill({
+    contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' },
+    body: `const bos = () => {}, soz = async () => ({ exists: () => false, data: () => null, docs: [], forEach: bos });
+      export const initializeApp = () => ({}), getAuth = () => ({}), signInWithPopup = soz, signInWithRedirect = soz,
+        getRedirectResult = async () => null, signOut = soz, onAuthStateChanged = bos, signInAnonymously = soz,
+        getFirestore = () => ({}), doc = (d, ...y) => y.join('/'), getDoc = soz, getDocs = soz, setDoc = soz,
+        collection = (d, ...y) => y.join('/'), deleteDoc = soz, query = (x) => x, orderBy = bos, limit = bos;
+      export class GoogleAuthProvider { setCustomParameters() {} addScope() {} }
+      export const onSnapshot = (yol, f) => { if (yol === 'siteConfig/landing') setTimeout(() => { window.__yanit = 1;
+        f({ exists: () => true, data: () => ({ tab: 'sinav' }), metadata: { fromCache: false } }); }, ${gecikme}); return bos; };`,
+  }));
+  const acik = (pg) => pg.evaluate(() => ['program', 'takvim', 'sinav'].filter((x) => document.getElementById('panel-' + x).getClientRects().length).join());
+  // Açılış ekranı kalktığı anda hangi sekme görünüyor?
+  const izle = (ctx) => ctx.addInitScript(() => {
+    const g = new MutationObserver(() => {
+      if (!document.documentElement.classList.contains('d8-hazir')) return;
+      g.disconnect();
+      window.__ilk = ['program', 'takvim', 'sinav'].filter((x) => document.getElementById('panel-' + x).getClientRects().length).join();
+    });
+    g.observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+  for (const [ad, secenek] of [['telefon', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }], ['masaüstü', { viewport: { width: 1366, height: 900 } }]]) {
+    const { ctx, pg, hatalar } = await sayfaAc(`Açılış sekmesi (${ad}, ilk ziyaret)`, secenek, {}, async (c) => { await taklit(1200)(c); await izle(c); });
+    await pg.waitForFunction(() => window.__ilk, null, { timeout: 5000 }).catch(() => {});
+    denetle(await pg.evaluate(() => window.__ilk) === 'sinav', 'ilk kez açan doğrudan seçilen sekmeyi görüyor');
+    denetle(hatalar.length === 0, 'JavaScript hatası yok' + (hatalar.length ? ': ' + hatalar.join(' | ') : ''));
+    await ctx.close();
+  }
+  {
+    const { ctx, pg } = await sayfaAc('Açılış sekmesi (önbellekte eski ayar)', { viewport: { width: 1366, height: 900 } }, { d8GlobalDefaultTab: 'takvim' }, taklit(1800));
+    await pg.waitForFunction(() => window.__yanit, null, { timeout: 5000 }); await pg.waitForTimeout(200);
+    denetle(await acik(pg) === 'sinav', 'eski ayar yenilemeden düzeliyor');
+    await ctx.close();
+  }
+  {
+    const { ctx, pg } = await sayfaAc('Açılış sekmesi (yanıt geç)', { viewport: { width: 1366, height: 900 } }, { d8GlobalDefaultTab: 'program' }, taklit(4000));
+    await pg.click('.mtab[onclick*="takvim"]');
+    await pg.waitForFunction(() => window.__yanit, null, { timeout: 8000 }); await pg.waitForTimeout(200);
+    denetle(await acik(pg) === 'takvim', 'kullanıcının açtığı sekme geç gelen yanıtla değişmiyor');
+    await ctx.close();
+  }
+}
+
 // Telefon, ders programı olan kullanıcı
 {
   const { ctx, pg, hatalar } = await sayfaAc('Telefon (ders programı dolu)',

@@ -143,7 +143,10 @@ try{if((window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||ma
    kullanıcı bunları adım adım görmez. En uzun bekleme sınırlıdır. */
 var t0=Date.now(),bitti=false,h=document.documentElement;
 var az=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-var MIN=az?150:350,MAX=2200;
+/* Siteyi bu cihazda ilk kez açan birinde yöneticinin seçtiği açılış sekmesi henüz
+   bilinmez; yanlış sekme görünmesin diye sunucunun yanıtı (sınırlı süre) beklenir. */
+var ayar=true;try{ayar=!!localStorage.getItem('d8GlobalDefaultTab');}catch(e){}
+var MIN=az?150:350,MAX=ayar?2200:3000;
 try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(e){}
 function hazirla(){
   try{if(typeof window.d8DersGunuKaydir==='function')window.d8DersGunuKaydir(false);}catch(e){}
@@ -165,8 +168,9 @@ function hideSplash(hemen){
   },bekle);
 }
 window.d8AcilisBitir=hideSplash;
+window.d8AcilisAyarGeldi=function(){ayar=true;dene();};
 var dom=false,font=false,yuk=false;
-function dene(){if(dom&&font&&yuk)requestAnimationFrame(function(){requestAnimationFrame(function(){hideSplash();});});}
+function dene(){if(dom&&font&&yuk&&ayar)requestAnimationFrame(function(){requestAnimationFrame(function(){hideSplash();});});}
 function fontBekle(){
   if(!document.fonts||!document.fonts.load){font=true;dene();return;}
   var bitir=function(){font=true;dene();};
@@ -3167,7 +3171,26 @@ function setDonemMode(mode){
    içinde kuruludur; bu satır yalnızca sayfa ilk açılırken (Firebase henüz
    yanıt vermeden) hızlı bir tahmin sağlar. */
 window._d8GlobalDefaultTab=(function(){try{var v=localStorage.getItem('d8GlobalDefaultTab');return (v==='program'||v==='takvim'||v==='sinav')?v:'program';}catch(e){return 'program';}})();
-window._d8LandingApplied=false;
+/* Açılış sekmesi: önce önbellekteki tahmin (kesin=false), sonra sunucunun ilk yanıtı
+   (kesin=true) uygulanır. Yanıt tahminden farklıysa sekme bir kez düzeltilir; kullanıcı
+   bu arada sayfaya dokunduysa ya da başka sekmeye geçildiyse karışılmaz. */
+window.d8AcilisSekmesi=(function(){
+  var bitti=false,dokundu=false,konan='program';
+  function dokun(e){if(!(e.target&&e.target.closest&&e.target.closest('#splash')))dokundu=true;}
+  var OLAY=['pointerdown','keydown','wheel'];
+  OLAY.forEach(function(o){document.addEventListener(o,dokun,{capture:true,passive:true});});
+  return function(tab,kesin){
+    if(bitti)return;
+    if(kesin){bitti=true;OLAY.forEach(function(o){document.removeEventListener(o,dokun,{capture:true});});}
+    var acik=document.getElementById('panel-'+konan);
+    if(!dokundu&&tab!==konan&&acik&&acik.style.display!=='none'){
+      var btn=document.querySelector('.mtab[onclick*="\''+tab+'\'"]');
+      if(btn){konan=tab;window.showMain(tab,btn);}
+    }
+    if(typeof syncMobNav==='function'&&!dokundu)syncMobNav(konan);
+    if(kesin&&window.d8AcilisAyarGeldi)window.d8AcilisAyarGeldi();
+  };
+})();
 /* Site geneli varsayılan dönem (admin): 'auto' → takvime göre güncel dönem. siteConfig/donem belgesinin bu cihazdaki önbelleği. */
 window._d8GlobalDonem=(function(){try{var v=localStorage.getItem('d8GlobalDonem');return ['auto','d1','d2','d3','d4'].indexOf(v)>-1?v:'auto';}catch(e){return 'auto';}})();
 /* Ders Sunuları sekmesi — doğrudan ortak Drive klasörünü açar */
@@ -3380,7 +3403,7 @@ function sinavTickerInit(){
 
 
 
-window.addEventListener('load',function(){sinavTickerInit();if(!window._d8LandingApplied){window._d8LandingApplied=true;var hedefTab=(window._d8GlobalDefaultTab==='takvim'||window._d8GlobalDefaultTab==='sinav')?window._d8GlobalDefaultTab:'program';var hedefBtn=document.querySelector('.mtab[onclick*=\''+hedefTab+'\']');if(hedefTab==='program'){if(typeof syncMobNav==='function')syncMobNav('program');}else if(hedefBtn){showMain(hedefTab,hedefBtn);if(typeof syncMobNav==='function')syncMobNav(hedefTab);}}});</script>  <script>(function(){
+window.addEventListener('load',function(){sinavTickerInit();window.d8AcilisSekmesi(window._d8GlobalDefaultTab,false);});</script>  <script>(function(){
 /* Tarayıcının yükleme penceresi saklanır; ana ekran kısayolu kartı (d8-kisayol-js) kullanır */
 window._pwaDeferredPrompt=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window._pwaDeferredPrompt=e;});
@@ -4863,6 +4886,7 @@ try {
   fbModuller = await fbYukle();
 } catch (e) {
   console.warn("[D8] Firebase yüklenemedi; giriş ve bulut eşitlemesi şimdilik kapalı, site çalışmaya devam ediyor.", e && e.message);
+  window.d8AcilisAyarGeldi();
   fbModuller = await new Promise(function (tamam) {
     window.addEventListener("online", function () {
       fbYukle().then(tamam, function (e2) { console.warn("[D8] Firebase yine yüklenemedi.", e2 && e2.message); });
@@ -5033,26 +5057,18 @@ window.d8RemoveAnnouncement = async function(){
 // Bu, kullanıcı bazlı bir ayar DEĞİLDİR — tüm ziyaretçilerin site açılışında
 // göreceği ilk sekmeyi belirler ve sadece Admin sekmesinden değiştirilebilir.
 function landingConfigRef(){ return doc(db, "siteConfig", "landing"); }
-function d8ApplyInitialLandingTab(tab){
-  if(window._d8LandingApplied) return; // yalnızca ilk açılışta uygulanır, kullanıcının o anki gezintisini kesmez
-  window._d8LandingApplied = true;
-  if(tab === 'program') return;   /* zaten açık; yeniden açmak sayfayı ikinci kez kaydırıyordu */
-  var hedefBtn = document.querySelector('.mtab[onclick*="\'' + tab + '\'"]');
-  if(hedefBtn && typeof window.showMain === 'function'){
-    window.showMain(tab, hedefBtn);
-    if(typeof window.syncMobNav === 'function') window.syncMobNav(tab);
-  }
-}
 onSnapshot(landingConfigRef(), function(snap){
+  /* Çevrimdışıyken gelen "belge yok" gerçek yanıt değildir; bilinen ayarı ezmesin */
+  if(!snap.exists() && snap.metadata && snap.metadata.fromCache){ window.d8AcilisAyarGeldi(); return; }
   var tab = 'program';
   if(snap.exists() && snap.data() && ['program','takvim','sinav'].indexOf(snap.data().tab) !== -1){
     tab = snap.data().tab;
   }
   window._d8GlobalDefaultTab = tab;
   try{ localStorage.setItem('d8GlobalDefaultTab', tab); }catch(e){}
-  d8ApplyInitialLandingTab(tab);
+  window.d8AcilisSekmesi(tab, true);
   if(typeof window.d8RenderAdminBar === 'function'){ try{ window.d8RenderAdminBar(); }catch(e){} }
-}, function(err){ console.warn('Varsayılan sekme senkron hatası:', err); });
+}, function(err){ console.warn('Varsayılan sekme senkron hatası:', err); window.d8AcilisAyarGeldi(); });
 
 // ---- Site geneli varsayılan dönem: herkese açık okuma, sadece admin yazabilir ----
 // siteConfig/donem { donem: 'auto' | 'd1'..'d4' }. Yalnızca açılışı belirler:
